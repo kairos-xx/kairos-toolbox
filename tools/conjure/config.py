@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, final
+from typing import Final, Literal, final
+
+type GuestPlatform = Literal["windows", "linux"]
 
 
 @final
@@ -209,3 +211,27 @@ class LocalConfig:
     """
 
     working_directory: Path | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UtmConfig:
+    """Describe one UTM guest driven through its guest agent.
+
+    Attributes:
+        name: VM name or UUID as UTM lists it.
+        utmctl: ``utmctl`` executable; the standard install by default.
+        start_timeout_seconds: Longest wait for a started guest to report
+            an IPv4 address.
+        poll_interval_seconds: Pause between readiness polls.
+        stop_on_close: Power the guest off when the runner that started it
+            closes.
+        platform: Guest operating-system command family.
+
+    """
+
+    name: str
+    utmctl: Path | None = None
+    start_timeout_seconds: float = 300.0
+    poll_interval_seconds: float = 1.0
+    stop_on_close: bool = False
+    platform: GuestPlatform = "windows"

@@ -1,0 +1,392 @@
+[
+  {
+    "name": "district_exec",
+    "description": "Run a shell command inside a persistent District Terminal session and return its captured output and exit status.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Shell command to run."
+        },
+        "session_id": {
+          "type": "string",
+          "description": "District session identifier; defaults to the only live session."
+        }
+      },
+      "required": [
+        "command"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "exit_status": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "session_id",
+        "output",
+        "exit_status"
+      ]
+    }
+  },
+  {
+    "name": "district_sessions",
+    "description": "List live District Terminal sessions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "sessions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "sessions"
+      ]
+    }
+  },
+  {
+    "name": "district_new",
+    "description": "Create a new detached persistent District Terminal session and return its identifier.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Optional initial shell command for the session."
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Working directory; defaults to the server working directory."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "session",
+        "cwd"
+      ]
+    }
+  },
+  {
+    "name": "district_kill",
+    "description": "Destroy a District Terminal session and its backend.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "District session identifier; defaults to the only live session."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "name": "district_send",
+    "description": "Type input or press keys in a District Terminal session, for example to answer a prompt or interrupt a process.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "District session identifier; defaults to the only live session."
+        },
+        "text": {
+          "type": "string",
+          "description": "Literal text to type."
+        },
+        "key": {
+          "type": "string",
+          "description": "Special key name such as C-c, Escape, Up or Enter."
+        },
+        "enter": {
+          "type": "boolean",
+          "description": "Press Enter after the input; defaults to true when 'text' is given, false otherwise."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id"
+      ]
+    }
+  },
+  {
+    "name": "district_output",
+    "description": "Read the recent terminal output of a District Terminal session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "District session identifier; defaults to the only live session."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session_id",
+        "output"
+      ]
+    }
+  },
+  {
+    "name": "district_events",
+    "description": "List recent District Terminal activity events such as session lifecycle and command runs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "Maximum events returned; default 20."
+        },
+        "filter": {
+          "type": "string",
+          "description": "Keep only events containing this text, for example a session identifier."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "events"
+      ]
+    }
+  },
+  {
+    "name": "district_commands",
+    "description": "List recent commands recorded inside District Terminal sessions with exit status and duration.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "Maximum commands returned; default 20."
+        },
+        "session_id": {
+          "type": "string",
+          "description": "Keep only commands for this session."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "commands"
+      ]
+    }
+  },
+  {
+    "name": "district_health",
+    "description": "Report server version, uptime, live session count and supported protocol revisions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "uptime_seconds": {
+          "type": "number"
+        },
+        "live_sessions": {
+          "type": "integer"
+        },
+        "read_only": {
+          "type": "boolean"
+        },
+        "protocol_versions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "version",
+        "uptime_seconds",
+        "live_sessions"
+      ]
+    }
+  },
+  {
+    "name": "district_metrics",
+    "description": "Report MCP call counts, error rates and latency percentiles per tool.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": [
+            "process",
+            "all"
+          ],
+          "description": "'process' counts this server only; 'all' summarizes the shared audit log of every District MCP server; default 'process'."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "calls": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "tools": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "calls",
+        "errors",
+        "tools"
+      ]
+    }
+  },
+  {
+    "name": "district_history",
+    "description": "List served MCP calls, newest first, with resource usage, payload metadata (argument names and sizes, target session, redacted command preview) and request origin.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tool": {
+          "type": "string",
+          "description": "Tool name."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "tool_error",
+            "rpc_error"
+          ]
+        },
+        "client": {
+          "type": "string",
+          "description": "Client name."
+        },
+        "origin": {
+          "type": "string",
+          "description": "stdio, loopback, lan or other."
+        },
+        "peer": {
+          "type": "string",
+          "description": "Peer address."
+        },
+        "session": {
+          "type": "string",
+          "description": "MCP or District session id."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text found in the call's details."
+        },
+        "since": {
+          "type": "string",
+          "description": "ISO-8601 time; only later calls."
+        },
+        "until": {
+          "type": "string",
+          "description": "ISO-8601 time; only earlier calls."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Most calls returned; default 50."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "calls",
+        "count"
+      ]
+    }
+  }
+]

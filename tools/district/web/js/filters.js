@@ -4,20 +4,20 @@
  * every agent, session id and stat can be a plain link to a filtered view.
  */
 /**
- * @typedef {{q?:string,state?:string,agent?:string,session?:string,clients?:string,sort?:string}} Scope
+ * @typedef {{q?:string,command?:string,state?:string,agent?:string,session?:string,clients?:string,sort?:string}} Scope
  */
 /**
  * @typedef {{id:string,agent:string,agentSession:string,state:string,command:string,cwd:string,workspace:string,clients:number,cpuPercent:number,rssBytes:number,processCount:number}} ScopedSession
  */
 /**
- * @typedef {{agent:string,session_id:string,command:string,state?:string,event_type?:string}} ScopedRecord
+ * @typedef {{agent:string,session_id:string,command:string,command_id?:string,state?:string,event_type?:string}} ScopedRecord
  */
 /** Parse, normalize, and apply dashboard filter scopes. */
 class Filters {
 	/** Filters shown as removable chips, in display order. */
-	static chips = ["agent", "session", "state", "clients", "q"];
+	static chips = ["command", "agent", "session", "state", "clients", "q"];
 	/** Every key the hash may carry. */
-	static keys = ["q", "state", "agent", "session", "clients", "sort"];
+	static keys = ["command", "q", "state", "agent", "session", "clients", "sort"];
 	/** Sort that applies when none is chosen. */
 	static defaultSort = "newest";
 	/** State value that stands for "not idle and not dead". */
@@ -103,6 +103,7 @@ class Filters {
 	 * @returns {boolean} Whether the record is in scope.
 	 */
 	static record = (record, scope) => {
+		if (scope.command !== undefined && record.command_id !== scope.command) return false;
 		if (scope.agent !== undefined && Filters.agent(record) !== scope.agent) return false;
 		if (scope.session !== undefined && record.session_id !== scope.session) return false;
 		return Filters.search([record.session_id, record.agent, record.command, record.state ?? "", record.event_type ?? ""], scope.q);

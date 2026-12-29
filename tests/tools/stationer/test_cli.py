@@ -4,6 +4,7 @@ from json import loads
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
+from textwrap import dedent
 
 import pytest
 
@@ -32,8 +33,16 @@ def _repo(*, root: Path) -> Path:
     path: Path = root / "release.toml"
     path.write_text(
         data=(
-            '[repository]\nowner="o"\nname="r"\n'
-            '[projects.demo]\npath="p"\nversion_files=["p/product.py"]\n'
+            dedent(
+                text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.demo]
+    path="p"
+    version_files=["p/product.py"]
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -108,9 +117,7 @@ def test_plan_and_dry_run_print_every_action(
         config: Path = _repo(root=root)
         base: tuple[str, ...] = ("--config", str(object=config))
         expect(
-            actual=cli.main(
-                arguments=(*base, "plan", "--project", "demo"),
-            ),
+            actual=cli.main(arguments=(*base, "plan", "--project", "demo")),
             expected=0,
         )
         planned: str = capsys.readouterr().out
@@ -140,9 +147,7 @@ def test_plan_and_dry_run_print_every_action(
         )
 
 
-def test_errors_become_exit_codes(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_errors_become_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
     """Validation problems print a message and return a status.
 
     Args:
@@ -228,15 +233,9 @@ def test_publish_plans_a_release_for_the_existing_tag(
         )
         output: str = capsys.readouterr().out
     expect(actual=code, expected=0)
-    check(
-        condition="gh release create demo/v1.0.0" in output,
-        reason=output,
-    )
+    check(condition="gh release create demo/v1.0.0" in output, reason=output)
     check(condition="--generate-notes" in output, reason=output)
-    check(
-        condition="--notes-start-tag demo/v0.9.0" in output,
-        reason=output,
-    )
+    check(condition="--notes-start-tag demo/v0.9.0" in output, reason=output)
     check(condition="--prerelease" not in output, reason=output)
     check(
         condition=output.index("a.pyz") < output.index("b.pyz"),
@@ -333,8 +332,13 @@ def test_bare_invocation_uses_tool_stationer_publish(
     _ = _repo(root=tmp_path)
     _ = (tmp_path / "pyproject.toml").write_text(
         data=(
-            '[tool.stationer.publish]\ncommand = "status"\n'
-            'config = "release.toml"\n'
+            dedent(
+                text="""\
+    [tool.stationer.publish]
+    command = "status"
+    config = "release.toml"
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -417,9 +421,17 @@ def test_configured_release_dry_run(
     _configured_repo(
         root=tmp_path,
         table=(
-            'command = "release"\nprojects = ["demo"]\nbump = "minor"\n'
-            "dry_run = true\nresume = true\nno_publish = true\n"
-            "skip_hooks = true\n"
+            dedent(
+                text="""\
+    command = "release"
+    projects = ["demo"]
+    bump = "minor"
+    dry_run = true
+    resume = true
+    no_publish = true
+    skip_hooks = true
+    """,
+            )
         ),
     )
     monkeypatch.chdir(path=tmp_path)
@@ -468,8 +480,14 @@ def test_configured_show_and_repo_sync(
     expect(actual=cli.main(arguments=()), expected=0)
     _ = (tmp_path / "pyproject.toml").write_text(
         data=(
-            '[tool.stationer.publish]\nconfig = "release.toml"\n'
-            'command = "repo-sync"\ndry_run = true\n'
+            dedent(
+                text="""\
+    [tool.stationer.publish]
+    config = "release.toml"
+    command = "repo-sync"
+    dry_run = true
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -495,8 +513,15 @@ def test_configured_publish_reports_failures(
     _configured_repo(
         root=tmp_path,
         table=(
-            'command = "publish"\nproject = "demo"\n'
-            'artifacts = ["dist"]\nupdate = true\ndry_run = true\n'
+            dedent(
+                text="""\
+    command = "publish"
+    project = "demo"
+    artifacts = ["dist"]
+    update = true
+    dry_run = true
+    """,
+            )
         ),
     )
     monkeypatch.chdir(path=tmp_path)
@@ -542,8 +567,14 @@ def test_configured_table_type_errors(
         "[tool.stationer.publish]\nconfig = 1\n",
         '[tool.stationer.publish]\nprojects = "demo"\n',
         '[tool.stationer.publish]\ndry_run = "yes"\n',
-        '[tool.stationer.publish]\nversion = 3\ncommand = "plan"\n'
-        'projects = ["demo"]\n',
+        dedent(
+            text="""\
+    [tool.stationer.publish]
+    version = 3
+    command = "plan"
+    projects = ["demo"]
+    """,
+        ),
     ):
         _ = (tmp_path / "pyproject.toml").write_text(
             data=table,

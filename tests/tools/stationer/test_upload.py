@@ -68,10 +68,7 @@ def test_upload_sends_sorted_distributions(
     expect(actual=status, expected=0)
     expect(actual=len(commands), expected=1)
     command: list[str] = commands[0]
-    expect(
-        actual=command[:4],
-        expected=["python", "-m", "twine", "upload"],
-    )
+    expect(actual=command[:4], expected=["python", "-m", "twine", "upload"])
     artifacts: list[str] = command[4:]
     expect(
         actual=artifacts,

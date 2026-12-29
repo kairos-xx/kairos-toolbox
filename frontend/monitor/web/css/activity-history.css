@@ -1,0 +1,277 @@
+/* Historical analysis uses the workbench's shared geometry and surface vocabulary. */
+:root {
+  --catalog-history-layout-panels: repeat(
+    2,
+    minmax(var(--base-monitor-zero), var(--base-monitor-track))
+  );
+  --catalog-history-layout-sensor: minmax(
+      var(--base-monitor-zero),
+      var(--base-monitor-track)
+    )
+    auto;
+  --history-panel-columns: var(--catalog-history-layout-panels);
+  --history-sensor-rows: var(--catalog-history-layout-sensor);
+  --base-history-table-width: calc(var(--primary-monitor-space-unit) * 225);
+  --base-history-trace-height: calc(var(--primary-monitor-space-unit) * 8);
+  --base-history-chart-height: calc(var(--primary-monitor-space-unit) * 24);
+  --base-history-future-opacity: calc(var(--primary-monitor-one) * 0.38);
+  --base-history-dash: calc(var(--primary-monitor-space-unit) * 0.5);
+  --catalog-history-measure-table-width: var(--base-history-table-width);
+  --catalog-history-measure-trace-height: var(--base-history-trace-height);
+  --catalog-history-measure-chart-height: var(--base-history-chart-height);
+  --catalog-history-effect-future-opacity: var(--base-history-future-opacity);
+  --catalog-chart-measure-pointer-dash: var(--base-history-dash)
+    var(--base-history-dash);
+  --history-table-width: var(--catalog-history-measure-table-width);
+  --history-trace-height: var(--catalog-history-measure-trace-height);
+  --history-chart-height: var(--catalog-history-measure-chart-height);
+  --history-future-opacity: var(--catalog-history-effect-future-opacity);
+  --history-pointer-dash: var(--catalog-chart-measure-pointer-dash);
+  /* Runtime input written by the process-tree renderer on each identity. */
+  --dynamic-history-depth: 0;
+  --primary-history-plot-track: 1.7fr;
+  --primary-history-panel: #181d20;
+  --primary-history-well: #111619;
+  --primary-history-header: #20262a;
+  --base-history-panel: var(--primary-history-panel);
+  --base-history-well: var(--primary-history-well);
+  --base-history-header: var(--primary-history-header);
+  --base-history-plot-track: var(--primary-history-plot-track);
+  --base-history-indent: calc(
+    var(--primary-monitor-space-unit) * 3 * var(--dynamic-history-depth)
+  );
+  --base-history-bar-top: calc(var(--primary-monitor-space-unit) * 3);
+  --base-history-bar-height: calc(var(--primary-monitor-space-unit) * 4);
+  --base-history-area-opacity: calc(var(--primary-monitor-one) * 0.25);
+  --catalog-instrument-color-panel: var(--base-history-panel);
+  --catalog-instrument-color-well: var(--base-history-well);
+  --catalog-instrument-color-heading: var(--base-history-header);
+  --catalog-instrument-layout-columns: minmax(
+      var(--base-monitor-zero),
+      var(--base-monitor-track)
+    )
+    minmax(var(--base-monitor-zero), var(--base-history-plot-track))
+    minmax(var(--base-monitor-zero), var(--base-monitor-track));
+  --catalog-instrument-layout-rows: repeat(
+    4,
+    minmax(var(--base-monitor-line-copy), var(--base-monitor-track))
+  );
+  --catalog-tree-measure-indent: var(--base-history-indent);
+  --catalog-gantt-measure-bar-top: var(--base-history-bar-top);
+  --catalog-gantt-measure-bar-height: var(--base-history-bar-height);
+  --catalog-instrument-effect-area-opacity: var(--base-history-area-opacity);
+  --history-widget-columns: var(--catalog-instrument-layout-columns);
+  --history-widget-rows: var(--catalog-instrument-layout-rows);
+  --history-widget-panel: var(--catalog-instrument-color-panel);
+  --history-widget-well: var(--catalog-instrument-color-well);
+  --history-widget-heading: var(--catalog-instrument-color-heading);
+  --history-tree-indent: var(--catalog-tree-measure-indent);
+  --history-bar-top: var(--catalog-gantt-measure-bar-top);
+  --history-bar-height: var(--catalog-gantt-measure-bar-height);
+  --history-area-opacity: var(--catalog-instrument-effect-area-opacity);
+  --history-metric-color: var(--catalog-status-color-positive);
+  --base-history-heat-lowest: calc(var(--primary-monitor-one) * 0.125);
+  --catalog-heat-effect-lowest: var(--base-history-heat-lowest);
+  --base-history-heat-low: calc(var(--primary-monitor-one) * 0.25);
+  --catalog-heat-effect-low: var(--base-history-heat-low);
+  --base-history-heat-soft: calc(var(--primary-monitor-one) * 0.375);
+  --catalog-heat-effect-soft: var(--base-history-heat-soft);
+  --base-history-heat-medium: calc(var(--primary-monitor-one) * 0.5);
+  --catalog-heat-effect-medium: var(--base-history-heat-medium);
+  --base-history-heat-elevated: calc(var(--primary-monitor-one) * 0.625);
+  --catalog-heat-effect-elevated: var(--base-history-heat-elevated);
+  --base-history-heat-high: calc(var(--primary-monitor-one) * 0.75);
+  --catalog-heat-effect-high: var(--base-history-heat-high);
+  --base-history-heat-strong: calc(var(--primary-monitor-one) * 0.875);
+  --catalog-heat-effect-strong: var(--base-history-heat-strong);
+  --base-history-heat-peak: calc(var(--primary-monitor-one) * 1);
+  --catalog-heat-effect-peak: var(--base-history-heat-peak);
+  --history-heat-opacity: var(--catalog-heat-effect-medium);
+}
+.shipyard[data-view="activity"] .shipyard-main {
+  grid-template-rows: var(--monitor-phone-columns);
+}
+.shipyard[data-view="activity"] .shipyard-summary,
+.shipyard[data-view="activity"] .shipyard-toolbar,
+:where(.shipyard[data-view="activity"])
+  .shipyard-desk
+  > :not(.shipyard-history) {
+  display: none;
+}
+.shipyard-desk[data-domain="activity"] {
+  display: block;
+  overflow: auto;
+}
+.shipyard-history {
+  min-width: var(--monitor-zero);
+  padding: var(--monitor-medium);
+}
+.shipyard-history[hidden] {
+  display: none;
+}
+.shipyard-history-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--monitor-medium);
+  border-bottom: var(--monitor-row-border);
+  padding-block: var(--monitor-small);
+}
+.shipyard-history-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--monitor-small);
+  margin: var(--monitor-zero);
+  font-size: var(--monitor-title-size);
+}
+.shipyard-history-heading > a {
+  margin-inline-start: var(--monitor-auto);
+}
+.shipyard-history > .monitor-note {
+  font-size: var(--monitor-caption-size);
+  color: var(--monitor-muted);
+}
+.shipyard-history-table-scroll {
+  overflow: auto;
+  border: var(--monitor-border);
+  border-radius: var(--monitor-radius);
+}
+.shipyard-history-table {
+  min-width: var(--history-table-width);
+}
+.shipyard-history-table td {
+  height: var(--monitor-control-height);
+  font-family: var(--monitor-code-font);
+  white-space: var(--monitor-nowrap);
+}
+.shipyard-history-table :is(th, td):last-child {
+  width: var(--history-timeline-share);
+}
+.shipyard-history-table button {
+  display: flex;
+  align-items: center;
+  gap: var(--monitor-small);
+  border: var(--monitor-border-none);
+  background: var(--monitor-clear);
+  font-size: var(--monitor-caption-size);
+}
+.shipyard-history-table button[aria-pressed="true"] {
+  color: var(--monitor-accent);
+}
+.shipyard-history-table .shipyard-sub {
+  max-width: var(--workbench-search);
+  overflow: hidden;
+  text-overflow: var(--monitor-overflow-text);
+}
+.shipyard-history-ruler {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--monitor-medium);
+  font-family: var(--monitor-code-font);
+  font-weight: var(--monitor-weight);
+}
+.shipyard-history-plot {
+  display: block;
+  width: var(--monitor-full);
+  height: var(--history-chart-height);
+  touch-action: none;
+}
+.shipyard-history-table .shipyard-history-plot {
+  height: var(--history-trace-height);
+}
+.shipyard-history-band {
+  fill: var(--monitor-selected);
+}
+.shipyard-history-cursor {
+  stroke: var(--monitor-accent);
+  stroke-width: var(--monitor-icon-stroke);
+  stroke-dasharray: var(--history-pointer-dash);
+}
+.shipyard-history-selection {
+  padding-block: var(--monitor-medium);
+  font-family: var(--monitor-code-font);
+  font-size: var(--monitor-caption-size);
+  color: var(--monitor-accent);
+}
+.shipyard-history-widgets {
+  display: grid;
+  grid-template-columns: var(--history-panel-columns);
+  gap: var(--monitor-medium);
+}
+.shipyard-history-output {
+  margin-inline: var(--monitor-zero);
+}
+.shipyard-history-output .shipyard-terminal-line[data-current="true"] {
+  background: var(--monitor-selected);
+  box-shadow: var(--monitor-selection-edge);
+}
+.shipyard-history-output .shipyard-terminal-line[data-future="true"] {
+  opacity: var(--history-future-opacity);
+}
+
+@media (width < 900px) {
+  .shipyard-history-widgets {
+    grid-template-columns: var(--monitor-phone-columns);
+  }
+}
+
+.shipyard-history-process {
+  display: flex;
+  align-items: center;
+  gap: var(--monitor-tight);
+  padding-inline-start: var(--history-tree-indent);
+}
+.shipyard-tree-toggle .monitor-icon {
+  width: var(--monitor-control-icon-size);
+  height: var(--monitor-control-icon-size);
+}
+.shipyard-tree-toggle[aria-expanded="true"] .monitor-icon {
+  transform: var(--monitor-disclosure-open);
+}
+.shipyard-history-group {
+  background: var(--monitor-surface);
+  font-weight: var(--monitor-strong-weight);
+}
+.shipyard-history-bar {
+  y: var(--history-bar-top);
+  height: var(--history-bar-height);
+  rx: var(--monitor-radius);
+  fill: var(--history-metric-color);
+  opacity: var(--history-heat-opacity);
+}
+.shipyard-history-gantt[data-metric="cpu"] {
+  --history-metric-color: var(--catalog-status-color-positive);
+}
+.shipyard-history-gantt[data-metric="memory"] {
+  --history-metric-color: var(--catalog-tone-color-memory);
+}
+.shipyard-history-gantt[data-metric="disk"] {
+  --history-metric-color: var(--catalog-status-color-warning);
+}
+.shipyard-history-gantt[data-metric="network"] {
+  --history-metric-color: var(--catalog-selection-color-foreground);
+}
+.shipyard-history-bar[data-level="0"] {
+  --history-heat-opacity: var(--catalog-heat-effect-lowest);
+}
+.shipyard-history-bar[data-level="1"] {
+  --history-heat-opacity: var(--catalog-heat-effect-low);
+}
+.shipyard-history-bar[data-level="2"] {
+  --history-heat-opacity: var(--catalog-heat-effect-soft);
+}
+.shipyard-history-bar[data-level="3"] {
+  --history-heat-opacity: var(--catalog-heat-effect-medium);
+}
+.shipyard-history-bar[data-level="4"] {
+  --history-heat-opacity: var(--catalog-heat-effect-elevated);
+}
+.shipyard-history-bar[data-level="5"] {
+  --history-heat-opacity: var(--catalog-heat-effect-high);
+}
+.shipyard-history-bar[data-level="6"] {
+  --history-heat-opacity: var(--catalog-heat-effect-strong);
+}
+.shipyard-history-bar[data-level="7"] {
+  --history-heat-opacity: var(--catalog-heat-effect-peak);
+}

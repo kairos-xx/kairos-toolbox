@@ -4,6 +4,11 @@
 
 Modern development isn't one human typing into one terminal anymore. It's a developer, an IDE-hosted agent, a CLI agent, background automation, and remote hosts — all mutating the same workspace at once. This repository is a complete toolkit for making that chaos *observable, attributable, and shippable*:
 
+Application integrations live in `mcp/` and `hook/`. District's Hook Shipyard handlers
+are in `hook/tools/district/`, their tests in `tests/hook/tools/district/`, and
+their documentation in `docs/hook/tools/district/DOCS.md`. Reusable management
+stays in `tools/hook_shipyard/`; it is independent of District.
+
 | Component | What it is | One-liner |
 | --- | --- | --- |
 | 🌊 [`district/`](tools/district/) | **Execution control plane** | Persistent terminals, agent attribution, durable command history — one SQLite-backed state model for humans *and* coding agents. |
@@ -191,11 +196,9 @@ Requires **Python ≥ 3.13**; plugins target VS Code-compatible editors on macOS
 ### Files
 
 - [`AGENTS.md`](AGENTS.md) — Provide AGENTS md content.
-- [`AGENTS_EXTENDED.md`](AGENTS_EXTENDED.md) — Companion to `AGENTS.md`. Where that file states the canonical standard, this file spells out the **concrete, mechanically checked requirements** your code must satisfy. Nothing here is aspirational: every item is verified automatically, and a change is incomplete while any applicable requirement fails.
-- [`TODO.md`](TODO.md) — Rule for everything below: **no lint suppressions, no skipped tests.**
+- [`TODO.md`](TODO.md) — > Generated from real Markdown checkboxes outside fenced examples, HTML > comments and this managed block. Only `\[x\]` counts as complete. > Every checkbox counts equally, including parent and child items. > These totals are not release-readiness evidence.
 - [`eslint.config.mjs`](eslint.config.mjs) — ", "*
-- [`files-fixed-v2.zip`](files-fixed-v2.zip) — Provide files fixed v2 zip content.
-- [`files-fixed.zip`](files-fixed.zip) — Provide files fixed zip content.
+- `issues.json` (local artifact; not included in this release) — Provide issues json content.
 - [`jsconfig.json`](jsconfig.json) — Provide jsconfig json content.
 - [`package-lock.json`](package-lock.json) — Provide package lock json content.
 - [`package.json`](package.json) — Provide package json content.
@@ -206,10 +209,18 @@ Requires **Python ≥ 3.13**; plugins target VS Code-compatible editors on macOS
 
 ### Subdirectories
 
+- `DISTRICT_SCREENSHOTS/` (local artifact; not included in this release) — Provide 001 2026 10 25 hierarchy pass 02 home phone png content.
+- [`artifacts/`](artifacts/README.md) — Generated outputs from repository project pipelines. Large generated files remain untracked; directory contracts and layout documentation are versioned.
+- [`dev/`](dev/README.md) — Local development scratch utilities.
 - [`docs/`](docs/README.md) — Collects the technical documentation of every project folder, mirroring the workspace tree.
+- [`examples/`](examples/README.md) — Runnable end-to-end examples for the repository's tools, organized in groups — currently a single group, `tools/`, holding one example package per tool.
+- [`frontend/`](frontend/README.md) — Frontend workspace for standalone web widgets.
+- [`hook/`](hook/README.md) — Application-specific implementations of Hook Shipyard live here, parallel to `mcp/`. Reusable native provider configuration, ownership, recovery and non-monitoring guards remain in `tools/hook_shipyard/`.
+- [`mcp/`](mcp/README.md) — Public Model Context Protocol services built on the toolbox.
 - [`plugins/`](plugins/README.md) — > Keep your tab strip clean by closing editors whose files no longer exist on disk.
 - [`tests/`](tests/README.md) — Provide core.test js content.
-- [`tools/`](tools/README.md) — Developer tools: the District Terminal control plane, the Bowman URI trust framework, and the stationer release tool.
+- [`tools/`](tools/README.md) — \[`hook_shipyard/`\](hook_shipyard/README.md) manages native agent hooks independently of District.
+- [`tools_pipelines/`](tools_pipelines/README.md) — Project-level declarations that compose reusable toolbox services into repeatable build and automation pipelines.
 - [`wiki/`](wiki/README.md) — GitHub-wiki pages for this repository — flat `.md` files in wiki convention:
 
 <!-- exactus:inventory:end -->

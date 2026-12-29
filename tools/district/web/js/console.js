@@ -10,8 +10,11 @@
 import {
 	AnsiTerminal
 } from "./ansi.js";
+import {
+	Fonts
+} from "./fonts.js";
 /**
- * @typedef {{id:string,agent:string,state:string,output:string,command:string,cwd:string,backend:string,surface:string}} Shell
+ * @typedef {{id:string,agent:string,state:string,output:string,command:string,cwd:string,backend:string,surface:string,clients:number}} Shell
  */
 /**
  * @typedef {{command_id:string,session_id:string,finished_at:string,exit_code:number|null}} Run
@@ -104,6 +107,34 @@ class Transcript {
 	 * @returns {string} ANSI text for the terminal renderer.
 	 */
 	static text = entries => entries.map(Transcript.entry).join("\n\n");
+	/**
+	 * Locate an original command-output line in the rendered transcript.
+	 * @param {Entry[]} entries Commands, oldest first.
+	 * @param {string} commandId Command containing the requested output.
+	 * @param {number} outputLine One-based line in the command output.
+	 * @returns {number|null} Zero-based terminal row, or null when not visible.
+	 */
+	static line = (entries, commandId, outputLine) => {
+		let row = 0;
+		for (const entry of entries) {
+			const rendered = Transcript.entry(entry);
+			if (entry.command_id !== commandId) {
+				row += rendered.split("\n").length + 2;
+				continue;
+			}
+			const output = entry.output.replace(/\n+$/u, "");
+			const lines = output.split("\n");
+			if (outputLine < 1 || outputLine > lines.length || output === "") return null;
+			const offset = lines.slice(0, outputLine - 1).reduce((total, line) => total + line.length + 1, 0);
+			const hidden = Math.max(0, output.length - Transcript.outputLimit);
+			if (offset < hidden) return null;
+			const commandLines = Transcript.clean(entry.command).split("\n");
+			const commandRows = Math.min(commandLines.length, Transcript.commandLines) + (commandLines.length > Transcript.commandLines ? 1 : 0);
+			const visibleBefore = output.slice(hidden, offset);
+			return row + commandRows + (hidden > 0 ? 1 : 0) + (visibleBefore.match(/\n/gu)?.length ?? 0);
+		}
+		return null;
+	};
 	/**
 	 * @param {Entry} entry One command.
 	 * @returns {string} Prompt line, output and a status line.
@@ -246,18 +277,28 @@ class Console {
 		this.terminal = new AnsiTerminal(this.screen);
 		/** @type {Map<string,Shell>} */
 		this.shells = new Map();
-		const requested = new URLSearchParams(location.search).get("session");
+		const parameters = new URLSearchParams(location.search);
+		const requested = parameters.get("session");
+		const command = parameters.get("command");
+		const line = Number(parameters.get("line"));
+		this.target = command !== null && Number.isInteger(line) && line > 0 ? {
+			command,
+			line
+		} : null;
+		this.readOnly = parameters.get("readonly") === "1";
 		this.ids = Tabs.load();
 		if (requested !== null && requested !== "" && !this.ids.includes(requested)) this.ids.push(requested);
 		this.active = requested !== null && requested !== "" ? requested : this.ids.at(-1) ?? "";
 		this.following = true;
 		this.opened = false;
 		this.retry = 1000;
+		this.observer = Console.observerId();
+		this.connection = 0;
 		this.signature = "";
 		this.stale = true;
 		this.readOnlyShown = false;
 		this.mode = Tabs.loadMode();
-		/** @type {Map<string,{signature:string,text:string,saved:boolean}>} */
+		/** @type {Map<string,{signature:string,text:string,saved:boolean,entries?:Entry[]}>} */
 		this.transcripts = new Map();
 		/** @type {Set<string>} */
 		this.loading = new Set();
@@ -283,23 +324,27 @@ class Console {
 			event.preventDefault();
 			this.submit();
 		});
-		one("#keys").addEventListener("mousedown", event => event.preventDefault());
-		one("#keys").addEventListener("pointerdown", event => this.press(event));
+		one("#dock").addEventListener("mousedown", event => event.preventDefault());
+		one("#dock").addEventListener("pointerdown", event => this.press(event));
 		["pointerup", "pointerleave", "pointercancel"].forEach(name => {
-			one("#keys").addEventListener(name, () => this.release());
+			one("#dock").addEventListener(name, () => this.release());
 		});
-		one("#keys").addEventListener("click", event => {
+		one("#dock").addEventListener("click", event => {
 			if (event instanceof PointerEvent && event.detail === 0) this.press(event);
 		});
 		one("#add").addEventListener("click", () => this.pick());
+		one("#keys-toggle").addEventListener("click", () => Console.toggleKeys());
 		one("#zoom").addEventListener("click", () => this.toggle());
 		one("#picker-close").addEventListener("click", () => /** @type {HTMLDialogElement} */ (one("#picker")).close());
+		one("#kill-no").addEventListener("click", () => this.closeKill());
+		one("#kill-yes").addEventListener("click", () => this.kill());
 		one("#latest").addEventListener("click", () => this.toEnd());
 		this.screen.addEventListener("scroll", () => this.scrolled(), {
 			passive: true
 		});
 		this.screen.addEventListener("keydown", event => this.type(event));
 		window.addEventListener("resize", () => this.resize());
+		window.addEventListener("keydown", event => this.shortcut(event));
 		window.addEventListener("orientationchange", () => setTimeout(() => this.resize(), 250));
 		if (window.visualViewport) window.visualViewport.addEventListener("resize", () => this.resize());
 		if (typeof ResizeObserver === "function") new ResizeObserver(() => this.fit()).observe(this.screen);
@@ -313,7 +358,13 @@ class Console {
 	 * @returns {void}
 	 */
 	connect() {
-		const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+		this.connection += 1;
+		const generation = this.connection;
+		const query = new URLSearchParams();
+		if (this.active !== "") query.set("session", this.active);
+		query.set("observer", this.observer);
+		const selected = `?${query.toString()}`;
+		const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws${selected}`);
 		socket.addEventListener("open", () => {
 			this.opened = true;
 			this.retry = 1000;
@@ -327,11 +378,93 @@ class Console {
 			this.render();
 		});
 		socket.addEventListener("close", () => {
+			if (generation !== this.connection) return;
 			Console.live(false);
 			if (!this.opened) one("#link-label").textContent = "Not paired";
 			setTimeout(() => this.connect(), this.retry);
 			this.retry = Math.min(this.retry * 2, 5000);
 		});
+	}
+	/**
+	 * Keep one stable presence identity for this browser tab.
+	 * @returns {string} Opaque observer id.
+	 */
+	static observerId = () => {
+		const key = "district.console.observer";
+		const store = typeof sessionStorage === "undefined" ? undefined : sessionStorage;
+		let value = store?.getItem(key) ?? "";
+		if (value === "") {
+			value = crypto.randomUUID();
+			store?.setItem(key, value);
+		}
+		return value;
+	};
+	/**
+	 * Open and operate the destructive confirmation from the keyboard.
+	 * @param {KeyboardEvent} event Browser key event.
+	 * @returns {void}
+	 */
+	shortcut(event) {
+		const confirm = one("#kill-confirm");
+		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+			event.preventDefault();
+			this.confirmKill();
+			return;
+		}
+		if (confirm.hidden) return;
+		if (event.key === "Escape" || event.key.toLowerCase() === "n") {
+			event.preventDefault();
+			this.closeKill();
+		} else if (event.key.toLowerCase() === "y") {
+			event.preventDefault();
+			this.kill();
+		}
+	}
+	/**
+	 * Show observer-aware kill confirmation.
+	 * @returns {Promise<void>} Resolves when the dialog is shown or skipped.
+	 */
+	async confirmKill() {
+		if (this.active === "" || this.readOnly) return;
+		const response = await fetch(`/api/sessions/${encodeURIComponent(this.active)}/observers?excluding=${encodeURIComponent(`${this.observer}:${this.active}`)}`);
+		if (!response.ok) {
+			Console.say("Could not check connected observers.");
+			return;
+		}
+		const body = await response.json();
+		const count = Number(body.observers ?? 0);
+		const people = count === 0 ? "No other observers are connected." : `${count} other ${count === 1 ? "observer is" : "observers are"} connected.`;
+		one("#kill-message").textContent = `You are about to kill shell ${this.active}. ${people} Are you sure?`;
+		one("#kill-confirm").hidden = false;
+		/** @type {HTMLButtonElement} */
+		(one("#kill-no")).focus();
+	}
+	/**
+	 * Close the confirmation and return focus to the terminal.
+	 * @returns {void}
+	 */
+	closeKill() {
+		one("#kill-confirm").hidden = true;
+		this.screen.focus();
+	}
+	/**
+	 * Kill the active session through District's API.
+	 * @returns {Promise<void>} Resolves when the kill request completes.
+	 */
+	async kill() {
+		const id = this.active;
+		if (id === "") return;
+		const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/kill`, {
+			method: "POST"
+		});
+		if (!response.ok) {
+			Console.say(`Could not kill district ${id}.`);
+			this.closeKill();
+			return;
+		}
+		this.closeKill();
+		this.close(id);
+		Console.say(`District ${id} was killed.`, "info");
 	}
 	/**
 	 * @param {boolean} connected Whether the feed is up.
@@ -350,6 +483,21 @@ class Console {
 		this.tabs();
 		this.output();
 		this.dock();
+		this.status();
+	}
+	/**
+	 * Name the current terminal in the quiet header without repeating the tab rail.
+	 * @returns {void}
+	 */
+	status() {
+		const shell = this.shells.get(this.active);
+		one("#active-label").textContent = shell?.agent || (this.active === "" ? "Shell" : "Ended shell");
+		const people = shell === undefined || (shell.clients ?? 0) <= 1 ? "" : ` · ${shell.clients} connected`;
+		const access = this.readOnly ? "view only · " : "";
+		one("#active-context").textContent = shell === undefined ? (this.active === "" ? "Choose a shell" : `${access}${this.active}`) : `${access}${shell.state.toLowerCase()}${people} · ${shell.cwd || shell.command || shell.id}`;
+		const uri = /** @type {HTMLAnchorElement} */ (one("#console-uri"));
+		uri.href = this.active === "" ? "/#/shares" : `/#/shares?session=${encodeURIComponent(this.active)}`;
+		uri.setAttribute("aria-label", this.active === "" ? "Create or open an Arrow" : `Share ${this.active} or open an Arrow`);
 	}
 	/**
 	 * Rebuild the tab strip only when its content changed, so it never jumps.
@@ -360,7 +508,7 @@ class Console {
 			id,
 			shell: this.shells.get(id)
 		}));
-		const signature = JSON.stringify([this.active, rows.map(row => [row.id, row.shell?.state ?? "MISSING", row.shell?.agent ?? ""])]);
+		const signature = JSON.stringify([this.active, rows.map(row => [row.id, row.shell?.state ?? "MISSING", row.shell?.agent ?? "", row.shell?.clients ?? 0])]);
 		if (signature === this.signature) return;
 		this.signature = signature;
 		const strip = one("#tabs");
@@ -399,7 +547,10 @@ class Console {
 		const code = document.createElement("span");
 		code.className = "tab-id";
 		code.textContent = id;
-		select.append(dot, name, code);
+		const presence = document.createElement("span");
+		presence.className = "tab-presence";
+		presence.textContent = shell !== undefined && shell.clients > 1 ? `${shell.clients} here` : "";
+		select.append(dot, name, code, presence);
 		select.addEventListener("click", () => this.activate(id));
 		const close = document.createElement("button");
 		close.type = "button";
@@ -416,7 +567,7 @@ class Console {
 	 */
 	output() {
 		const shell = this.shells.get(this.active);
-		const streamed = shell !== undefined && Console.streams(shell);
+		const streamed = this.active !== "" && (shell === undefined || Console.streams(shell));
 		const kept = this.transcripts.get(this.active);
 		const text = streamed ? kept?.text ?? "" : shell?.output ?? "";
 		/** @type {ScreenData} */
@@ -425,11 +576,36 @@ class Console {
 		const note = Console.note(shell, this.active, this.shells.size, kept);
 		empty.hidden = note === "";
 		empty.textContent = note;
-		if (!this.stale && this.terminal.text === text) return;
+		if (!this.stale && this.terminal.text === text && this.target === null) return;
 		this.stale = false;
 		this.terminal.render(text);
 		this.fit();
-		if (this.following) this.toEnd();
+		if (!this.focusTarget() && this.following) this.toEnd();
+	}
+	/**
+	 * Focus the history line requested by the canonical deep link.
+	 * @returns {boolean} Whether a visible target line was focused.
+	 */
+	focusTarget() {
+		if (this.target === null) return false;
+		const kept = this.transcripts.get(this.active);
+		if (kept?.entries === undefined) return false;
+		const row = Transcript.line(kept.entries, this.target.command, this.target.line);
+		if (row === null) {
+			this.target = null;
+			Console.say("That history line is outside the retained transcript.", "info");
+			return false;
+		}
+		const target = this.screen.querySelector(`[data-terminal-line="${row}"]`);
+		if (!(target instanceof HTMLElement)) return false;
+		target.classList.add("terminal-line-target");
+		target.scrollIntoView({
+			block: "center"
+		});
+		this.following = false;
+		one("#latest").hidden = false;
+		this.target = null;
+		return true;
 	}
 	/**
 	 * Say why the screen is empty, when it is.
@@ -441,8 +617,11 @@ class Console {
 	 */
 	static note = (shell, active, known, kept) => {
 		if (active === "") return "No shell open. Tap + to choose one.";
-		if (shell === undefined) return known === 0 ? "Connecting to the shell list…" : "This shell has ended.";
-		if (Console.streams(shell)) return kept === undefined ? "Loading what this agent has run…" : kept.text === "" ? "Nothing run yet. Commands and their output appear here as this agent runs them." : "";
+		if (shell === undefined) {
+			if (kept === undefined) return known === 0 ? "Connecting to the shell list…" : "Loading this shell's history…";
+			return kept.text === "" ? "This shell has ended. No command history was recorded." : "";
+		}
+		if (Console.streams(shell)) return kept === undefined ? "Loading what this agent has run…" : kept.text === "" ? "Nothing run yet. Commands and output appear here as this agent runs them." : "";
 		return shell.output === "" ? "No output yet." : "";
 	};
 	/** Wait after a failed transcript fetch before trying again, in milliseconds. */
@@ -452,7 +631,9 @@ class Console {
 	 * @param {boolean|undefined} saved Whether the privacy policy saves command output; undefined until known.
 	 * @returns {string} Status line.
 	 */
-	static readOnlyNote = saved => `Read-only: this agent runs commands outside a terminal pane, so you can watch them but not type.${saved === false ? " Output is not saved by default; set persist_output to true in ~/.district/privacy.json to see it." : ""}`;
+	static readOnlyNote = saved => `Read-only: watch this agent's commands here.${saved === false ? " Output history is off; enable persist_output in ~/.district/privacy.json." : ""}`;
+	/** @returns {string} Status shown for an intentionally view-only share. */
+	static sharedViewNote = () => "View-only share: live output is available, but this device cannot type or run commands.";
 	/**
 	 * Whether a shell is shown as a stream of commands rather than a terminal pane.
 	 * Hook-backed agents run their commands out of process, so there is no pane.
@@ -472,13 +653,13 @@ class Console {
 	 */
 	dock() {
 		const shell = this.shells.get(this.active);
-		const usable = shell !== undefined && Console.interactive(shell);
-		document.querySelectorAll("#keys button, #line input, #line button").forEach(control => {
+		const usable = !this.readOnly && shell !== undefined && Console.interactive(shell);
+		document.querySelectorAll("#dock button[data-key], #line input, #line button").forEach(control => {
 			/** @type {HTMLButtonElement} */
 			(control).disabled = !usable;
 		});
-		const readOnly = shell !== undefined && Console.streams(shell);
-		if (readOnly) Console.say(Console.readOnlyNote(this.transcripts.get(this.active)?.saved), "info");
+		const readOnly = this.readOnly || (shell !== undefined && Console.streams(shell));
+		if (readOnly) Console.say(this.readOnly ? Console.sharedViewNote() : Console.readOnlyNote(this.transcripts.get(this.active)?.saved), "info");
 		else if (this.readOnlyShown) Console.say("");
 		this.readOnlyShown = readOnly;
 	}
@@ -492,7 +673,9 @@ class Console {
 		this.following = true;
 		this.signature = "";
 		this.stale = true;
-		history.replaceState(null, "", id === "" ? location.pathname : `?session=${encodeURIComponent(id)}`);
+		const mode = this.readOnly ? "&readonly=1" : "";
+		history.replaceState(null, "", id === "" ? location.pathname : `?session=${encodeURIComponent(id)}${mode}`);
+		this.connect();
 		this.render();
 		this.toEnd();
 	}
@@ -579,6 +762,7 @@ class Console {
 		this.send({
 			key
 		});
+		if (button.closest("#keypad") !== null) Console.toggleKeys(false);
 		this.release();
 		if ( /** @type {KeyData} */ (button.dataset).repeat !== undefined) this.repeater = window.setTimeout(() => {
 			this.repeater = window.setInterval(() => this.send({
@@ -586,6 +770,18 @@ class Console {
 			}), 80);
 		}, 400);
 	}
+	/**
+	 * Reveal or hide the larger terminal-key deck in place.
+	 * @param {boolean} [wanted] Explicit state, or the inverse of the current state.
+	 * @returns {void}
+	 */
+	static toggleKeys = wanted => {
+		const keypad = one("#keypad");
+		const trigger = one("#keys-toggle");
+		const open = wanted ?? keypad.hidden;
+		keypad.hidden = !open;
+		trigger.setAttribute("aria-expanded", String(open));
+	};
 	/**
 	 * Stop a held key from repeating.
 	 * @returns {void}
@@ -613,7 +809,7 @@ class Console {
 	 * @returns {Promise<boolean>} Whether the shell accepted it.
 	 */
 	async send(body) {
-		if (this.active === "") return false;
+		if (this.active === "" || this.readOnly) return false;
 		try {
 			const response = await fetch(`/api/sessions/${encodeURIComponent(this.active)}/send`, {
 				method: "POST",
@@ -653,7 +849,7 @@ class Console {
 	 */
 	watch(runs) {
 		const shell = this.shells.get(this.active);
-		if (shell === undefined || !Console.streams(shell)) return;
+		if (this.active === "" || (shell !== undefined && !Console.streams(shell))) return;
 		const signature = Transcript.signature(runs, this.active);
 		if (this.transcripts.get(this.active)?.signature === signature || this.loading.has(this.active)) return;
 		if ((this.holdOff.get(this.active) ?? 0) > Date.now()) return;
@@ -678,7 +874,8 @@ class Console {
 			this.transcripts.set(id, {
 				signature,
 				text: Transcript.text(body.commands),
-				saved: body.persistOutput
+				saved: body.persistOutput,
+				entries: body.commands
 			});
 			if (id === this.active) {
 				this.stale = true;
@@ -761,7 +958,7 @@ class Console {
 	showMode() {
 		const button = one("#zoom");
 		const fitting = this.mode === "fit";
-		button.textContent = fitting ? "Fit" : "Read";
+		button.textContent = fitting ? "Read" : "Fit";
 		button.setAttribute("aria-pressed", String(fitting));
 		button.setAttribute("aria-label", fitting ? "Showing whole lines. Switch to a readable size." : "Showing a readable size. Switch to fit whole lines.");
 	}
@@ -771,11 +968,14 @@ class Console {
 	 */
 	resize() {
 		const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-		document.documentElement.style.setProperty("--primary-app-height", `${height}px`);
+		document.documentElement.style.setProperty("--dynamic-console-height", `${height}px`);
 		this.fit();
 	}
 }
-if (typeof window !== "undefined") Reflect.construct(Console, []);
+if (typeof window !== "undefined") {
+	Fonts.install();
+	Reflect.construct(Console, []);
+}
 export {
 	Console,
 	Keyboard,

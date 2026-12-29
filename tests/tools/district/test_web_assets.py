@@ -6,65 +6,16 @@ from __future__ import annotations
 from pathlib import Path
 from re import findall
 from shutil import copytree
-from typing import TYPE_CHECKING, Final, Protocol, cast, final
+from typing import Final, cast, final
 
 from district import web as web_module
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.product import state_directory
 from district.storage import DistrictDatabase
 from district.web import WebDashboard
 from fastapi.testclient import TestClient
 
-from .helpers import check, expect
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-
-class Response(Protocol):
-    """Describe the response surface consumed by these tests."""
-
-    @property
-    def status_code(self) -> int:
-        """Return the HTTP status code.
-
-        Returns:
-            Numeric HTTP status code.
-
-        """
-        ...
-
-    @property
-    def headers(self) -> Mapping[str, str]:
-        """Return response headers.
-
-        Returns:
-            Response headers keyed by header name.
-
-        """
-        ...
-
-    @property
-    def text(self) -> str:
-        """Return the decoded response body.
-
-        Returns:
-            Decoded response text.
-
-        """
-        ...
-
-    def json(self) -> dict[str, object]:
-        """Return the decoded JSON object.
-
-        Returns:
-            Decoded JSON mapping.
-
-        """
-        ...
+from .helpers import Response, check, expect
 
 
 @final
@@ -265,6 +216,20 @@ def test_the_transcript_endpoint_lists_commands_with_output(
         .get(url="/api/sessions/none/transcript")
         .json()["commands"],
         expected=[],
+    )
+
+
+def test_the_console_uses_the_compatible_transcript_endpoint() -> None:
+    """The console must work while an older District web process is running."""
+    script: str = (
+        Path(web_module.__file__).parent / "web" / "js" / "console.js"
+    ).read_text(encoding="utf-8")
+    check(
+        condition=(
+            "/api/sessions/${encodeURIComponent(id)}/transcript" in script
+            and "/history?json" not in script
+        ),
+        reason="the live console must use the cross-version transcript API",
     )
 
 

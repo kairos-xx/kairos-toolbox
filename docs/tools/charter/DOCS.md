@@ -1,7 +1,7 @@
 # Charter — Extended Documentation and API Reference
 
 `tools.charter` exposes a local TCP port through a managed public endpoint.
-It is a deliberately small, dependency-free package: five backends
+The core is a deliberately small, dependency-free package: five backends
 (`direct`, `ngrok`, `pinggy`, `tunnl`, `runlocal`), one layered settings
 system, one process lifecycle model, and one anonymous URL shortener —
 usable identically from the `charter` CLI and from Python.
@@ -279,7 +279,7 @@ replaced with any compatible service via the `shortener` setting.
 
 ### District Terminal
 
-`district --web --expose pinggy` resolves `[tool.district.charter]`
+`district --web --expose pinggy` resolves `[tool.charter]`
 (backend, `ngrok_authtoken`, `alias`, `shorten`) — product-level choices —
 and merges them over `[tool.charter]` (mechanics). `tools.charter` is
 imported lazily so an installed `district` build, which does not bundle
@@ -336,3 +336,31 @@ in `CharterConstants.backends`:
 Keep the invariants: argv-only spawning, suffixed HTTPS URL discovery,
 termination on failure, and registration through `manage` for
 keep-alive/TTL support.
+
+
+## MultiTunnel
+
+`tools.charter.multitunnel` is a separate, dependency-bearing layer (`anyio`,
+`httpx`, `starlette`, `uvicorn`, `websockets`, `PyJWT`) kept out of the
+core's import graph: `tools.charter` never imports it, and `charter
+multitunnel ...` runs it in its own interpreter
+(`python -m tools.charter.multitunnel`).
+
+| Concern | Modules |
+| --- | --- |
+| Configuration | `config.py` (validated `tunnels.toml`), `credentials.py` (env and OS keyring references) |
+| Publishing | `providers.py` (cloudflared, ngrok, zrok2, tailscale), `supervisor.py` (restart with backoff, reconcile every two seconds), `startup.py` (launchd, systemd, Task Scheduler) |
+| Access control | `gateway.py` (loopback reverse proxy), `auth.py` (OIDC with PKCE and sessions), `policy.py` |
+| Operations | `health.py`, `telemetry.py`, `operations.py` (audit, rate limits), `failover.py`, `recovery.py`, `discovery.py` |
+| Fleet | `control.py`, `advanced.py` (roles, events, console), `agent.py`, `registry.py`, `trust.py`, `updates.py`, `updater_agent.py`, `admin.py` |
+
+Shared `[tool.charter]` keys: `multitunnel_config`, `multitunnel_service`.
+District resolves the service through `tools.charter.multitunnel.config`
+(`name`, `public_url`, `upstream_port`) and treats it as a permanent route.
+
+Security notes: the gateway binds `127.0.0.1` only and cannot protect an
+upstream that is directly reachable from the network; spoofed identity and
+forwarding headers are stripped; bodyless requests are forwarded without a
+body (a chunked empty upload made simple HTTP/1.0 upstreams reset the
+connection). Live provider registration, real OAuth accounts and fleet
+failover are not verified by the automated tests.

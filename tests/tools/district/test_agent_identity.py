@@ -161,12 +161,20 @@ def test_claude_entrypoint_selects_surface(
 
     """
     identity: AgentIdentity | None = AgentIdentity.from_environment(
-        environment={
-            "CLAUDECODE": "1",
-            "CLAUDE_CODE_ENTRYPOINT": entrypoint,
-        },
+        environment={"CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": entrypoint},
     )
     expect(actual=identity and identity.surface, expected=surface)
+
+
+def test_codex_desktop_originator_selects_desktop_surface() -> None:
+    """Distinguish Codex Desktop from a Codex shell session."""
+    identity: AgentIdentity | None = AgentIdentity.from_environment(
+        environment={
+            "CODEX_THREAD_ID": "thread-1",
+            "CODEX_INTERNAL_ORIGINATOR_OVERRIDE": "Codex Desktop",
+        },
+    )
+    expect(actual=identity and identity.surface, expected="desktop")
 
 
 def test_explicit_surface_overrides_entrypoint() -> None:

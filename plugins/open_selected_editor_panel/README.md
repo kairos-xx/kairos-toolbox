@@ -36,6 +36,23 @@ The extension manifest is `src/package.json`. Run the JavaScript tests from the 
 
 The installer recognizes Visual Studio Code and common VS Code-family editors on macOS, Linux, and Windows when their CLI or extension directory is discoverable.
 
+
+Build without installing with `python3 install.py --package-only`. Archives
+are written to `artifacts/plugins/open_selected_editor_panel/` at repository root.
+
+
+## Package selection and freshness
+
+`python3 install.py --package-only` builds without installing. Archives live in
+`artifacts/plugins/open_selected_editor_panel/` at repository root. Installation
+automatically selects an existing VSIX there; use `--package /path/file.vsix`
+to select one explicitly. When source is available, the installer compares
+content hashes, builder identity and packaged runtime bytes. Automatically
+selected stale packages are rebuilt; an explicitly selected stale package is
+refused. Without source, freshness is reported as unverified. Installing a
+VSIX requires the selected editor CLI. Source-directory installation remains
+available when no package exists. Package building requires Python 3.13+.
+
 <!-- exactus:inventory:start -->
 ## Directory contents
 
@@ -48,6 +65,5 @@ The installer recognizes Visual Studio Code and common VS Code-family editors on
 ### Subdirectories
 
 - [`src/`](src/README.md) — Implements the Explorer commands contributed by the extension.
-- [`vsix/`](vsix/README.md) — Provide open selected editor panel 1.0.0 vsix content.
 
 <!-- exactus:inventory:end -->

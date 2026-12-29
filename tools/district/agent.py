@@ -414,7 +414,6 @@ class AgentDetector:
                 ),
                 check=False,
                 capture_output=True,
-                text=True,
             )
             if result.returncode != 0 or not (line := result.stdout.strip()):
                 break
@@ -447,7 +446,6 @@ class AgentDetector:
                 args=("powershell.exe", "-NoProfile", "-Command", script),
                 check=False,
                 capture_output=True,
-                text=True,
             )
             rows: JsonValue = cast(typ="JsonValue", val=loads(s=result.stdout))
         except (OSError, JSONDecodeError):

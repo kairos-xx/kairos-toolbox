@@ -17,7 +17,7 @@ const {
 	resolve
 } = require("node:path");
 const src = resolve(__dirname, "..", "..", "..", "..", "plugins", "devin_remote_control", "src");
-const vsixDir = resolve(src, "..", "vsix");
+const vsixDir = resolve(src, "..", "..", "..", "artifacts", "plugins", "devin_remote_control");
 /**
  * Runs a Node tool script and returns its stdout.
  * @param {string} tool Tool script path.

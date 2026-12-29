@@ -292,7 +292,29 @@ Public methods:
 
 #### Pairing and `district --web --qr`
 
-`run()` enables device pairing: every route except static assets, `/health` and `/pair` requires a paired browser's `district_session` cookie. The browser opened on the host is paired through a one-time `local` link. With `lan=True` (the `--qr` flag) the server additionally binds the host's primary private-LAN address — loopback plus that address only, never a wildcard — and `PairingBanner` prints a QR code whose `lan` link pairs a phone on the same network. A `lan` token is redeemable only from an address on one of the host's LANs; once a LAN device proves proximity and a charter is configured, `/pair` redirects it to the public origin with a one-minute `handoff` token so the console opens there already signed in. Without a private LAN the run fails with `PairingUnavailableError`, and re-running `district --web --qr` against a loopback-only dashboard reports the conflict instead of guessing.
+`run()` enables device pairing: every route except static assets, `/health` and `/pair` requires a paired browser's `district_session` cookie. The browser opened on the host is paired through a one-time `local` link. With `lan=True` (the `--qr` flag) the server additionally binds the host's primary private-LAN address — loopback plus that address only, never a wildcard — and `PairingBanner` prints a QR code whose `lan` link pairs a phone on the same network. A `lan` token is redeemable only from an address on one of the host's LANs, and a LAN device then stays on that local address; it is never sent back out through the charter. Without a private LAN the run fails with `PairingUnavailableError`, and re-running `district --web --qr` against a loopback-only dashboard reports the conflict instead of guessing.
+
+
+### Permanent URL and local-first routing
+
+The charter backends hand out a random hostname on every start, so a QR code or bookmark made yesterday points nowhere today. The `multitunnel` backend binds the dashboard to a service from a [multitunnel](../../../tools/charter/multitunnel/README.md) configuration, whose `hostname` never changes. Each hoster declares its own service, for example a Tailscale Funnel name (`<machine>.<tailnet>.ts.net`, free, one per machine) or a Cloudflare named tunnel on a domain you own:
+
+```toml
+[tool.charter]
+backend = "multitunnel"
+multitunnel_config = "~/.multitunnel/tunnels.toml"
+multitunnel_service = "district"
+```
+
+District listens on the service's `port` (the dashboard refuses any other, since the URL would reach nothing) and advertises the service URL in session QR codes, short links and invitations. It does not start the tunnel: run the multitunnel supervisor, which restarts it on failure. The multitunnel gateway forwards the provider-observed client address as a single `X-Forwarded-For` value (Cloudflare's `CF-Connecting-IP`, otherwise the last hop the provider appended) and `X-Forwarded-Proto: https`; entries a caller put earlier in the header are never read.
+
+A browser that arrives through the tunnel but shares the host's public address is on the host's network, so it is moved onto the local `ip:port`:
+
+* **Dashboard and console.** A browser that already holds a valid credential is redirected to a LAN pairing link that carries exactly that credential: an owner stays an owner, a viewer stays bound to its one session. A visitor with no credential is never given one, because sharing a public address is not a login. Add `?remote=1` to stay on the tunnel, for networks that isolate their devices from each other.
+* **Pairing and session URIs.** The existing `/district/session/v1/<id>` flow redirects a same-network phone to LAN pairing; the host's public addresses (IPv4 and IPv6) are re-learned every five minutes because providers rotate them.
+* **Invitation URIs.** The `host=` descriptor names the permanent URL and carries the local origin and the host id as a hint. A receiver that can reach the local origin and finds `/health` reporting the same `hostId` uses it; otherwise, or on any other network, it uses the permanent URL. The identity check matters because private addresses such as `192.168.1.20` exist on unrelated networks.
+
+Local traffic is plain `http`, exactly as in QR pairing: this trusts the local network, and the host-id check defends against reaching the wrong host, not against an attacker who controls the network.
 
 #### Full-screen console
 
@@ -473,7 +495,7 @@ district --web --no-startup
 district --web --startup state
 ```
 
-`--expose` publishes the dashboard through a `tools.charter` backend (`ngrok`, `pinggy`, `tunnl`, `runlocal`), with defaults from `[tool.district.charter]`. `--qr` binds the LAN address as well as loopback and prints a QR pairing banner: scanning it with a phone on the same Wi-Fi/LAN redeems a one-time `lan` token, sets the session cookie, and — when a charter is configured — redirects through a `handoff` token to the public URL. See [Pairing](#pairing-and-district---web---qr) above.
+`--expose` publishes the dashboard through a `tools.charter` backend (`ngrok`, `pinggy`, `tunnl`, `runlocal`) or a permanent `multitunnel` service, with defaults from `[tool.charter]`. `--qr` binds the LAN address as well as loopback and prints a QR pairing banner: scanning it with a phone on the same Wi-Fi/LAN redeems a one-time `lan` token and sets the session cookie, staying on the local address. See [Pairing](#pairing-and-district---web---qr) above and [Permanent URL and local-first routing](#permanent-url-and-local-first-routing).
 
 ### Daemon
 
@@ -489,7 +511,7 @@ district --daemon-status
 district --mcp
 ```
 
-`district --mcp` runs a resident MCP (Model Context Protocol) server over Content-Length framed JSON-RPC on stdio (protocol `2025-06-18`). The process keeps `District` in-process so each tool call avoids startup cost. Exposed tools:
+`district --mcp` runs a resident MCP (Model Context Protocol) server over newline-delimited JSON-RPC on stdio (the MCP stdio transport) (protocol `2025-06-18`). The process keeps `District` in-process so each tool call avoids startup cost. Exposed tools:
 
 | Tool | Purpose |
 |---|---|
@@ -1220,7 +1242,7 @@ Device pairing for the remote web console. Tokens are HMAC-signed with a key in 
 
 ### `PairingKind`
 
-Token kinds: `local` (browser on the host), `lan` (QR code, redeemable only on the host's network), `handoff` (carries a proven-nearby device to the public origin), `session` (the signed-in browser cookie).
+Token kinds: `local` (browser on the host), `lan` (QR code, redeemable only on the host's network), `session` (the signed-in browser cookie).
 
 ### `PeerKind`
 
@@ -1245,7 +1267,7 @@ One private IPv4 address of the host. Fields: `interface`, `address`, `network`.
 - `redeem(*, token: str, kinds: frozenset[PairingKind]) -> PairingKind | None`
 - `valid_session(*, cookie: str | None) -> bool`
 
-Pairing and handoff tokens are single use and expire in minutes; a session lasts `PairingConstants.session_seconds` (twelve hours).
+Pairing tokens are single use and expire in minutes; a session lasts `PairingConstants.session_seconds` (twelve hours).
 
 ### `LanNetwork`
 

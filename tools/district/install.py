@@ -29,13 +29,8 @@ def main(*, arguments: tuple[str, ...] | None = None) -> int:
     source_root: Path = Path(__file__).resolve().parent.parent
     if str(object=source_root) not in path:
         path.insert(0, str(object=source_root))
-    module: ModuleType = import_module(
-        name="district.installer",
-    )
-    entry: Callable[..., int] = cast(
-        typ="Callable[..., int]",
-        val=module.main,
-    )
+    module: ModuleType = import_module(name="district.installer")
+    entry: Callable[..., int] = cast(typ="Callable[..., int]", val=module.main)
     return entry(arguments=arguments)
 
 

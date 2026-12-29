@@ -14,10 +14,7 @@ from district import cli as cli_module
 from district import installer as installer_module
 from district import url_handler
 from district.cli import Cli
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.installer import Layout
 
 from .helpers import check, expect

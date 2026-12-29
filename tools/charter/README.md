@@ -24,7 +24,7 @@ backend = "ngrok"
 # ssh_executable = "ssh"      # pinggy and tunnl
 # expect_executable = "expect"  # pinggy
 # npx_executable = "npx"      # runlocal
-# url_timeout_seconds = 20.0  # log-discovered URL wait
+# url_timeout_seconds = 45.0  # log-discovered URL wait
 # ngrok_timeout_seconds = 15.0
 # stop_timeout_seconds = 5.0  # graceful stop grace period
 # shortener = "https://shrtr.top/api/v1/shorten"
@@ -32,7 +32,28 @@ backend = "ngrok"
 
 CLI overrides: `--backend`, `--authtoken`, `--short [ALIAS]`, `--json`,
 `--pyproject PATH`. Other commands: `backends`, `settings`, `shorten URL`,
-`install-ngrok`.
+`install-ngrok`, `multitunnel ...`.
+
+## MultiTunnel: permanent, authenticated routes
+
+The free backends above hand out a new random URL on every start.
+`tools.charter.multitunnel` is the permanent alternative: it publishes several
+services under stable hostnames through your own Cloudflare, ngrok, zrok or
+Tailscale account, behind a loopback gateway that can require an OAuth login
+(Google, Microsoft, GitHub, Apple) per service. Run it with
+`charter multitunnel run --config tunnels.toml`, or any other MultiTunnel
+command (`validate`, `plan`, `register`, `status`, ...); see
+[`multitunnel/README.md`](multitunnel/README.md).
+
+```toml
+[tool.charter]
+multitunnel_config = "tunnels.toml"   # default --config of `charter multitunnel`
+multitunnel_service = "dashboard"     # service District publishes through
+```
+
+District reads the same two keys (`district --web --expose multitunnel`): it
+does not start a tunnel, it opens the service's permanent URL and requires
+that the dashboard listens on the service's `port`.
 
 <!-- exactus:inventory:start -->
 ## Directory contents
@@ -47,11 +68,12 @@ CLI overrides: `--backend`, `--authtoken`, `--short [ALIAS]`, `--json`,
 - [`http.py`](http.py) — Minimal HTTP(S) requests used by the charter backends.
 - [`lifecycle.py`](lifecycle.py) — Charter lifetime: keep alive, expire after a time, stop on command.
 - [`models.py`](models.py) — Typed values shared by the charter backends.
+- [`pyproject.toml`](pyproject.toml) — Provide pyproject toml content.
 - [`settings.py`](settings.py) — Layered charter settings: defaults < ``pyproject.toml`` < CLI overrides.
 - [`shorten.py`](shorten.py) — Anonymous URL shortening for exposed endpoints.
 
 ### Subdirectories
 
-No subdirectories.
+- [`multitunnel/`](multitunnel/README.md) — Cross-platform multi-provider public tunnel manager and authenticated reverse proxy.
 
 <!-- exactus:inventory:end -->

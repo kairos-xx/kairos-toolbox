@@ -140,15 +140,6 @@ def test_tokens_expire() -> None:
         actual=auth.redeem(token=token, kinds=frozenset({PairingKind.local})),
         expected=None,
     )
-    handoff: str = auth.mint(kind=PairingKind.handoff)
-    clock.now += PairingConstants.handoff_seconds - 1
-    expect(
-        actual=auth.redeem(
-            token=handoff,
-            kinds=frozenset({PairingKind.handoff}),
-        ),
-        expected=PairingKind.handoff,
-    )
 
 
 def test_forged_and_malformed_tokens_are_refused() -> None:
@@ -205,11 +196,7 @@ def test_the_spent_token_memory_has_a_ceiling_and_forgets_the_expired(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    monkeypatch.setattr(
-        target=PairingConstants,
-        name="burned_limit",
-        value=2,
-    )
+    monkeypatch.setattr(target=PairingConstants, name="burned_limit", value=2)
     clock: Clock = Clock()
     auth: PairingAuth = _auth(clock=clock)
     local: frozenset[PairingKind] = frozenset({PairingKind.local})
@@ -389,10 +376,7 @@ def test_the_real_machine_lists_addresses_without_failing() -> None:
     found: tuple[LanAddress, ...] = LanNetwork.addresses()
     for item in found:
         check(condition=item.network.is_private, reason=str(object=item))
-    expect(
-        actual=LanNetwork.primary(),
-        expected=found[0] if found else None,
-    )
+    expect(actual=LanNetwork.primary(), expected=found[0] if found else None)
 
 
 def _lan(monkeypatch: pytest.MonkeyPatch) -> None:

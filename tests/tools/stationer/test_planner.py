@@ -140,13 +140,7 @@ def test_preflight_covers_staged_and_unstaged_changes() -> None:
         )
         expect(
             actual=_commands(plan=plan)[0],
-            expected=(
-                "git",
-                "diff",
-                "--quiet",
-                "--exit-code",
-                "HEAD",
-            ),
+            expected=("git", "diff", "--quiet", "--exit-code", "HEAD"),
         )
 
 

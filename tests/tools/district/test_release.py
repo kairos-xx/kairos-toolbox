@@ -8,16 +8,14 @@ from json import loads
 from shutil import copy2
 from subprocess import CompletedProcess, run
 from sys import executable
+from textwrap import dedent
 from typing import TYPE_CHECKING, Final, final
 
 import pytest
 from district import cli as cli_module
 from district import release
 from district.cli import Cli
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.update import UpdateConstants
 
 from tests.conftest import sibling_tree
@@ -46,10 +44,13 @@ class Constants:
 
     workspace: Final[Path] = sibling_tree().project.parent.parent
     product: Final[str] = "tools/district/product.py"
-    product_text: Final[str] = (
-        'class Product:\n    name: Final[str] = "District Terminal"\n    '
-        'version: Final[str] = "{version}"\n    command: Final[str] = '
-        '"district"\n'
+    product_text: Final[str] = dedent(
+        text="""\
+    class Product:
+        name: Final[str] = "District Terminal"
+        version: Final[str] = "{version}"
+        command: Final[str] = "district"
+    """,
     )
 
 
@@ -211,10 +212,7 @@ def test_release_command_delegates_to_stationer(
 
     """
     command: tuple[str, ...] = release.release_command(root=tree, arg=arg)
-    expect(
-        actual=command[:3],
-        expected=(executable, "-m", "tools.stationer"),
-    )
+    expect(actual=command[:3], expected=(executable, "-m", "tools.stationer"))
     expect(
         actual=command[3:8],
         expected=(

@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 from importlib import import_module
+from textwrap import dedent
 from typing import TYPE_CHECKING, ClassVar, final
 
 from tests.tools.stationer.helpers import check, expect
 from tools.stationer import Cli
+from tools.stationer.layout import pypi_root
 
 from .fake_sessions import Hosts
 from .test_builder import project
@@ -32,25 +34,41 @@ def layout(*, root: Path) -> Path:
     pyproject: Path = root / "pyproject.toml"
     _ = pyproject.write_text(
         data=(
-            "[tool.stationer.builder]\n"
-            'project = "src"\n'
-            'manifest = "stationer.toml"\n'
-            'output = "out"\n'
-            'release_config = "release.toml"\n'
-            'platforms = ["linux"]\n'
-            'formats = ["pypi", "pyz", "native"]\n'
-            'publish = "demo"\n'
-            "pypi_upload = true\n"
+            dedent(
+                text="""\
+    [tool.stationer.builder]
+    project = "src"
+    manifest = "stationer.toml"
+    output = "out"
+    release_config = "release.toml"
+    platforms = ["linux"]
+    formats = ["pypi", "pyz", "native"]
+    publish = "demo"
+    pypi_upload = true
+    """,
+            )
         ),
         encoding="utf-8",
     )
     _ = (root / "stationer.toml").write_text(
         data=(
-            '[project]\nname = "demo"\nversion = "1.2.3"\n'
-            'entrypoint = "app.py"\nidentifier = "dev.example.demo"\n'
-            'console = true\n[pyz]\nbootstrap = "app.py"\n'
-            '[linux]\ndocker_platform = "linux/amd64"\nimage = "img"\n'
-            'maintainer = "m"\ndescription = "d"\n'
+            dedent(
+                text="""\
+    [project]
+    name = "demo"
+    version = "1.2.3"
+    entrypoint = "app.py"
+    identifier = "dev.example.demo"
+    console = true
+    [pyz]
+    bootstrap = "app.py"
+    [linux]
+    docker_platform = "linux/amd64"
+    image = "img"
+    maintainer = "m"
+    description = "d"
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -162,7 +180,7 @@ class _FakePypi:
 
         """
         _ = project
-        output.mkdir(parents=True, exist_ok=True)
+        pypi_root(root=output).mkdir(parents=True, exist_ok=True)
         Recorders.calls.append(f"pypi:{output.name}")
         return ()
 
@@ -237,15 +255,11 @@ def test_bare_invocation_runs_the_configured_pipeline(
     """
     _ = layout(root=tmp_path)
     Recorders.calls.clear()
-    builder_module: ModuleType = import_module(
-        name="tools.stationer.builder",
-    )
+    builder_module: ModuleType = import_module(name="tools.stationer.builder")
     publisher_module: ModuleType = import_module(
         name="tools.stationer.publisher",
     )
-    pyz_module: ModuleType = import_module(
-        name="tools.stationer.pyz_builder",
-    )
+    pyz_module: ModuleType = import_module(name="tools.stationer.pyz_builder")
     pypi_module: ModuleType = import_module(
         name="tools.stationer.pypi_builder",
     )
@@ -261,11 +275,7 @@ def test_bare_invocation_runs_the_configured_pipeline(
         name="BuildReport",
         value=_FakeReport,
     )
-    monkeypatch.setattr(
-        target=pyz_module,
-        name="PyzBuilder",
-        value=_FakePyz,
-    )
+    monkeypatch.setattr(target=pyz_module, name="PyzBuilder", value=_FakePyz)
     monkeypatch.setattr(
         target=pypi_module,
         name="PypiBuilder",
@@ -282,7 +292,7 @@ def test_bare_invocation_runs_the_configured_pipeline(
     expect(
         actual=Recorders.calls,
         expected=[
-            "pypi:pypi",
+            "pypi:out",
             *(["pyz:pyz"] * 8),
             "native:out:linux",
             "config:release.toml",
@@ -329,8 +339,14 @@ def test_defaults_reject_unknown_keys(
     """
     _ = (tmp_path / "pyproject.toml").write_text(
         data=(
-            "[tool.stationer.builder]\n"
-            'project = "src"\nmanifest = "m.toml"\nsurprise = 1\n'
+            dedent(
+                text="""\
+    [tool.stationer.builder]
+    project = "src"
+    manifest = "m.toml"
+    surprise = 1
+    """,
+            )
         ),
         encoding="utf-8",
     )

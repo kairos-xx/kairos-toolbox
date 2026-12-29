@@ -1,0 +1,42 @@
+Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
+$ErrorActionPreference='Stop'
+$w=New-Object Windows.Window
+$w.Title=$env:POP_TITLE
+$w.Width=[double]$env:POP_WIDTH
+$w.SizeToContent='Height'
+$w.ResizeMode='NoResize'
+$w.ShowInTaskbar=$false
+$w.Topmost=($env:POP_TOPMOST -eq '1')
+if($env:POP_BORDERLESS -eq '1'){$w.WindowStyle='None'}
+$panel=New-Object Windows.Controls.StackPanel
+$panel.Margin='18'
+$w.Content=$panel
+function Add-Text([string]$text,[double]$size,[bool]$bold){
+ $t=New-Object Windows.Controls.TextBlock;$t.Text=$text;$t.FontSize=$size
+ $t.TextAlignment='Center';$t.TextWrapping='Wrap';$t.Margin='0,0,0,10'
+ if($bold){$t.FontWeight='SemiBold'};$panel.Children.Add($t)|Out-Null
+}
+Add-Text $env:POP_TITLE 14 $true
+$bytes=[Convert]::FromBase64String($env:POP_QR)
+$stream=New-Object IO.MemoryStream(,$bytes)
+$bitmap=New-Object Windows.Media.Imaging.BitmapImage
+$bitmap.BeginInit();$bitmap.CacheOption='OnLoad';$bitmap.StreamSource=$stream;$bitmap.EndInit();$bitmap.Freeze();$stream.Dispose()
+$image=New-Object Windows.Controls.Image;$image.Source=$bitmap;$image.Width=[double]$env:POP_QR_SIZE;$image.Height=[double]$env:POP_QR_SIZE;$image.Stretch='Uniform';$image.Margin='0,0,0,10';$panel.Children.Add($image)|Out-Null
+Add-Text $env:POP_MESSAGE 12 $false
+function Add-Link([string]$label,[string]$uri){
+ $b=New-Object Windows.Controls.Button;$b.Content=$label;$b.Margin='0,2,0,2';$b.Padding='8,4'
+ $b.Add_Click({param($sender,$event) Start-Process $uri}.GetNewClosure());$panel.Children.Add($b)|Out-Null
+}
+Add-Link $env:POP_LINK1_LABEL $env:POP_LINK1
+Add-Link $env:POP_LINK2_LABEL $env:POP_LINK2
+$close=New-Object Windows.Controls.Button;$close.Content='Close';$close.Width=96;$close.Margin='0,10,0,0';$close.Padding='8,4';$close.Add_Click({$w.Close()});$panel.Children.Add($close)|Out-Null
+$w.Add_ContentRendered({
+ $wa=[Windows.SystemParameters]::WorkArea;$m=[double]$env:POP_MARGIN
+ if($env:POP_CORNER.EndsWith('right')){$w.Left=$wa.Right-$w.ActualWidth-$m}else{$w.Left=$wa.Left+$m}
+ if($env:POP_CORNER.StartsWith('top')){$w.Top=$wa.Top+$m}else{$w.Top=$wa.Bottom-$w.ActualHeight-$m}
+})
+if([double]$env:POP_TIMEOUT -gt 0){
+ $timer=New-Object Windows.Threading.DispatcherTimer;$timer.Interval=[TimeSpan]::FromSeconds([double]$env:POP_TIMEOUT)
+ $timer.Add_Tick({$timer.Stop();$w.Close()});$timer.Start()
+}
+$null=$w.ShowDialog()

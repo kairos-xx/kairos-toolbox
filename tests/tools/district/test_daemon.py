@@ -59,11 +59,7 @@ def _entry() -> SessionEntry:
     )
 
 
-def _snapshot(
-    *,
-    state: str = "IDLE",
-    output: str = "",
-) -> SessionSnapshot:
+def _snapshot(*, state: str = "IDLE", output: str = "") -> SessionSnapshot:
     """Build one monitor snapshot.
 
     Args:
@@ -654,11 +650,7 @@ def test_conpty_client_protocol(
         _ = home, values
         return responses[operation]
 
-    monkeypatch.setattr(
-        target=EventServer,
-        name="request",
-        value=fake_request,
-    )
+    monkeypatch.setattr(target=EventServer, name="request", value=fake_request)
     client: ConPtyClient = ConPtyClient(home=tmp_path)
     info: ConPtyInfo = client.create(
         session_uuid="uuid-client",
@@ -666,15 +658,9 @@ def test_conpty_client_protocol(
         command=("shell",),
     )
     expect(actual=info.pid, expected=4321)
+    expect(actual=client.output(session_uuid="uuid-client"), expected="output")
     expect(
-        actual=client.output(session_uuid="uuid-client"),
-        expected="output",
-    )
-    expect(
-        actual=client.write(
-            session_uuid="uuid-client",
-            text="hello",
-        ),
+        actual=client.write(session_uuid="uuid-client", text="hello"),
         expected=5,
     )
     check(
@@ -685,26 +671,17 @@ def test_conpty_client_protocol(
         condition=client.alive(session_uuid="uuid-client"),
         reason="alive response",
     )
-    expect(
-        actual=client.attach(session_uuid="uuid-client"),
-        expected=0,
-    )
+    expect(actual=client.attach(session_uuid="uuid-client"), expected=0)
     invalid_responses: tuple[tuple[str, str], ...] = (
         ("[]", "Invalid ConPTY daemon response\\."),
         ('{"pid":true,"alive":true}', "Invalid ConPTY daemon PID\\."),
         ('{"pid":{},"alive":true}', "Invalid ConPTY daemon PID\\."),
         ('{"pid":"bad","alive":true}', "Invalid ConPTY daemon PID\\."),
-        (
-            '{"pid":1,"alive":"yes"}',
-            "Invalid ConPTY daemon alive state\\.",
-        ),
+        ('{"pid":1,"alive":"yes"}', "Invalid ConPTY daemon alive state\\."),
     )
     for invalid, expected_message in invalid_responses:
         responses["conpty-create"] = invalid
-        with pytest.raises(
-            expected_exception=OSError,
-            match=expected_message,
-        ):
+        with pytest.raises(expected_exception=OSError, match=expected_message):
             _ = client.create(
                 session_uuid="uuid-client",
                 cwd="/workspace",

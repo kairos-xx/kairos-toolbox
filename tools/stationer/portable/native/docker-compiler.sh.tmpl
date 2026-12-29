@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+converted=""
+for argument in "$@"; do
+  case "$argument" in
+    /*)
+      if [ -e "$argument" ]; then
+        absolute=$(realpath "$argument")
+      else
+        absolute="$(realpath "$(dirname "$argument")")/$(basename "$argument")"
+      fi
+      argument="/host$absolute"
+      ;;
+  esac
+  escaped=$(printf '%s' "$argument" | sed "s/'/'\\\\''/g")
+  converted="$converted '$escaped'"
+done
+exec docker run --rm --platform __DOCKER_PLATFORM__ \
+  -v /private:/host/private -v /Users:/host/Users -v /tmp:/host/tmp \
+  alpine:3.22 sh -lc \
+  "apk add --no-cache build-base libx11-dev >/dev/null && exec cc $converted"

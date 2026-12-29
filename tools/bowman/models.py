@@ -87,9 +87,7 @@ class TraceContext:
     trace_id: str = field(default_factory=lambda: uuid4().hex)
     span_id: str = field(default_factory=lambda: uuid4().hex[:16])
     parent_span_id: str | None = None
-    started_at: datetime = field(
-        default_factory=lambda: datetime.now(tz=UTC),
-    )
+    started_at: datetime = field(default_factory=lambda: datetime.now(tz=UTC))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

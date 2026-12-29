@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kairos-agentbridge"
+version = "0.1.0a2"
+description = "Owner-mediated local session coordination bridge"
+requires-python = ">=3.13"
+license = "MIT"
+readme = "README.md"
+dependencies = []
+
+[project.scripts]
+agentbridge = "tools.agentbridge.cli:main"
+
+[tool.setuptools]
+packages = ["tools.agentbridge"]
+package-dir = {"tools.agentbridge" = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+"tools.agentbridge" = ["README.md", "skills/agentbridge/SKILL.md"]

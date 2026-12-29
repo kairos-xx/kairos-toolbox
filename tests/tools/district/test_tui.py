@@ -77,3 +77,55 @@ def test_once_and_noninteractive_run() -> None:
         reason="once renders empty state",
     )
     expect(actual=dashboard.run(), expected=0)
+
+
+def test_render_pins_bottom_bar_and_bounds_height() -> None:
+    """Pin the tmux-style bar on the bottom row without overflowing height."""
+    snapshot: SessionSnapshot = SessionSnapshot(
+        id="abc123",
+        state="THINKING",
+        clients=1,
+        current_command="python -m pytest",
+        output="",
+        age_seconds=42,
+        reconnectable=False,
+    )
+    history: tuple[str, ...] = tuple(
+        f"10:00:{index:02d}  $ echo {index}" for index in range(30)
+    )
+    frame: str = WatchTui.render(
+        rows=(
+            DashboardRow(
+                entry=_entry(),
+                snapshot=snapshot,
+                resources=ResourceSnapshot(
+                    processes=(),
+                    cpu_percent=0.0,
+                    rss_bytes=0,
+                    vms_bytes=0,
+                    read_bytes=0,
+                    write_bytes=0,
+                    connections=(),
+                    listening_ports=(),
+                    partial=False,
+                ),
+            ),
+        ),
+        history=history,
+        viewport=(96, 14),
+    )
+    lines: list[str] = frame.splitlines()
+    expect(actual=len(lines), expected=14)
+    check(
+        condition=lines[0].startswith("AGENT"),
+        reason="header stays visible at top row",
+    )
+    check(
+        condition="j/k or ↑/↓ select · Ctrl+K stop · r refresh · q quit"
+        in lines[-1],
+        reason="control bar is pinned to bottom row",
+    )
+    check(
+        condition="DISTRICT" in lines[-1] and "abc123" in lines[-1],
+        reason="bottom bar carries the district status frame",
+    )

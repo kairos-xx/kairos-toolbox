@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <title>Approve District access</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar"><strong>District</strong></header>
+      <main>
+        <header class="view-head">
+          <p class="crumb">Remote pairing</p>
+          <h1>Approve this phone</h1>
+          <p class="view-sub">
+            The phone is outside the District host's local network.
+          </p>
+        </header>
+        <section class="empty-state" aria-labelledby="pair-code-label">
+          <p id="pair-code-label">
+            Ask the person at the District host to enter this six-digit code:
+          </p>
+          <p class="stat-value" aria-label="Six digit approval code">
+            __PAIR_CODE__
+          </p>
+          <p role="status" aria-live="polite">
+            Waiting for host approval. This page will open the read-only shell
+            automatically.
+          </p>
+        </section>
+      </main>
+    </div>
+    <template id="pair-request">__PAIR_REQUEST__</template>
+    <template id="pair-session">__PAIR_SESSION__</template>
+    <template id="pair-invitation">__PAIR_INVITATION__</template>
+    <script type="module" src="/assets/js/pages/pair-probe.js"></script>
+  </body>
+</html>

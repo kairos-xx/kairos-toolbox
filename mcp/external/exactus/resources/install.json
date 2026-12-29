@@ -1,0 +1,15 @@
+{
+  "name": "exactus-mcp",
+  "version": "0.1.0",
+  "kind": "tool",
+  "commands": ["exactus-mcp"],
+  "module_path": "mcp.external.exactus",
+  "dependencies": [
+    {
+      "kind": "python",
+      "name": "python",
+      "constraint": "3.13.x",
+      "source": "https://www.python.org/ftp/python/"
+    }
+  ]
+}

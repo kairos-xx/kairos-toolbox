@@ -25,11 +25,7 @@ from tools.conjure.vm import QemuVm
 from .helpers import check, expect
 
 
-def _completed(
-    *,
-    code: int = 0,
-    out: str = "",
-) -> CompletedProcess[str]:
+def _completed(*, code: int = 0, out: str = "") -> CompletedProcess[str]:
     """Return a deterministic completed process.
 
     Args:
@@ -79,10 +75,7 @@ def test_docker_create_failures_and_keep() -> None:
             target="tools.conjure.docker.run",
             return_value=_completed(code=1),
         ),
-        pytest.raises(
-            expected_exception=QemuRunnerError,
-            match="err",
-        ),
+        pytest.raises(expected_exception=QemuRunnerError, match="err"),
     ):
         DockerRunner(config=DockerConfig(image="x")).start()
     runner: DockerRunner = DockerRunner(
@@ -90,11 +83,7 @@ def test_docker_create_failures_and_keep() -> None:
     )
     with patch(
         target="tools.conjure.docker.run",
-        side_effect=(
-            _completed(out="c\n"),
-            _completed(),
-            _completed(),
-        ),
+        side_effect=(_completed(out="c\n"), _completed(), _completed()),
     ):
         runner.start()
         runner.close()
@@ -111,27 +100,18 @@ def test_docker_inventory_inspect_and_errors() -> None:
         target="tools.conjure.docker_inventory.run",
         return_value=_completed(out='[{"Id":"x"}]'),
     ):
-        expect(
-            actual=inventory.inspect(resource="x")["Id"],
-            expected="x",
-        )
+        expect(actual=inventory.inspect(resource="x")["Id"], expected="x")
     with (
         patch(
             target="tools.conjure.docker_inventory.run",
             return_value=_completed(code=1),
         ),
-        pytest.raises(
-            expected_exception=QemuRunnerError,
-            match="err",
-        ),
+        pytest.raises(expected_exception=QemuRunnerError, match="err"),
     ):
         inventory.inspect(resource="x")
 
 
-def _vm(
-    *,
-    shutdown: tuple[str, ...] | None = ("poweroff",),
-) -> QemuVm:
+def _vm(*, shutdown: tuple[str, ...] | None = ("poweroff",)) -> QemuVm:
     """Return a VM with deterministic configuration.
 
     Args:
@@ -148,9 +128,7 @@ def _vm(
     )
 
 
-def test_vm_context_run_transfer_and_graceful_close(
-    tmp_path: Path,
-) -> None:
+def test_vm_context_run_transfer_and_graceful_close(tmp_path: Path) -> None:
     """Exercise run, transfers, and a graceful shutdown.
 
     Args:
@@ -167,10 +145,7 @@ def test_vm_context_run_transfer_and_graceful_close(
     )
     with (
         patch.object(target=QemuProcess, attribute="start"),
-        patch(
-            target="tools.conjure.vm.SshTransport",
-            return_value=transport,
-        ),
+        patch(target="tools.conjure.vm.SshTransport", return_value=transport),
         patch(
             target="tools.conjure.vm.LoopbackPortAllocator.allocate",
             return_value=3333,
@@ -191,10 +166,7 @@ def test_vm_force_close_without_shutdown() -> None:
     transport: MagicMock = MagicMock(spec=SshTransport)
     with (
         patch.object(target=QemuProcess, attribute="start"),
-        patch(
-            target="tools.conjure.vm.SshTransport",
-            return_value=transport,
-        ),
+        patch(target="tools.conjure.vm.SshTransport", return_value=transport),
         patch(
             target="tools.conjure.vm.LoopbackPortAllocator.allocate",
             return_value=3333,

@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Final, cast
 
 import pytest
 from district import installer as installer_module
-from district import mcp_registration
 from district.installer import (
     Component,
     Constants,
@@ -23,8 +22,9 @@ from district.installer import (
     main,
 )
 from district.lifecycle import LifecycleInstaller
-from district.mcp_registration import McpRegistration
 
+from mcp.tools.district import registration as mcp_registration
+from mcp.tools.district.registration import McpRegistration
 from tests.conftest import sibling_tree
 
 if TYPE_CHECKING:
@@ -485,10 +485,7 @@ def test_minimal_plan_selects_launcher(
         condition="would install Zsh" not in out,
         reason="plan excludes unselected components",
     )
-    check(
-        condition=len(components) > 0,
-        reason="component table populated",
-    )
+    check(condition=len(components) > 0, reason="component table populated")
 
 
 def test_paint_without_colour() -> None:
@@ -562,13 +559,7 @@ def test_main_unknown_component_rejected(*, home: Path) -> None:
 
     """
     result: int = main(
-        arguments=(
-            "plan",
-            "--home",
-            str(object=home),
-            "--with",
-            "nope",
-        ),
+        arguments=("plan", "--home", str(object=home), "--with", "nope"),
         stream=StringIO(),
     )
     expect(actual=result, expected=2)
@@ -665,11 +656,7 @@ def test_mcp_component_registers_and_removes_server(
         monkeypatch: Monkeypatch.
 
     """
-    monkeypatch.setattr(
-        target=mcp_registration,
-        name="which",
-        value=no_cli,
-    )
+    monkeypatch.setattr(target=mcp_registration, name="which", value=no_cli)
     desktop: Path = McpRegistration.claude_desktop_path(home=layout.home)
     desktop.parent.mkdir(parents=True)
     component: Component = next(

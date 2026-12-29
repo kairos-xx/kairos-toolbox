@@ -63,7 +63,10 @@ class Constants:
         "-m",
         "8192",
         "-drive",
-        "if=none,media=disk,id=drive0,file.filename=/vm/disk.qcow2,readonly=on",
+        (
+            "if=none,media=disk,id=drive0,file.filename=/vm/disk.qcow2,readonl"
+            "y=on"
+        ),
         "-device",
         "virtio-blk-pci,drive=drive0",
         "-device",

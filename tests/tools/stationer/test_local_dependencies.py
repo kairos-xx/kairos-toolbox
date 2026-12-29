@@ -22,18 +22,12 @@ from tools.stationer import (
     WindowsConfig,
     WindowsQemuBuilder,
 )
-from tools.stationer.builder import (
-    BuildConfiguration,
-    SourceArchive,
-)
+from tools.stationer.builder import BuildConfiguration, SourceArchive
 from tools.stationer.pyz_builder import PyzBuilder, PyzConfig
 
 from .fake_sessions import FakeSession, Hosts, Opener
 from .helpers import check, expect
-from .test_builder import (
-    macos_handler,
-    project,
-)
+from .test_builder import macos_handler, project
 from .test_pyz_builder import handler
 
 
@@ -111,10 +105,7 @@ def test_manifest_resolves_local_dependencies(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "entries",
-    [
-        '["../missing"]',
-        '["../bowman", "../bowman"]',
-    ],
+    ['["../missing"]', '["../bowman", "../bowman"]'],
 )
 def test_manifest_rejects_bad_local_dependencies(
     tmp_path: Path,
@@ -224,10 +215,7 @@ def test_linux_copies_and_installs_dependencies(tmp_path: Path) -> None:
         reason="the dependency directory exists before the copy",
     )
     script: str = session.commands[-1][3]
-    check(
-        condition="/work/deps/bowman /work/src" in script,
-        reason=script,
-    )
+    check(condition="/work/deps/bowman /work/src" in script, reason=script)
     check(
         condition="cp -a /deps" not in script and ":ro" not in script,
         reason="nothing is bind-mounted any more",

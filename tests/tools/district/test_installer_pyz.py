@@ -78,10 +78,7 @@ def test_layout_payload_defaults(layout: Layout) -> None:
 
     """
     expect(actual=layout.payload, expected="district.pyz")
-    expect(
-        actual=layout.pyz_path,
-        expected=layout.lib_dir / "district.pyz",
-    )
+    expect(actual=layout.pyz_path, expected=layout.lib_dir / "district.pyz")
 
 
 def test_pyz_launcher_execs_payload(layout: Layout) -> None:
@@ -113,10 +110,7 @@ def test_pyz_install_copies_archive_and_remove_cleans(
 
     """
     _ = install_launcher(layout=layout)
-    expect(
-        actual=layout.pyz_path.read_bytes(),
-        expected=archive.read_bytes(),
-    )
+    expect(actual=layout.pyz_path.read_bytes(), expected=archive.read_bytes())
     remove_launcher(layout=layout)
     check(condition=not layout.pyz_path.exists(), reason="payload gone")
     check(condition=not layout.launcher.exists(), reason="launcher gone")
@@ -228,9 +222,7 @@ def test_main_auto_selects_pyz(
     )
     expect(actual=status, expected=0)
     manifest: dict[str, object] = loads(
-        s=(home / ".district" / "install.json").read_text(
-            encoding="utf-8",
-        ),
+        s=(home / ".district" / "install.json").read_text(encoding="utf-8"),
     )
     expect(actual=manifest["mode"], expected="pyz")
     check(

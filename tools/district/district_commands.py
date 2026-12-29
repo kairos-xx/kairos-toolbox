@@ -223,11 +223,7 @@ class CommandConstants:
 class Handler(Protocol):
     """Describe a bound method that runs one command."""
 
-    def __call__(
-        self,
-        *,
-        values: Mapping[str, str],
-    ) -> CommandResult:
+    def __call__(self, *, values: Mapping[str, str]) -> CommandResult:
         """Run the command.
 
         Args:
@@ -354,6 +350,13 @@ class DistrictCommands:
                         placeholder="optional, defaults to home",
                     ),
                 ),
+            ),
+            CommandSpec(
+                name="view",
+                title="View a district",
+                summary="Open one district read-only without sending input.",
+                group=Group.observe,
+                params=(session,),
             ),
             CommandSpec(
                 name="exec",
@@ -545,6 +548,7 @@ class DistrictCommands:
             "events": self._run_events,
             "hosts": self._run_hosts,
             "new": self._run_new,
+            "view": self._run_view,
             "exec": self._run_exec,
             "send": self._run_send,
             "kill": self._run_kill,
@@ -804,6 +808,43 @@ class DistrictCommands:
                         Fact(
                             label="Started with",
                             value=" ".join(parts) or "a shell",
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+    def _run_view(self, *, values: Mapping[str, str]) -> CommandResult:
+        """Open a district through the read-only console surface.
+
+        Args:
+            values: Validated input.
+
+        Returns:
+            A safe link that cannot send terminal input.
+
+        """
+        entry: SessionEntry = self._district(session_id=values["session"])
+        return CommandResult(
+            command="view",
+            title="View a district",
+            ok=True,
+            widgets=(
+                Notice(
+                    tone=Tone.good,
+                    text=f"District {entry.id} is ready to watch.",
+                ),
+                Facts(
+                    title="Read-only access",
+                    items=(
+                        Fact(
+                            label="Open view",
+                            value=entry.id,
+                            href=(f"/console?session={entry.id}&readonly=1"),
+                        ),
+                        Fact(
+                            label="Terminal command",
+                            value=f"district --view {entry.id}",
                         ),
                     ),
                 ),

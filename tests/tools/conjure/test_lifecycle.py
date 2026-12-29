@@ -22,17 +22,9 @@ def _vm() -> QemuVm:
 
     """
     return QemuVm(
-        guest=GuestConfig(
-            shutdown_command=("poweroff",),
-        ),
-        qemu=QemuConfig(
-            executable=Path("qemu"),
-            arguments=("-m", "4G"),
-        ),
-        ssh=SshConfig(
-            username="builder",
-            identity_file=Path("key"),
-        ),
+        guest=GuestConfig(shutdown_command=("poweroff",)),
+        qemu=QemuConfig(executable=Path("qemu"), arguments=("-m", "4G")),
+        ssh=SshConfig(username="builder", identity_file=Path("key")),
     )
 
 
@@ -45,10 +37,7 @@ def test_start_allocates_port_and_injects_hostfwd() -> None:
             return_value=45678,
         ),
         patch.object(target=QemuProcess, attribute="start") as start,
-        patch.object(
-            target=SshTransport,
-            attribute="wait_until_ready",
-        ),
+        patch.object(target=SshTransport, attribute="wait_until_ready"),
     ):
         vm.start()
     expect(actual=vm.host_port, expected=45678)
@@ -65,10 +54,7 @@ def test_start_allocates_port_and_injects_hostfwd() -> None:
 def test_explicit_port_is_preserved() -> None:
     """Allow deterministic port selection when explicitly requested."""
     vm: QemuVm = QemuVm(
-        qemu=QemuConfig(
-            executable=Path("qemu"),
-            arguments=(),
-        ),
+        qemu=QemuConfig(executable=Path("qemu"), arguments=()),
         ssh=SshConfig(
             username="builder",
             identity_file=Path("key"),
@@ -96,10 +82,7 @@ def test_run_uses_resolved_transport() -> None:
     transport.execute.return_value = expected
     with (
         patch.object(target=QemuProcess, attribute="start"),
-        patch(
-            target="tools.conjure.vm.SshTransport",
-            return_value=transport,
-        ),
+        patch(target="tools.conjure.vm.SshTransport", return_value=transport),
         patch.object(target=SshTransport, attribute="wait_until_ready"),
     ):
         vm.start()

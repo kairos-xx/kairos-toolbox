@@ -1,0 +1,81 @@
+
+#include "common.h"
+#include <X11/Xlib.h>
+#include <pthread.h>
+
+typedef struct { Display *display; Window window; GC gc; int progress; char status[1024]; } np_ui;
+static np_ui ui;
+static volatile int np_running = 1;
+static pthread_mutex_t np_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void np_draw(void) {
+    int width = __CONTENT_WIDTH__;
+    int fill;
+    pthread_mutex_lock(&np_lock);
+    fill = width * ui.progress / 100;
+    XClearWindow(ui.display, ui.window);
+    XDrawString(ui.display, ui.window, ui.gc, 24, 55, ui.status, (int)strlen(ui.status));
+    XDrawRectangle(ui.display, ui.window, ui.gc, 24, 75, (unsigned)width, 24);
+    XDrawRectangle(ui.display, ui.window, ui.gc, __CANCEL_X__, 120, 90, 28);
+    XDrawString(ui.display, ui.window, ui.gc, __CANCEL_X__ + 25, 139, "Cancel", 6);
+    XDrawRectangle(ui.display, ui.window, ui.gc, __DETAILS_X__, 120, 90, 28);
+    XDrawString(ui.display, ui.window, ui.gc, __DETAILS_X__ + 22, 139, "Details", 7);
+    if (fill > 0) XFillRectangle(ui.display, ui.window, ui.gc, 25, 76, (unsigned)fill, 23);
+    XFlush(ui.display);
+    pthread_mutex_unlock(&np_lock);
+}
+
+static void np_apply(char *command) {
+    char *value = strchr(command, ' ');
+    if (value != NULL) *value++ = '\0';
+    pthread_mutex_lock(&np_lock);
+    if (strcmp(command, "progress") == 0 && value != NULL) {
+        int progress = atoi(value); ui.progress = progress < 0 ? 0 : progress > 100 ? 100 : progress;
+    } else if (strcmp(command, "status") == 0 && value != NULL) {
+        snprintf(ui.status, sizeof(ui.status), "%s", value);
+    } else if (strcmp(command, "close") == 0) { np_running = 0; }
+    pthread_mutex_unlock(&np_lock);
+}
+
+static void *np_server(void *argument) {
+    const char *id = (const char *)argument;
+    np_socket server = np_listen(id);
+    if (server == NP_INVALID) return NULL;
+    while (np_running) {
+        char buffer[NP_BUFFER]; np_socket client = accept(server, NULL, NULL);
+        int received;
+        if (client == NP_INVALID) continue;
+        received = (int)recv(client, buffer, sizeof(buffer) - 1, 0);
+        if (received > 0) { buffer[received] = '\0'; buffer[strcspn(buffer, "\r\n")] = '\0'; np_apply(buffer); }
+        np_close(client);
+    }
+    np_close(server); return NULL;
+}
+
+static int np_serve(const char *id) {
+    int screen; pthread_t thread; XEvent event;
+    ui.display = XOpenDisplay(NULL); if (ui.display == NULL) return 30;
+    screen = DefaultScreen(ui.display);
+    ui.window = XCreateSimpleWindow(ui.display, RootWindow(ui.display, screen), 0, 0,
+        __WIDTH__, __HEIGHT__, 1, BlackPixel(ui.display, screen), WhitePixel(ui.display, screen));
+    ui.gc = XCreateGC(ui.display, ui.window, 0, NULL); ui.progress = 0;
+    snprintf(ui.status, sizeof(ui.status), "%s", "__STATUS__");
+    XStoreName(ui.display, ui.window, "__TITLE__");
+    XSelectInput(ui.display, ui.window, ExposureMask | StructureNotifyMask | ButtonPressMask);
+    XMapWindow(ui.display, ui.window);
+    if (pthread_create(&thread, NULL, np_server, (void *)id) != 0) return 12;
+    while (np_running) {
+        while (XPending(ui.display) > 0) { XNextEvent(ui.display, &event); if (event.type == DestroyNotify) np_running = 0; if (event.type == ButtonPress && event.xbutton.y >= 120 && event.xbutton.y <= 148 && event.xbutton.x >= __CANCEL_X__ && event.xbutton.x <= __CANCEL_X__ + 90) np_running = 0; }
+        np_draw(); usleep(50000);
+    }
+    pthread_detach(thread); XFreeGC(ui.display, ui.gc); XDestroyWindow(ui.display, ui.window); XCloseDisplay(ui.display); return 0;
+}
+
+int main(int argc, char **argv) {
+    int result;
+    if (np_network_start() != 0) return 20;
+    result = argc >= 4 && strcmp(argv[1], "--id") == 0 && strcmp(argv[3], "serve") == 0
+        ? np_serve(argv[2]) : np_client_main(argc, argv);
+    np_network_stop(); return result;
+}
+

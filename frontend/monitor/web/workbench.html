@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" class="shipyard-root">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>District Shipyard</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/monitor-assets/css/foundation.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/workspace.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/workbench.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/activity-history.css" />
+    <script type="module" src="/monitor-assets/js/workbench/app.js"></script>
+  </head>
+  <body class="shipyard">
+    <header class="shipyard-top">
+      <a class="shipyard-brand" href="#/home">District Shipyard</a
+      ><span class="shipyard-crumb" id="workbench-crumb"
+        >Workspace overview</span
+      ><span class="shipyard-connection" id="workbench-connection" role="status"
+        >Connecting</span
+      >
+    </header>
+    <nav class="shipyard-nav" id="workbench-nav" aria-label="Sections"></nav>
+    <main class="shipyard-main">
+      <div id="workbench-summary" class="shipyard-summary"></div>
+      <div class="shipyard-toolbar">
+        <div id="workbench-tabs" class="shipyard-tabs" aria-label="View"></div>
+        <label class="shipyard-search"
+          ><span class="visually-hidden">Search current records</span
+          ><input
+            id="workbench-search"
+            type="search"
+            aria-label="Search current records"
+            placeholder="Search sessions, commands, workspaces…" /></label
+        ><label class="shipyard-filter"
+          >Agent<select id="workbench-agent">
+            <option value="">All agents</option>
+          </select></label
+        >
+        <label class="shipyard-filter shipyard-shell-filter">State<select id="workbench-state"><option value="">All states</option><option value="EXECUTING">Executing</option><option value="IDLE">Idle</option><option value="DEAD">Dead</option></select></label>
+        <label class="shipyard-filter shipyard-shell-filter">Sort<select id="workbench-sort"><option value="cpu">CPU high → low</option><option value="memory">Memory high → low</option><option value="name">Session name</option></select></label>
+        <div id="workbench-context" class="monitor-filter-context" hidden aria-label="Active relationship filters"></div>
+      </div>
+      <div class="shipyard-desk" id="workbench-desk">
+        <section id="workbench-history" class="shipyard-history" hidden aria-label="Historical activity analysis"></section>
+        <section class="shipyard-list" aria-label="Records">
+          <div class="shipyard-list-heading" id="workbench-list-heading"></div>
+          <div class="shipyard-table-scroll">
+            <table class="shipyard-table">
+              <thead id="workbench-columns"></thead>
+              <tbody id="workbench-records"></tbody>
+            </table>
+          </div>
+        </section>
+        <section
+          class="shipyard-home-center"
+          id="workbench-home-center"
+          hidden
+          aria-label="Attention and cross-domain activity"
+        ></section>
+        <aside
+          class="shipyard-detail"
+          id="workbench-detail"
+          aria-label="Selected record"
+        ></aside>
+      </div>
+    </main>
+    <footer class="shipyard-footer">
+      <span id="workbench-source">Authenticated service data</span
+      ><span id="workbench-count">No observations loaded</span>
+    </footer>
+    <dialog class="shipyard-sheet" id="workbench-sheet">
+      <form method="dialog"><button autofocus>Back to records</button></form>
+      <div id="workbench-sheet-content"></div>
+    </dialog>
+  </body>
+</html>

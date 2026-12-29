@@ -113,9 +113,7 @@ class VmRegistry:
         definitions: dict[str, VmDefinition] = self._read()
         if definition.name in definitions and not replace:
             msg: str = f"VM definition already exists: {definition.name}"
-            raise ValueError(
-                msg,
-            )
+            raise ValueError(msg)
         definitions[definition.name] = definition
         self._write(definitions=definitions)
 
@@ -181,14 +179,9 @@ class VmRegistry:
             name=name,
             description=description_value,
             qemu=QemuConfig(
-                executable=Path(
-                    cls._string(raw=qemu, key="executable"),
-                ),
+                executable=Path(cls._string(raw=qemu, key="executable")),
                 arguments=cls._strings(raw=qemu, key="arguments"),
-                network_device=cls._string(
-                    raw=qemu,
-                    key="network_device",
-                ),
+                network_device=cls._string(raw=qemu, key="network_device"),
                 network_id=cls._string(raw=qemu, key="network_id"),
                 automatic_host_forward=cls._boolean(
                     raw=qemu,
@@ -221,9 +214,7 @@ class VmRegistry:
             ),
             ssh=SshConfig(
                 username=cls._string(raw=ssh, key="username"),
-                identity_file=Path(
-                    cls._string(raw=ssh, key="identity_file"),
-                ),
+                identity_file=Path(cls._string(raw=ssh, key="identity_file")),
                 host=cls._string(raw=ssh, key="host"),
                 port=cls._optional_int(raw=ssh, key="port"),
                 ssh_executable=Path(
@@ -561,9 +552,7 @@ class VmRegistry:
             definition: VmDefinition = self._decode(value=raw_definition)
             if definition.name in definitions:
                 msg = f"Duplicate VM definition: {definition.name}"
-                raise ValueError(
-                    msg,
-                )
+                raise ValueError(msg)
             definitions[definition.name] = definition
         return definitions
 

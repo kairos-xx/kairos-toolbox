@@ -82,10 +82,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from tools.conjure import CommandResult, Settings
-    from tools.stationer.builder import (
-        PlatformName,
-        ProjectConfig,
-    )
+    from tools.stationer.builder import PlatformName, ProjectConfig
     from tools.stationer.progress import ProgressSink
     from tools.stationer.sessions import JobSession, VmOpener
 
@@ -270,8 +267,7 @@ class RemoteSettings:
             msg: str = "[remote] must be a table."
             raise BuildError(msg)
         values: JsonObject = table
-        unknown: list[str] = sorted(set(values) - RemoteConstants.keys)
-        if unknown:
+        if unknown := sorted(set(values) - RemoteConstants.keys):
             msg = f"Unknown [remote] keys: {', '.join(unknown)}"
             raise BuildError(msg)
         defaults: RemoteSettings = cls()
@@ -319,11 +315,7 @@ class RemoteSettings:
                 key="vm_attach",
                 default=defaults.vm_attach,
             ),
-            local=_field(
-                values=values,
-                key="local",
-                default=defaults.local,
-            ),
+            local=_field(values=values, key="local", default=defaults.local),
         )
         settings.validate()
         return settings
@@ -727,11 +719,7 @@ def remote_files(
     name: str = project.name
     libdir: str = f"usr/local/lib/{name}"
     shared: dict[str, str] = (
-        {
-            "make_pyz.py": make_pyz_source(),
-        }
-        if pyz is not None
-        else {}
+        {"make_pyz.py": make_pyz_source()} if pyz is not None else {}
     )
     if target == "windows":
         files: dict[str, str] = {
@@ -1209,9 +1197,7 @@ class RemoteBuilder:
                 f"Port {port} is occupied, but its listener "
                 "PID could not be identified."
             )
-            raise BuildError(
-                msg,
-            )
+            raise BuildError(msg)
         command: str = cls._process_command(pid=pid)
         if not cls._same_server(bind=bind, port=port, pid=pid):
             detail: str = command or "unknown process"
@@ -1219,9 +1205,7 @@ class RemoteBuilder:
                 f"Port {port} is already used by PID {pid}, which is not a "
                 f"verified stationer server: {detail}"
             )
-            raise BuildError(
-                msg,
-            )
+            raise BuildError(msg)
         cls._terminate_listener(pid=pid)
         deadline: float = monotonic() + RemoteConstants.process_wait_seconds
         while monotonic() < deadline:
@@ -1229,9 +1213,7 @@ class RemoteBuilder:
                 return
             sleep(RemoteConstants.process_poll_seconds)
         msg = f"Previous stationer PID {pid} did not release port {port}."
-        raise BuildError(
-            msg,
-        )
+        raise BuildError(msg)
 
     @classmethod
     def _same_server(cls, *, bind: str, port: int, pid: int) -> bool:
@@ -1254,14 +1236,9 @@ class RemoteBuilder:
             timeout=RemoteConstants.probe_timeout_seconds,
         )
         try:
-            connection.request(
-                method="GET",
-                url=ServerConstants.identity_path,
-            )
+            connection.request(method="GET", url=ServerConstants.identity_path)
             response: HTTPResponse = connection.getresponse()
-            identity: bytes = response.read(
-                len(ServerConstants.identity) + 1,
-            )
+            identity: bytes = response.read(len(ServerConstants.identity) + 1)
         except (OSError, TimeoutError):
             return False
         finally:
@@ -1745,11 +1722,7 @@ class RemoteBuilder:
             person has been told which command to paste.
 
         """
-        url: str = self._url(
-            target=target,
-            state=state,
-            short=settings.short,
-        )
+        url: str = self._url(target=target, state=state, short=settings.short)
         if settings.local:
             self._launch_local(state=state, target=target)
             return None
@@ -1856,13 +1829,7 @@ class RemoteBuilder:
         self._say("[vm] the worker command was started inside the VM")
         return launch
 
-    def _url(
-        self,
-        *,
-        target: str,
-        state: JobState,
-        short: str | None,
-    ) -> str:
+    def _url(self, *, target: str, state: JobState, short: str | None) -> str:
         """Compose the URL a worker downloads its bootstrap script from.
 
         Args:

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tools.conjure.config import UtmConfig
 from tools.conjure.errors import (
     QemuRunnerError,
     RemoteCommandError,
@@ -176,11 +177,13 @@ def _runner(*, stop_on_close: bool = False) -> UtmRunner:
 
     """
     return UtmRunner(
-        name="win",
-        utmctl=Path("/opt/utmctl"),
-        start_timeout_seconds=0.05,
-        poll_interval_seconds=0.001,
-        stop_on_close=stop_on_close,
+        config=UtmConfig(
+            name="win",
+            utmctl=Path("/opt/utmctl"),
+            start_timeout_seconds=0.05,
+            poll_interval_seconds=0.001,
+            stop_on_close=stop_on_close,
+        ),
     )
 
 
@@ -293,16 +296,19 @@ def test_start_raises_when_utmctl_cannot_boot() -> None:
         runner.start()
 
 
-def test_start_times_out_without_an_address() -> None:
-    """A guest that never reports an address fails the start."""
+def test_start_waits_while_utm_reports_a_guest_agent_event_error() -> None:
+    """A zero-status ``utmctl exec`` event error is not readiness."""
     dispatch: Dispatch = Dispatch(
-        answers={"status": [(0, "started", "")], "ip-address": [(1, "", "")]},
+        answers={
+            "status": [(0, "started", "")],
+            "exec": [(0, "", "Error from event: guest agent is not running")],
+        },
     )
     runner: UtmRunner = _runner()
     with (
         patch(target="tools.conjure.utm_runner.run", new=dispatch),
         patch(target="tools.conjure.utm_runner.sleep"),
-        pytest.raises(expected_exception=SshTimeoutError, match="no address"),
+        pytest.raises(expected_exception=SshTimeoutError, match="guest agent"),
     ):
         runner.start()
 
@@ -311,7 +317,7 @@ def test_run_execs_commands_in_the_guest() -> None:
     """``exec`` reports the exit status and honours ``check``."""
     dispatch: Dispatch = Dispatch()
     _ready(dispatch=dispatch)
-    dispatch.answers["exec"] = [(7, "", "boom")]
+    dispatch.answers["exec"] = [(0, "", ""), (7, "", "boom")]
     runner: UtmRunner = _runner()
     with patch(target="tools.conjure.utm_runner.run", new=dispatch):
         runner.start()
@@ -443,10 +449,10 @@ def test_run_waits_for_the_guest_status_and_returns_its_output() -> None:
         call for call in dispatch.calls if call[1] == "exec"
     ]
     expect(
-        actual=execs[0][-len(UtmRunner.shell) - 2 : -1],
+        actual=execs[1][-len(UtmRunner.shell) - 2 : -1],
         expected=("--cmd", *UtmRunner.shell),
     )
-    check(condition=execs[0][-1].endswith(".ps1"), reason=str(object=execs[0]))
+    check(condition=execs[1][-1].endswith(".ps1"), reason=str(object=execs[1]))
     check(
         condition="Remove-Item" in execs[-1][-1],
         reason="the guest files are cleaned up",

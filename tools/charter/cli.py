@@ -3,14 +3,12 @@
 
 from __future__ import annotations
 
-from argparse import (
-    SUPPRESS,
-    ArgumentParser,
-    Namespace,
-)
+from argparse import REMAINDER, SUPPRESS, ArgumentParser, Namespace
 from dataclasses import asdict
 from json import dumps
 from pathlib import Path
+from subprocess import run
+from sys import executable
 from sys import stderr as sys_stderr
 from sys import stdout as sys_stdout
 from time import sleep
@@ -74,10 +72,7 @@ def _expose(*, args: Namespace, settings: Settings) -> None:
         CharterError: Propagated when shortening the URL fails.
 
     """
-    charter: Charter | None = open_charter(
-        port=args.port,
-        settings=settings,
-    )
+    charter: Charter | None = open_charter(port=args.port, settings=settings)
     short_url: str | None = (
         shorten_url(
             url=charter.public_url,
@@ -243,11 +238,7 @@ def _shorten(*, args: Namespace, settings: Settings) -> None:
         settings: Resolved ``charter`` settings.
 
     """
-    short: str = shorten_url(
-        url=args.url,
-        alias=args.alias,
-        settings=settings,
-    )
+    short: str = shorten_url(url=args.url, alias=args.alias, settings=settings)
     sys_stdout.write(f"{short}\n")
 
 
@@ -262,6 +253,30 @@ def _install_ngrok(*, args: Namespace, settings: Settings) -> None:
     _ = args
     executable: Path = install_ngrok(settings=settings)
     sys_stdout.write(f"{executable}\n")
+
+
+def _multitunnel(*, args: Namespace, settings: Settings) -> None:
+    """Run the MultiTunnel CLI in its own process with the remaining arguments.
+
+    Args:
+        args: Parsed ``multitunnel`` arguments.
+        settings: Resolved settings; ``multitunnel_config`` is the default
+            ``--config``.
+
+    Raises:
+        RuntimeError: If the MultiTunnel command exits unsuccessfully.
+
+    """
+    forwarded: list[str] = list(args.arguments)
+    if settings.multitunnel_config is not None and "--config" not in forwarded:
+        forwarded.extend(["--config", settings.multitunnel_config])
+    status: int = run(
+        args=[executable, "-m", "tools.charter.multitunnel", *forwarded],
+        check=False,
+    ).returncode
+    if status:
+        msg: str = f"multitunnel exited with status {status}"
+        raise RuntimeError(msg)
 
 
 def _parser() -> ArgumentParser:
@@ -350,6 +365,13 @@ def _parser() -> ArgumentParser:
     shorten_cmd.set_defaults(handler=_shorten)
     ngrok_cmd: ArgumentParser = add_subparser("install-ngrok")
     ngrok_cmd.set_defaults(handler=_install_ngrok)
+    multitunnel_cmd: ArgumentParser = add_subparser("multitunnel")
+    multitunnel_cmd.add_argument(
+        "arguments",
+        nargs=REMAINDER,
+        help="Passed to the MultiTunnel CLI, e.g. `run --config FILE`.",
+    )
+    multitunnel_cmd.set_defaults(handler=_multitunnel)
     return parser
 
 

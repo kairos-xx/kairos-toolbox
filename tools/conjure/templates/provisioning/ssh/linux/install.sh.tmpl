@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+if command -v apt-get >/dev/null 2>&1; then
+  @@PREFIX@@dpkg --configure -a || true
+  @@PREFIX@@env DEBIAN_FRONTEND=noninteractive apt-get -f install -y || { @@PREFIX@@apt-get remove -y spice-webdavd || @@PREFIX@@dpkg --remove --force-depends spice-webdavd || true; @@PREFIX@@dpkg --configure -a || true; @@PREFIX@@env DEBIAN_FRONTEND=noninteractive apt-get -f install -y; }
+  if ! @@PREFIX@@apt-get -o Acquire::Check-Valid-Until=false update; then
+    @@PREFIX@@find /etc/apt -type f -name '*.list' -exec sed -i.bak -e 's|[a-z][a-z]*.archive.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g' -e 's|archive.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g' -e 's|security.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g' {} +
+    @@PREFIX@@apt-get -o Acquire::Check-Valid-Until=false update
+  fi
+  @@PREFIX@@env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server openssh-sftp-server || { @@PREFIX@@env DEBIAN_FRONTEND=noninteractive apt-get -f install -y; @@PREFIX@@env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server openssh-sftp-server; }
+elif command -v dnf >/dev/null 2>&1; then
+  @@PREFIX@@dnf install -y openssh-server
+elif command -v yum >/dev/null 2>&1; then
+  @@PREFIX@@yum install -y openssh-server
+elif command -v apk >/dev/null 2>&1; then
+  @@PREFIX@@apk add --no-cache openssh
+elif command -v pacman >/dev/null 2>&1; then
+  @@PREFIX@@pacman -Sy --noconfirm openssh
+else
+  echo 'unsupported Linux package manager' >&2
+  exit 70
+fi
+user=@@USER@@
+key=@@KEY@@
+if [ -z "$user" ] || ! getent passwd "$user" >/dev/null 2>&1; then
+  user=$(id -un)
+fi
+home=$(getent passwd "$user" | cut -d: -f6)
+test -n "$home"
+@@PREFIX@@install -d -m 700 -o "$user" -g "$(id -gn "$user")" "$home/.ssh"
+@@PREFIX@@touch "$home/.ssh/authorized_keys"
+@@PREFIX@@grep -qxF "$key" "$home/.ssh/authorized_keys" || printf '%s\n' "$key" | @@PREFIX@@tee -a "$home/.ssh/authorized_keys" >/dev/null
+@@PREFIX@@chown "$user:$(id -gn "$user")" "$home/.ssh/authorized_keys"
+@@PREFIX@@chmod 600 "$home/.ssh/authorized_keys"
+config=/etc/ssh/sshd_config
+@@PREFIX@@sed -i '/^# BEGIN CONJURE$/,/^# END CONJURE$/d' "$config"
+printf '\n# BEGIN CONJURE\nPort @@PORT@@\nPubkeyAuthentication yes\n# END CONJURE\n' | @@PREFIX@@tee -a "$config" >/dev/null
+@@PREFIX@@ssh-keygen -A
+@@PREFIX@@/usr/sbin/sshd -t
+@@SERVICE@@sleep 1
+pgrep -x sshd >/dev/null
+@@CALLBACK@@echo 'CONJURE_SSH_READY'

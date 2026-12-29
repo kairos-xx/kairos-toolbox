@@ -9,11 +9,7 @@ from shlex import quote
 from typing import TYPE_CHECKING
 
 from .core import SessionRepository
-from .events import (
-    DistrictEvent,
-    EventDetails,
-    EventTypes,
-)
+from .events import DistrictEvent, EventDetails, EventTypes
 from .identity import IdentityStore
 from .privacy import PrivacyPolicy, Redactor
 from .recorder import EventRecorder
@@ -318,12 +314,7 @@ fi
 
         """
         invocation: str = (
-            '"'
-            + command.replace("`", "``").replace(
-                '"',
-                '`"',
-            )
-            + '"'
+            '"' + command.replace("`", "``").replace('"', '`"') + '"'
         )
         return f"""\
 {cls.begin}
@@ -447,12 +438,7 @@ function global:prompt {{
         )
 
     @classmethod
-    def install_file(
-        cls,
-        *,
-        path: Path,
-        command: str = "district",
-    ) -> None:
+    def install_file(cls, *, path: Path, command: str = "district") -> None:
         """Install/update the owned hook block in one shell startup file.
 
         Args:

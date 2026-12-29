@@ -38,19 +38,13 @@ def test_config_rejects_remaining_invalid_values() -> None:
     """Validate SSH and QEMU constructor invariants."""
     with pytest.raises(expected_exception=ValueError, match="username"):
         SshConfig(username="", identity_file=Path("key"))
-    with pytest.raises(
-        expected_exception=ValueError,
-        match="connect timeout",
-    ):
+    with pytest.raises(expected_exception=ValueError, match="connect timeout"):
         SshConfig(
             username="x",
             identity_file=Path("key"),
             connect_timeout_seconds=0,
         )
-    with pytest.raises(
-        expected_exception=ValueError,
-        match="poll interval",
-    ):
+    with pytest.raises(expected_exception=ValueError, match="poll interval"):
         SshConfig(
             username="x",
             identity_file=Path("key"),
@@ -149,20 +143,14 @@ def test_upload_success_uses_scp() -> None:
 def test_process_start_os_error_is_normalized() -> None:
     """OS launch failures become QemuStartError."""
     owner: QemuProcess = QemuProcess(
-        config=QemuConfig(
-            executable=Path("missing"),
-            arguments=(),
-        ),
+        config=QemuConfig(executable=Path("missing"), arguments=()),
     )
     with (
         patch(
             target="tools.conjure.process.Popen",
             side_effect=OSError("missing"),
         ),
-        pytest.raises(
-            expected_exception=QemuStartError,
-            match="missing",
-        ),
+        pytest.raises(expected_exception=QemuStartError, match="missing"),
     ):
         owner.start(extra_arguments=())
 
@@ -171,20 +159,11 @@ def test_process_wait_timeout_and_escalation_methods() -> None:
     """Process timeout, terminate, kill, and reap are deterministic."""
     process: MagicMock = MagicMock()
     process.poll.return_value = None
-    process.wait.side_effect = (
-        TimeoutExpired(cmd="qemu", timeout=1.0),
-        0,
-    )
+    process.wait.side_effect = (TimeoutExpired(cmd="qemu", timeout=1.0), 0)
     owner: QemuProcess = QemuProcess(
-        config=QemuConfig(
-            executable=Path("qemu"),
-            arguments=(),
-        ),
+        config=QemuConfig(executable=Path("qemu"), arguments=()),
     )
-    with patch(
-        target="tools.conjure.process.Popen",
-        return_value=process,
-    ):
+    with patch(target="tools.conjure.process.Popen", return_value=process):
         owner.start()
     check(
         condition=not owner.wait(timeout_seconds=1.0),
@@ -206,18 +185,9 @@ def test_start_rejects_second_running_process() -> None:
     process: MagicMock = MagicMock()
     process.poll.return_value = None
     owner: QemuProcess = QemuProcess(
-        config=QemuConfig(
-            executable=Path("qemu"),
-            arguments=(),
-        ),
+        config=QemuConfig(executable=Path("qemu"), arguments=()),
     )
-    with patch(
-        target="tools.conjure.process.Popen",
-        return_value=process,
-    ):
+    with patch(target="tools.conjure.process.Popen", return_value=process):
         owner.start(extra_arguments=())
-        with pytest.raises(
-            expected_exception=QemuStartError,
-            match="already",
-        ):
+        with pytest.raises(expected_exception=QemuStartError, match="already"):
             owner.start(extra_arguments=())

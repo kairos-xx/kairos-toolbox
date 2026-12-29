@@ -7,10 +7,7 @@ from shutil import which
 
 import pytest
 from district import integration
-from district.integration import (
-    IntegrationHarness,
-    IntegrationResult,
-)
+from district.integration import IntegrationHarness, IntegrationResult
 from district.product import state_directory
 
 from .helpers import check, expect
@@ -132,10 +129,7 @@ def test_real_probe_timeout(tmp_path: Path) -> None:
         timeout_seconds=0.0,
     )
     check(condition=not result.passed, reason="timeout must fail")
-    check(
-        condition="timed out" in result.detail,
-        reason=result.detail,
-    )
+    check(condition="timed out" in result.detail, reason=result.detail)
 
 
 def test_real_probe_evidence(

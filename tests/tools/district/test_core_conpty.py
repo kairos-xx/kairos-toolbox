@@ -3,39 +3,25 @@
 
 from __future__ import annotations
 
-from ctypes import (
-    POINTER,
-    Array,
-    c_char,
-    c_void_p,
-    wintypes,
-)
+from ctypes import POINTER, Array, c_char, c_void_p, wintypes
 from ctypes import cast as ctypes_cast
 from pathlib import Path
 from subprocess import CalledProcessError, CompletedProcess
+from textwrap import dedent
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 import pytest
 from district import conpty as conpty_module
 from district import core as core_module
-from district import (
-    daemon_control as daemon_control_module,
-)
+from district import daemon_control as daemon_control_module
 from district.conpty import ConPtyInfo
-from district.core import (
-    District,
-    ExecResult,
-    SessionRepository,
-)
+from district.core import District, ExecResult, SessionRepository
 from district.daemon_control import DaemonControl
 from district.identity import ProcessIdentity
 from district.models import SessionEntry
 from district.privacy import PrivacyPolicy
-from district.runtime import (
-    Capabilities,
-    RuntimePlatform,
-)
+from district.runtime import Capabilities, RuntimePlatform
 
 from .helpers import check, expect
 
@@ -195,11 +181,7 @@ def _write_len(text: str) -> int:
     return len(text)
 
 
-def _marker_output(
-    self: _FakeConPtyClient,
-    *,
-    session_uuid: str,
-) -> str:
+def _marker_output(self: _FakeConPtyClient, *, session_uuid: str) -> str:
     """Return baseline then marker-framed command output.
 
     Args:
@@ -463,11 +445,7 @@ def test_new_id_retries_collisions(monkeypatch: pytest.MonkeyPatch) -> None:
         del nbytes
         return next(values)
 
-    monkeypatch.setattr(
-        target=core_module,
-        name="token_hex",
-        value=fake_token,
-    )
+    monkeypatch.setattr(target=core_module, name="token_hex", value=fake_token)
     expect(actual=District.new_id(entries=entries), expected="fresh")
 
 
@@ -483,9 +461,7 @@ def test_create_dispatches_conpty(
 
     """
     _patch_runtime(monkeypatch=monkeypatch, backend="conpty")
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
 
     def fake_create_conpty(**kwargs: object) -> int:
         """Return a fixed ConPTY attach status.
@@ -520,9 +496,7 @@ def test_create_tmux_failure_paths(
 
     """
     _patch_runtime(monkeypatch=monkeypatch)
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     monkeypatch.setattr(target=service, name="reconcile", value=lambda: ())
 
     def fail_run(
@@ -571,18 +545,10 @@ def test_create_tmux_failure_paths(
         del session
         return True
 
-    monkeypatch.setattr(
-        target=service,
-        name="exists",
-        value=missing,
-    )
+    monkeypatch.setattr(target=service, name="exists", value=missing)
     with pytest.raises(expected_exception=CalledProcessError):
         _ = service.create()
-    monkeypatch.setattr(
-        target=service,
-        name="exists",
-        value=present,
-    )
+    monkeypatch.setattr(target=service, name="exists", value=present)
     with pytest.raises(
         expected_exception=RuntimeError,
         match="unique district session id",
@@ -607,9 +573,7 @@ def test_create_resolves_agent_context(
         session_id="sess-1",
         workspace=str(object=Path.cwd()),
     )
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     monkeypatch.setattr(target=service, name="reconcile", value=lambda: ())
 
     def fixed_id(*, entries: tuple[SessionEntry, ...]) -> str:
@@ -625,11 +589,7 @@ def test_create_resolves_agent_context(
         del entries
         return "abc123"
 
-    monkeypatch.setattr(
-        target=service,
-        name="new_id",
-        value=fixed_id,
-    )
+    monkeypatch.setattr(target=service, name="new_id", value=fixed_id)
 
     def fixed_pane_pid(*, session: str) -> int:
         """Return a fixed pane pid.
@@ -644,11 +604,7 @@ def test_create_resolves_agent_context(
         del session
         return 123
 
-    monkeypatch.setattr(
-        target=service,
-        name="pane_pid",
-        value=fixed_pane_pid,
-    )
+    monkeypatch.setattr(target=service, name="pane_pid", value=fixed_pane_pid)
     monkeypatch.delenv(name="DISTRICT_AGENT", raising=False)
     monkeypatch.delenv(name="DISTRICT_AGENT_SESSION", raising=False)
     monkeypatch.delenv(name="DISTRICT_WORKSPACE", raising=False)
@@ -713,11 +669,7 @@ def test_ensure_agent_conpty_entry(
         del kwargs
         return ExecResult(output="o", exit_status=0)
 
-    monkeypatch.setattr(
-        target=service,
-        name="execute",
-        value=ok_execute,
-    )
+    monkeypatch.setattr(target=service, name="execute", value=ok_execute)
     monkeypatch.delenv(name="DISTRICT_AGENT", raising=False)
     _FakeConPtyClient.instances.clear()
     monkeypatch.setattr(
@@ -899,44 +851,50 @@ def test_execute_tmux_called_process_error(
 
     monkeypatch.setattr(target=core_module, name="run", value=raising_run)
 
-    def present(*, session: str) -> bool:
-        """Report every session as present.
+    def live(*, session: str) -> str:
+        """Report every session as live.
 
         Args:
             session: Session name.
 
         Returns:
-            True.
+            ``live``.
 
         """
         del session
-        return True
+        return "live"
 
-    def missing(*, session: str) -> bool:
-        """Report every session as absent.
+    def unknown(*, session: str) -> str:
+        """Report that tmux could not be asked.
 
         Args:
             session: Session name.
 
         Returns:
-            False.
+            ``unknown``.
 
         """
         del session
-        return False
+        return "unknown"
 
-    monkeypatch.setattr(
-        target=service,
-        name="exists",
-        value=present,
-    )
-    with pytest.raises(expected_exception=CalledProcessError):
-        _ = service.execute(session_id="aa11bb", command="ls")
-    monkeypatch.setattr(
-        target=service,
-        name="exists",
-        value=missing,
-    )
+    def absent(*, session: str) -> str:
+        """Report every session as gone.
+
+        Args:
+            session: Session name.
+
+        Returns:
+            ``absent``.
+
+        """
+        del session
+        return "absent"
+
+    for state in (live, unknown):
+        monkeypatch.setattr(target=service, name="tmux_state", value=state)
+        with pytest.raises(expected_exception=CalledProcessError):
+            _ = service.execute(session_id="aa11bb", command="ls")
+    monkeypatch.setattr(target=service, name="tmux_state", value=absent)
     with pytest.raises(expected_exception=KeyError):
         _ = service.execute(session_id="aa11bb", command="ls")
 
@@ -953,19 +911,14 @@ def test_create_conpty_branches(
 
     """
     _patch_runtime(monkeypatch=monkeypatch, backend="conpty")
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     monkeypatch.setattr(
         target=core_module.DaemonControl,
         name="start",
         value=staticmethod(_ping_false),
     )
     expect(
-        actual=service.create_conpty(
-            initial_command=(),
-            initiator="user",
-        ),
+        actual=service.create_conpty(initial_command=(), initiator="user"),
         expected=127,
     )
     monkeypatch.setattr(
@@ -1016,9 +969,7 @@ def test_create_conpty_branches(
     check(condition=bool(executed), reason="initial command ran")
 
 
-def test_pane_pid_and_shell_helpers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_pane_pid_and_shell_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise pane pid and shell-detection edge branches.
 
     Args:
@@ -1134,12 +1085,14 @@ def test_helper_failure_paths() -> None:
 
 def test_parse_exec_branches() -> None:
     """Exercise marker parsing for malformed, missing, and valid output."""
-    captured: str = (
-        "noise\n"
-        "__DISTRICT_END_x__:notanint\n"
-        "__DISTRICT_START_x__\n"
-        "value\n"
-        "__DISTRICT_END_x__:0\n"
+    captured: str = dedent(
+        text="""\
+    noise
+    __DISTRICT_END_x__:notanint
+    __DISTRICT_START_x__
+    value
+    __DISTRICT_END_x__:0
+    """,
     )
     expect(
         actual=District.parse_exec(
@@ -1178,31 +1131,22 @@ def test_entry_alive_branches(
         monkeypatch: Monkeypatch.
 
     """
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
 
-    def live_only(*, session: str) -> bool:
+    def live_only(*, session: str) -> str:
         """Report only the named session as present.
 
         Args:
             session: Session name.
 
         Returns:
-            Whether the session is live.
+            ``live`` for the named session, otherwise ``absent``.
 
         """
-        return session == "live"
+        return "live" if session == "live" else "absent"
 
-    monkeypatch.setattr(
-        target=service,
-        name="exists",
-        value=live_only,
-    )
-    expect(
-        actual=service.entry_alive(entry=_entry()),
-        expected=False,
-    )
+    monkeypatch.setattr(target=service, name="tmux_state", value=live_only)
+    expect(actual=service.entry_alive(entry=_entry()), expected=False)
     _FakeConPtyClient.instances.clear()
     monkeypatch.setattr(
         target=core_module,
@@ -1238,9 +1182,7 @@ def test_entry_alive_branches(
         value=staticmethod(_capture_identity),
     )
     expect(
-        actual=service.entry_alive(
-            entry=_entry(backend="process", pid=9),
-        ),
+        actual=service.entry_alive(entry=_entry(backend="process", pid=9)),
         expected=True,
     )
     marker: str = "other"
@@ -1844,10 +1786,7 @@ def test_conpty_kernel_loader(monkeypatch: pytest.MonkeyPatch) -> None:
         name="WinDLL",
         value=sentinel_factory,
     )
-    expect(
-        actual=conpty_module.WindowsConPty.kernel32(),
-        expected=sentinel,
-    )
+    expect(actual=conpty_module.WindowsConPty.kernel32(), expected=sentinel)
 
 
 def test_conpty_spawn_failure_branches(
@@ -2057,11 +1996,7 @@ def test_conpty_drain_respawn_success(
         name="spawn",
         value=spawn,
     )
-    monkeypatch.setattr(
-        target=conpty_module,
-        name="Thread",
-        value=no_thread,
-    )
+    monkeypatch.setattr(target=conpty_module, name="Thread", value=no_thread)
     manager: conpty_module.ConPtyManager = conpty_module.ConPtyManager(
         policy=PrivacyPolicy(),
     )

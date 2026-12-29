@@ -1,0 +1,100 @@
+
+#import <Cocoa/Cocoa.h>
+#import <objc/runtime.h>
+#include "common.h"
+#include <pthread.h>
+
+@interface NPDelegate : NSObject
+- (void)cancel:(id)sender;
+- (void)details:(id)sender;
+@end
+
+static NSWindow *np_window;
+static NSTextField *np_status;
+static NSProgressIndicator *np_progress;
+static volatile int np_running = 1;
+
+@implementation NPDelegate
+- (void)cancel:(id)sender { (void)sender; np_running = 0; [NSApp terminate:nil]; }
+- (void)details:(id)sender { (void)sender; NSAlert *alert = [[NSAlert alloc] init]; [alert setMessageText:@"Details"]; [alert setInformativeText:@"Bootstrap progress is controlled externally."]; [alert runModal]; }
+@end
+
+static void np_apply_on_main(char *command) {
+    NSString *line = [NSString stringWithUTF8String:command];
+    if ([line hasPrefix:@"progress "]) {
+        double value = [[line substringFromIndex:9] doubleValue];
+        [np_progress setIndeterminate:NO]; [np_progress stopAnimation:nil];
+        [np_progress setDoubleValue:MAX(0.0, MIN(100.0, value))];
+    } else if ([line hasPrefix:@"status "]) {
+        [np_status setStringValue:[line substringFromIndex:7]];
+    } else if ([line isEqualToString:@"indeterminate on"]) {
+        [np_progress setIndeterminate:YES]; [np_progress startAnimation:nil];
+    } else if ([line isEqualToString:@"indeterminate off"]) {
+        [np_progress stopAnimation:nil]; [np_progress setIndeterminate:NO];
+    } else if ([line isEqualToString:@"close"]) {
+        np_running = 0; [NSApp terminate:nil];
+    }
+}
+
+static void *np_server(void *argument) {
+    const char *id = (const char *)argument;
+    np_socket server = np_listen(id);
+    if (server == NP_INVALID) return NULL;
+    while (np_running) {
+        char buffer[NP_BUFFER];
+        np_socket client = accept(server, NULL, NULL);
+        int received;
+        if (client == NP_INVALID) continue;
+        received = (int)recv(client, buffer, sizeof(buffer) - 1, 0);
+        if (received > 0) {
+            char *copy;
+            buffer[received] = '\0'; buffer[strcspn(buffer, "\r\n")] = '\0';
+            copy = strdup(buffer);
+            dispatch_async(dispatch_get_main_queue(), ^{ np_apply_on_main(copy); free(copy); });
+        }
+        np_close(client);
+    }
+    np_close(server); return NULL;
+}
+
+static int np_serve(const char *id) {
+    pthread_t thread;
+    @autoreleasepool {
+        NSRect frame = NSMakeRect(0, 0, __WIDTH__, __HEIGHT__);
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        np_window = [[NSWindow alloc] initWithContentRect:frame
+            styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable)
+            backing:NSBackingStoreBuffered defer:NO];
+        [np_window setTitle:@"__TITLE__"];
+        [np_window center];
+        np_status = [[NSTextField alloc] initWithFrame:NSMakeRect(24, 105, __CONTENT_WIDTH__, 24)];
+        [np_status setStringValue:@"__STATUS__"]; [np_status setBezeled:NO];
+        [np_status setDrawsBackground:NO]; [np_status setEditable:NO];
+        [np_status setSelectable:NO];
+        np_progress = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(24, 65, __CONTENT_WIDTH__, 20)];
+        [np_progress setMinValue:0]; [np_progress setMaxValue:100];
+        [[np_window contentView] addSubview:np_status];
+        [[np_window contentView] addSubview:np_progress];
+        NPDelegate *delegate = [[NPDelegate alloc] init];
+        NSButton *cancel = [[NSButton alloc] initWithFrame:NSMakeRect(__CANCEL_X__, 20, 90, 30)];
+        [cancel setTitle:@"Cancel"]; [cancel setTarget:delegate]; [cancel setAction:@selector(cancel:)];
+        NSButton *details = [[NSButton alloc] initWithFrame:NSMakeRect(__DETAILS_X__, 20, 90, 30)];
+        [details setTitle:@"Details"]; [details setTarget:delegate]; [details setAction:@selector(details:)];
+        [[np_window contentView] addSubview:cancel]; [[np_window contentView] addSubview:details];
+        objc_setAssociatedObject(np_window, "np_delegate", delegate, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [np_window makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES];
+        if (pthread_create(&thread, NULL, np_server, (void *)id) != 0) return 12;
+        [NSApp run]; np_running = 0; pthread_detach(thread);
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    int result;
+    if (np_network_start() != 0) return 20;
+    result = argc >= 4 && strcmp(argv[1], "--id") == 0 && strcmp(argv[3], "serve") == 0
+        ? np_serve(argv[2]) : np_client_main(argc, argv);
+    np_network_stop(); return result;
+}
+

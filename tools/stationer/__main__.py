@@ -44,6 +44,7 @@ class Constants:
             "--arch",
             "--artifacts",
             "--bind",
+            "--backend",
             "--bump",
             "--config",
             "--expose",
@@ -105,6 +106,14 @@ def main() -> None:
     if str(object=root) not in sys_path:
         sys_path.insert(0, str(object=root))
     arguments: tuple[str, ...] = tuple(sys_argv[1:])
+    if "--demo" in arguments:
+        example: ModuleType = import_module(name="examples.tools")
+        demo: int | None = example.run_demo(
+            tool="stationer",
+            arguments=arguments,
+        )
+        if demo is not None:
+            raise SystemExit(demo)
     module: ModuleType
     if arguments[:1] == ("build",):
         module = import_module(name="tools.stationer.builder")

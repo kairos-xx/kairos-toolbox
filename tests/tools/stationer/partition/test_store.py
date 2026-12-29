@@ -139,10 +139,7 @@ def scan_recipe(
     """
     scanner: RecipeScanner = RecipeScanner(
         objects=objects,
-        progress=cast(
-            typ="Callable[[int, int], None] | None",
-            val=progress,
-        ),
+        progress=cast(typ="Callable[[int, int], None] | None", val=progress),
     )
     return scanner.scan(root=root, name=name, metadata=metadata or {})
 
@@ -356,11 +353,7 @@ def test_partition_scan_pack_and_materialize(tmp_path: Path) -> None:
         pack_target=1,
     )
     store: ObjectStore = ObjectStore(root=tmp_path / "decoded")
-    PartitionStore.verify(
-        catalog=catalog,
-        root=tmp_path / "dist",
-        store=store,
-    )
+    PartitionStore.verify(catalog=catalog, root=tmp_path / "dist", store=store)
     materializer: Materializer = Materializer(store=store)
     target: Path = tmp_path / "components" / "core"
     materializer.materialize(recipe=recipe, root=target)
@@ -373,10 +366,7 @@ def test_partition_scan_pack_and_materialize(tmp_path: Path) -> None:
         ),
         reason="Hard link was not materialized.",
     )
-    expect(
-        actual=(target / "link").readlink().as_posix(),
-        expected="data.txt",
-    )
+    expect(actual=(target / "link").readlink().as_posix(), expected="data.txt")
 
 
 def test_partition_scanner_rejections(tmp_path: Path) -> None:
@@ -403,9 +393,7 @@ def test_partition_scanner_rejections(tmp_path: Path) -> None:
         (source / "pipe").unlink()
     large: Path = tmp_path / "large-src"
     large.mkdir()
-    _ = (large / "big.bin").write_bytes(
-        data=bytes(range(256)) * 5000,
-    )
+    _ = (large / "big.bin").write_bytes(data=bytes(range(256)) * 5000)
     recipe: Recipe = scan_recipe(objects=objects, root=large, name="core")
     check(
         condition=len(file_entry(recipe=recipe).get("chunks", [])) > 1,
@@ -498,11 +486,7 @@ def verify_recipe_entry_rejections(*, recipe: Recipe) -> None:
         match="Non-directory recipe parent",
     ):
         validate_recipe(
-            recipe=recook(
-                recipe=recipe,
-                entries=parent_file,
-                logical_bytes=0,
-            ),
+            recipe=recook(recipe=recipe, entries=parent_file, logical_bytes=0),
         )
     bad_mode: list[Entry] = [
         cast(typ="Entry", val={**first, "mode": 0o1000}),
@@ -811,10 +795,7 @@ def verify_catalog_pack_rejections(
 
     """
     bad_pack: dict[str, Json] = document(path=catalog_path)
-    packs: dict[str, Json] = cast(
-        typ="dict[str, Json]",
-        val=bad_pack["packs"],
-    )
+    packs: dict[str, Json] = cast(typ="dict[str, Json]", val=bad_pack["packs"])
     pack_id: str = sorted(packs)[0]
     cast(typ="dict[str, Json]", val=packs[pack_id])["path"] = "elsewhere.zst"
     fix_root(doc=bad_pack)
@@ -1040,19 +1021,14 @@ def test_partition_coercion_and_path_rejections(tmp_path: Path) -> None:
         tmp_path: Isolated filesystem root.
 
     """
-    module: ModuleType = import_module(
-        name="stationer.partition.store",
-    )
+    module: ModuleType = import_module(name="stationer.partition.store")
     for value in ("../x", "/abs", "C:\\x", "a//b", "a/./b", "a\\b", ""):
         with pytest.raises(
             expected_exception=FormatError,
             match="Unsafe path",
         ):
             _ = safe_path(value=value)
-    expect(
-        actual=safe_path(value="a/b"),
-        expected=PurePosixPath("a/b"),
-    )
+    expect(actual=safe_path(value="a/b"), expected=PurePosixPath("a/b"))
     with pytest.raises(
         expected_exception=FormatError,
         match="Unsafe component name",
@@ -1179,9 +1155,7 @@ def verify_pack_decode_rejections(*, tmp_path: Path, digest: str) -> None:
     ):
         PackCodec.decode(path=short, expected={})
     payload: bytes = b"data"
-    header: bytes = canonical(
-        value={"sha256": "1" * 64, "size": len(payload)},
-    )
+    header: bytes = canonical(value={"sha256": "1" * 64, "size": len(payload)})
     framed: bytes = (
         Constants.magic + struct_pack(">I", len(header)) + header + payload
     )
@@ -1198,10 +1172,7 @@ def verify_pack_decode_rejections(*, tmp_path: Path, digest: str) -> None:
         expected_exception=FormatError,
         match="Pack object hash mismatch",
     ):
-        PackCodec.decode(
-            path=tampered,
-            expected={"1" * 64: len(payload)},
-        )
+        PackCodec.decode(path=tampered, expected={"1" * 64: len(payload)})
     missing: Path = tmp_path / "streams" / "missing.zst"
     write_stream(path=missing, payload=Constants.magic)
     with pytest.raises(
@@ -1281,11 +1252,7 @@ def test_partition_materialize_rejections(tmp_path: Path) -> None:
     """
     objects: ObjectStore = ObjectStore(root=tmp_path / "objects")
     source: Path = component_tree(root=tmp_path)
-    recipe: Recipe = scan_recipe(
-        objects=objects,
-        root=source,
-        name="core",
-    )
+    recipe: Recipe = scan_recipe(objects=objects, root=source, name="core")
 
     def fresh() -> Path:
         """Materialize a fresh tree rooted below ``tmp_path``.
@@ -1464,9 +1431,7 @@ def verify_tree_link_rejection_battery(
     broken_link: Path = fresh()
     hardlinked: Path = broken_link / "alias.txt"
     hardlinked.unlink()
-    _ = hardlinked.write_bytes(
-        data=(broken_link / "data.txt").read_bytes(),
-    )
+    _ = hardlinked.write_bytes(data=(broken_link / "data.txt").read_bytes())
     with pytest.raises(
         expected_exception=FormatError,
         match="Hardlink mismatch",
@@ -1509,32 +1474,17 @@ def test_partition_update_and_rollback(tmp_path: Path) -> None:
         source=dist2,
         output=update,
     )
-    expect(
-        actual=manifest["baseline_root"],
-        expected=baseline["root_sha256"],
-    )
+    expect(actual=manifest["baseline_root"], expected=baseline["root_sha256"])
     applied: Catalog = apply_delta(root=dist, update=update)
-    expect(
-        actual=applied["root_sha256"],
-        expected=current["root_sha256"],
-    )
-    reverted: Catalog = rollback(
-        root=dist,
-        digest=baseline["root_sha256"],
-    )
-    expect(
-        actual=reverted["root_sha256"],
-        expected=baseline["root_sha256"],
-    )
+    expect(actual=applied["root_sha256"], expected=current["root_sha256"])
+    reverted: Catalog = rollback(root=dist, digest=baseline["root_sha256"])
+    expect(actual=reverted["root_sha256"], expected=baseline["root_sha256"])
     with pytest.raises(expected_exception=FormatError, match="SHA-256"):
         _ = rollback(root=dist, digest="not-a-digest")
     artifact: Path = tmp_path / "update.zip"
     zip_update(update=update, artifact=artifact)
     zipped: Catalog = apply_update(root=dist, artifact=artifact)
-    expect(
-        actual=zipped["root_sha256"],
-        expected=current["root_sha256"],
-    )
+    expect(actual=zipped["root_sha256"], expected=current["root_sha256"])
     verify_update_rejections(
         tmp_path=tmp_path,
         dist=dist_baseline,
@@ -1576,9 +1526,7 @@ def verify_update_rejections(
     shutil_copytree(src=update, dst=tampered)
     manifest: dict[str, Json] = document(path=tampered / "update.json")
     manifest["baseline_root"] = "0" * 64
-    _ = (tampered / "update.json").write_bytes(
-        data=canonical(value=manifest),
-    )
+    _ = (tampered / "update.json").write_bytes(data=canonical(value=manifest))
     with pytest.raises(
         expected_exception=FormatError,
         match="manifest mismatch",
@@ -1657,19 +1605,14 @@ def test_partition_zip_update_rejections(
     with pytest.raises(expected_exception=FormatError, match="Unsafe path"):
         _ = apply_update(root=dist, artifact=traversal)
     duplicate: Path = archive(
-        members=[
-            ("catalog.json", b"{}", 0),
-            ("catalog.json", b"{}", 0),
-        ],
+        members=[("catalog.json", b"{}", 0), ("catalog.json", b"{}", 0)],
     )
     with pytest.raises(
         expected_exception=FormatError,
         match="Duplicate or linked",
     ):
         _ = apply_update(root=dist, artifact=duplicate)
-    linked: Path = archive(
-        members=[("catalog.json", b"{}", 0o120777 << 16)],
-    )
+    linked: Path = archive(members=[("catalog.json", b"{}", 0o120777 << 16)])
     with pytest.raises(
         expected_exception=FormatError,
         match="Duplicate or linked",
@@ -1681,11 +1624,7 @@ def test_partition_zip_update_rejections(
         match="Unexpected update member",
     ):
         _ = apply_update(root=dist, artifact=unexpected)
-    monkeypatch.setattr(
-        target=Constants,
-        name="max_update_member",
-        value=1,
-    )
+    monkeypatch.setattr(target=Constants, name="max_update_member", value=1)
     oversized: Path = archive(members=[("catalog.json", b"{}", 0)])
     with pytest.raises(
         expected_exception=FormatError,
@@ -1708,10 +1647,7 @@ def test_partition_garbage_collect(tmp_path: Path) -> None:
         pack: Path = root / "packs" / digest[:2] / f"{digest}.zst"
         pack.parent.mkdir(parents=True, exist_ok=True)
         _ = pack.write_bytes(data=b"x")
-    retained: Catalog = cast(
-        typ="Catalog",
-        val={"packs": {kept: {}}},
-    )
+    retained: Catalog = cast(typ="Catalog", val={"packs": {kept: {}}})
     dry: list[str] = garbage_collect(
         root=root,
         retained=[retained],

@@ -1,5 +1,15 @@
 # District Terminal
 
+Native hook installation and ownership are delegated to
+[`hook-shipyard`](../hook_shipyard/README.md). District's provider modules retain session
+attribution handlers and their event selections; other tools can register hooks
+through Hook Shipyard without installing District monitoring. Invalid native documents
+are now refused instead of silently normalized or discarded.
+
+District MCP tools and registration live in `mcp/tools/district/`. Shared HTTP
+transport, monitoring and telemetry live in `mcp_shipyard`. District hook
+adapters live in `hook/tools/district/` and use Hook Shipyard for native wiring.
+
 > **A cross-platform execution control plane for humans and coding agents.**  
 > Persistent terminals, process attribution, durable command history, normalized events, and one observable state model for CLI tools, IDE agents, automation, and remote execution hosts.
 
@@ -94,17 +104,17 @@ district --doctor --full
 
 `district --web` binds to a loopback host only. To share the dashboard, `--expose` routes the port through a `tools.charter` backend (`ngrok`, `pinggy`, `tunnl` or `runlocal`); `direct` (the default) keeps it local. The charter opens after the server binds and closes when the dashboard stops; the public URL is printed and opened in the browser.
 
-Exposure is configurable at three layers — the Python API (`district.exposure.Exposure`), the CLI, and the `[tool.district.charter]` table of the nearest `pyproject.toml`:
+Exposure is configurable at three layers — the Python API (`district.exposure.Exposure`), the CLI, and the `[tool.charter]` table of the nearest `pyproject.toml`:
 
 ```toml
-[tool.district.charter]
+[tool.charter]
 backend = "ngrok"         # direct | ngrok | pinggy | tunnl | runlocal
 ngrok_authtoken = "…"     # or set NGROK_AUTHTOKEN / [tool.charter]
 shorten = true            # shorten the public URL
 alias = "district"            # requested short-link alias
 ```
 
-CLI flags override the project file: `--expose BACKEND`, `--charter-authtoken TOKEN`, `--charter-alias NAME`, `--charter-short` / `--no-charter-short`. Backend mechanics (executables, timeouts, the shortener endpoint) stay under `[tool.charter]`. Charter backends are spawned on demand, so exposure requires a source checkout providing `tools.charter`; installed builds report a clear error.
+CLI flags override the project file: `--expose BACKEND`, `--charter-authtoken TOKEN`, `--charter-alias NAME`, `--charter-short` / `--no-charter-short`. Backend mechanics (executables, timeouts, the shortener endpoint) stay under `[tool.charter]`. Charter backends are spawned on demand and the District installer includes the Charter package, so installed builds expose the dashboard without a source checkout.
 
 ## Phone console and device pairing
 
@@ -115,7 +125,103 @@ district --web --qr                      # LAN-only phone console
 district --web --qr --expose ngrok       # pair on LAN, continue on the charter
 ```
 
-Every device must be **paired** before the console opens for it. The QR code carries a one-time pairing token signed by a key in `~/.district/web-auth.key`; the token is redeemable only by a device on the same LAN, and is valid for five minutes. Scanning it exchanges the token for a twelve-hour session cookie — the LAN handshake. When a charter is configured, the LAN device is then redirected to the public URL through a one-minute *handoff* token, so the console ends up reachable away from home too. Re-running `district --web --qr` while the dashboard is up prints a fresh pairing link without restarting anything; deleting `web-auth.key` revokes every paired device at once.
+Every device must be **paired** before the console opens. A public Arrow keeps the canonical URI structure: `district://session/v1/45a264` becomes `https://<public-host>/district/session/v1/45a264`. If the phone and host share a public gateway, District redirects through a signed, five-minute LAN presentation. Otherwise the phone shows a six-digit code and the host opens a native approval window. Either proof creates a thirty-day, `HttpOnly`, `Secure`, read-only cookie bound to that one District session.
+
+The native window submits codes through `district.remote_pairing_api.ApprovalCodeApi`. Local, opt-in SMS or notification recognizers can use the same typed contract with `ApprovalSource.SMS` or `ApprovalSource.NOTIFICATION`; a source label is metadata and never bypasses the request-bound six-digit check. The API intentionally has no public HTTP transport, so exposing the District web console cannot expose host approval.
+
+After pairing, the phone may save an optional WebAuthn passkey. Later visits can use Face ID, Touch ID, Android biometrics, a device PIN or another platform authenticator without sharing biometric data with District. Passkeys are bound to the HTTPS relying-party hostname, so persistent cross-network access needs a stable public/DDNS hostname; changing temporary tunnel hostnames require enrollment again. Deleting `~/.district/web-auth.key` revokes cookies, and removing `~/.district/passkeys` revokes saved passkeys.
+
+Session addresses name a District shell, not the computer that created it. Any
+device, container, or sandbox with District installed can receive the same
+address. The installed receiver resolves the session locally today; a future
+authenticated relay can resolve the same address to a remote execution host
+without changing the URI or frontend API:
+
+```text
+district://session/v1/45a264?shell
+https://<public-host>/district/session/v1/45a264?shell
+```
+
+Opening the HTTPS form in a browser hands it to the receiver's registered
+`district://` handler. Fetching it with `curl` returns a minimal POSIX launcher
+that executes `district 45a264` when full District is present. Otherwise it
+downloads the stable `district-lite.pyz` release asset and its checksum
+manifest, verifies the archive, and enters the shell through Python 3. A
+`host=dlh1...` query is preserved for the lite receiver's future authenticated
+tunnel resolver. The zipapp has no third-party dependencies, but it still
+requires a Python 3 runtime.
+
+History and activity use the same canonical GET address space. Add `?json` to
+receive data instead of navigation, and add `?shell` to hand the reference to
+the installed receiver:
+
+```text
+/district/session/v1/45a264/history
+/district/session/v1/45a264/history/COMMAND_ID/line/12
+/district/session/v1/45a264/metrics?from=1792990000000&to=1792993600000
+```
+
+Named invitations reuse District's signed-URI policy engine and private SQLite
+capability store:
+
+```bash
+district --invite 45a264 --name chatgpt_morning --kind agent --for 1h \
+  --access observe --folder /absolute/shared/root --web-mode lite
+```
+
+An invitation is an OAuth-style delegated authorization request. Its policy
+is the requested scope; redemption creates a scoped, expiring bearer grant or
+browser cookie. The invitation does not choose or disclose a second-factor
+requirement. During the first handshake, the host evaluates its current global
+authorization policy and either redeems directly or displays a six-digit code
+to the receiver and opens the host approval dialog. For example,
+`~/.district/authorization.json` can require owner approval whenever an
+invitation exposes a full filesystem root:
+
+```json
+{"require_second_factor_for": ["full_disk"]}
+```
+
+Supported risk names are `full_disk`, `write_files`, `shell_input`,
+`execute_commands`, `network_access`, `elevation`, and `device_access`. The
+factor is a host-side handshake decision, so an invitation cannot weaken or
+predict it.
+
+Browser presentation is independently scoped. `--web-mode lite` is the
+default and grants only the selected shell, history, and metrics endpoints,
+without the multi-session dashboards. `--web-mode full` adds dashboard and
+activity surfaces. Repeat `--share-district ID` to authorize additional
+Districts in the same observer grant; sessions outside that allowlist remain
+unavailable.
+
+The high-entropy invitation ID and signed URI use the existing expiry,
+single-use, revocation, and audit policies. Receiver name and kind are private
+properties stored beside the capability and are absent from the URL/URI. The
+tunnel policy also records permitted folder roots and whether file writes,
+shell input, and command execution are allowed. Observe access fails closed if
+any mutating permission is requested. These fields are the authorization
+contract for the future tunnel; the current view capability remains read-only.
+Network access, elevation, and device access are denied by default. The remote
+broker exposes bounded argv operations rather than an unrestricted shell, so
+SSH/SCP/SFTP/FTP, sudo, device nodes, and arbitrary network-capable binaries
+remain unavailable unless a future OS-level sandbox can enforce an explicitly
+broader policy.
+Invitations are single-use by default. `--multiple` keeps one invitation valid
+until expiry or revocation and assigns each redemption a private instance name
+such as `chatgpt_morning_01`, `chatgpt_morning_02`, while leaving the shared
+URI unchanged.
+
+`POST /api/invitations/{invitation_id}/redeem` records a bounded receiver audit
+for every use: direct peer address, transport, user agent, accepted language,
+browser client hints, and supplied proxy-chain headers. It needs no elevated
+privileges and performs no opaque canvas, audio, or hardware fingerprinting;
+forwarded headers and client hints remain untrusted observations.
+
+Unattended shells close after 12 hours with no process change, output change,
+or non-agent observer by default. Configure the project default under
+`[tool.district.lifecycle]`, inspect it with `district --idle-policy`, or use
+`district --idle-close [HOURS]` and `district --no-idle-close` for the user
+override.
 
 ## Designed for the agentic development loop
 
@@ -392,67 +498,87 @@ result when run from inside Claude Code, Devin or Cursor.
 - [`SECURITY.md`](SECURITY.md) — District Terminal is a local execution control plane. Session metadata, command history, process information, IPC authentication material, and optional terminal output are private user data.
 - [`__init__.py`](__init__.py) — Cross-platform coding-agent execution observability and control plane.
 - [`__main__.py`](__main__.py) — Execute the District Terminal control plane as a module or directory.
+- [`activity_api.py`](activity_api.py) — Authenticated HTTP query handlers for District Activity.
+- [`activity_io.py`](activity_io.py) — Timestamp, redact, and chunk shell output for District Activity.
+- [`activity_model.py`](activity_model.py) — Typed values shared by District Activity sampling and queries.
+- [`activity_sampler.py`](activity_sampler.py) — Single-owner process sensor sampler for District Activity.
+- [`activity_store.py`](activity_store.py) — Persistent, bounded storage for District Activity sensor samples.
 - [`agent.py`](agent.py) — Detect interactive shells launched under configured local coding agents.
 - [`agent_identity.py`](agent_identity.py) — Resolve the coding-agent identity exported to a process.
 - [`attribution.py`](attribution.py) — Resolve agent attribution from explicit evidence without guessing.
+- [`authorization_policy.py`](authorization_policy.py) — Resolve host authorization requirements for District invitations.
 - [`bowman_api.py`](bowman_api.py) — Bowman trust boundary for District Terminal URI control.
+- [`bowman_store.py`](bowman_store.py) — Transactional SQLite persistence for Bowman URI capabilities.
 - [`buffer.py`](buffer.py) — Bounded in-memory terminal output buffers.
-- [`claude.py`](claude.py) — Integrate Claude Code lifecycle hooks with district attribution.
+- [`build_backend.py`](build_backend.py) — Package District with its canonical root hook integration.
 - [`cli.py`](cli.py) — Command-line interface for District agent execution observability.
-- [`codex.py`](codex.py) — Integrate Codex lifecycle hooks with district attribution.
 - [`conpty.py`](conpty.py) — Native Windows ConPTY sessions owned by the District Terminal daemon.
 - [`core.py`](core.py) — District Terminal session lifecycle and canonical SQLite session state.
-- [`cursor.py`](cursor.py) — Integrate Cursor embedded-agent hooks with District observability.
 - [`daemon.py`](daemon.py) — Long-lived local control-plane daemon for subscriptions and buffers.
 - [`daemon_control.py`](daemon_control.py) — Control-plane lifecycle for the detached local District Terminal daemon.
-- [`devin.py`](devin.py) — Integrate Devin hook events with district agent attribution.
 - [`district_commands.py`](district_commands.py) — Run district commands for the web console and return display widgets.
-- [`district_entry.py`](district_entry.py) — Entry script frozen by ``tools.stationer`` into native installers.
+- [`district_entry.py`](district_entry.py) — Entry script embedded by Stationer in portable District artifacts.
 - [`district_reports.py`](district_reports.py) — Turn district data into display widgets; no input or output happens here.
 - [`events.py`](events.py) — Normalized observability event definitions.
 - [`exposure.py`](exposure.py) — Optional public exposure of the web dashboard through a managed charter.
+- [`exposure_watch.py`](exposure_watch.py) — Keep the advertised public route alive, and stop advertising a dead one.
 - [`history.py`](history.py) — Queryable command activity history backed exclusively by SQLite.
-- [`hook_session.py`](hook_session.py) — Hook-backed sessions for agents whose shells District cannot own.
 - [`host_info.py`](host_info.py) — Collect facts about the machine a district runs on, for the overview.
 - [`hosts.py`](hosts.py) — Configure and query local/remote District Terminal execution hosts.
 - [`identity.py`](identity.py) — Stable host, session, and process identity helpers.
+- [`idle_policy.py`](idle_policy.py) — Configurable automatic cleanup for unattended District sessions.
+- [`idle_reaper.py`](idle_reaper.py) — Close District sessions only after verified unattended inactivity.
 - [`install.py`](install.py) — Install, inspect, and remove the District control-plane integration.
 - [`installer.py`](installer.py) — Install, inspect, and remove the District control-plane integration.
 - [`integration.py`](integration.py) — Integration qualification harness for real and synthetic coding agents.
 - [`integration_probe.py`](integration_probe.py) — Deterministic workload used to qualify District Terminal integrations.
+- [`invitation.py`](invitation.py) — Issue named, expiring invitations through District's URI policy engine.
 - [`ipc.py`](ipc.py) — Authenticated local IPC for event publication and subscription.
 - [`json_config.py`](json_config.py) — Read and write third-party JSON configuration without destroying it.
 - [`keys.py`](keys.py) — Validate key names a client may press inside a session pane.
+- [`lan_access.py`](lan_access.py) — Verify that a LAN pairing request reached the dedicated LAN listener.
 - [`lifecycle.py`](lifecycle.py) — Authoritative shell command lifecycle instrumentation.
-- [`mcp_registration.py`](mcp_registration.py) — Register the District Terminal MCP server with Claude clients.
-- [`mcp_server.py`](mcp_server.py) — Minimal-latency MCP stdio server for District Terminal.
+- [`links.py`](links.py) — Present District pairing requests through Bowman's link umbrella.
 - [`models.py`](models.py) — Canonical District Terminal data models.
 - [`monitoring.py`](monitoring.py) — Non-invasive session monitoring and process inspection.
+- [`network_origin.py`](network_origin.py) — Identify whether a public request comes from the host's own network.
 - [`notifications.py`](notifications.py) — Rule-driven native notifications for significant agent events.
+- [`observer_authorization.py`](observer_authorization.py) — Persist manageable authorizations for every remote web observer.
 - [`pairing.py`](pairing.py) — Device pairing for the remote web console.
+- [`passkeys.py`](passkeys.py) — Persistent WebAuthn passkeys for previously approved District phones.
+- [`portable_installer.py`](portable_installer.py) — PySide skin and unattended entry point for the portable installer.
 - [`privacy.py`](privacy.py) — Redact sensitive values and load retention/privacy policy.
 - [`process.py`](process.py) — Run child processes without shell interpretation.
 - [`process_tree.py`](process_tree.py) — Process-tree inspection and command correlation.
 - [`product.py`](product.py) — Central District Terminal product identity and state directory.
 - [`provider_state.py`](provider_state.py) — Correlate provider lifecycle hooks with canonical District session state.
 - [`providers.py`](providers.py) — Agent-provider contracts and built-in provider registry.
+- [`public_link.py`](public_link.py) — Persist and shorten the public web route represented by a hook QR.
 - [`pyproject.toml`](pyproject.toml) — Provide pyproject toml content.
 - [`pyz_main.py`](pyz_main.py) — Entry point of the self-contained ``district`` archive.
-- [`qr.py`](qr.py) — Dependency-free QR code generation for terminal output.
+- [`qr.py`](qr.py) — District pairing QR rendering backed by the shared qrpen engine.
+- [`receiver_audit.py`](receiver_audit.py) — Bounded, unprivileged receiver observations for invitation redemptions.
 - [`recorder.py`](recorder.py) — Persist and publish normalized observability events.
 - [`release.py`](release.py) — Front end for ``district --make-release`` (source checkouts).
+- [`remote_client.py`](remote_client.py) — Receiver-side persistent client for invitation-authorized tunnels.
+- [`remote_grant.py`](remote_grant.py) — Persistent bearer grants for invitation-authorized remote receivers.
+- [`remote_pairing.py`](remote_pairing.py) — Six-digit host approval for phones outside the host's local network.
+- [`remote_pairing_api.py`](remote_pairing_api.py) — Typed code-submission API shared by native and automated approval inputs.
+- [`remote_pairing_qt.py`](remote_pairing_qt.py) — Native PySide approval window for remote District pairing.
 - [`resources.py`](resources.py) — Portable per-session process and resource telemetry.
 - [`runtime.py`](runtime.py) — Cross-platform runtime and capability detection.
 - [`selftest.py`](selftest.py) — Structured ``district --test`` self-check emitting a JSON report.
 - [`settings.py`](settings.py) — Report every effective District Terminal setting as one JSON document.
 - [`startup.py`](startup.py) — Cross-platform per-user web-dashboard startup management.
 - [`storage.py`](storage.py) — Transactional SQLite state, command, process, and event storage.
+- [`terminal_open.py`](terminal_open.py) — Open a District attachment in the host's system terminal.
 - [`tui.py`](tui.py) — Dependency-free terminal dashboard for live agent activity.
 - [`update.py`](update.py) — Check GitHub Releases for newer District Terminal builds and self-update.
 - [`uri_registry.py`](uri_registry.py) — Issue, track and redeem signed URIs that each run one district command.
 - [`url_handler.py`](url_handler.py) — Handle District Terminal custom URIs through Bowman.
 - [`web.py`](web.py) — Demand-driven FastAPI dashboard for District session observability.
 - [`web_api.py`](web_api.py) — HTTP handlers for host facts, district commands and URIs.
+- [`web_takeover.py`](web_takeover.py) — Replace a previous District web server and pick a usable port.
 - [`widgets.py`](widgets.py) — Typed result widgets that the web console renders instead of raw JSON.
 
 ### Subdirectories

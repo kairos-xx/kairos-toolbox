@@ -84,9 +84,7 @@ class IntegrationHarness:
     providers: Final[frozenset[str]] = frozenset(
         {"claude", "codex", "cursor", "devin", "human"},
     )
-    provider_aliases: Final[dict[str, str]] = {
-        "claude-code": "claude",
-    }
+    provider_aliases: Final[dict[str, str]] = {"claude-code": "claude"}
     poll_seconds: Final[float] = 0.1
     timeout_seconds: Final[float] = 120.0
 
@@ -166,9 +164,7 @@ class IntegrationHarness:
         cls._validate_provider(provider=provider)
         token: str = token_hex(nbytes=16)
         output: Path = cls._output_path(home=home, token=token)
-        command: str = " ".join(
-            cls.probe_command(token=token, output=output),
-        )
+        command: str = " ".join(cls.probe_command(token=token, output=output))
         _ = stdout.write(
             f"Real {provider} qualification ready.\n"
             "Ask that agent to execute exactly this command and wait for "
@@ -255,9 +251,7 @@ class IntegrationHarness:
             )
         results: list[IntegrationResult] = []
         for provider, provider_session, token, output, process in launches:
-            error: str = process.communicate(
-                timeout=cls.timeout_seconds,
-            )[1]
+            error: str = process.communicate(timeout=cls.timeout_seconds)[1]
             if process.returncode != 0:
                 results.append(
                     IntegrationResult(

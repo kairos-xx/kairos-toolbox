@@ -6,6 +6,7 @@ from __future__ import annotations
 from io import StringIO
 from json import loads
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import TYPE_CHECKING, final
 
 from tools.charter import cli
@@ -21,10 +22,7 @@ if TYPE_CHECKING:
     import pytest
 
 
-def _capture(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-) -> tuple[StringIO, StringIO]:
+def _capture(*, monkeypatch: pytest.MonkeyPatch) -> tuple[StringIO, StringIO]:
     """Swap the CLI's output streams for in-memory buffers.
 
     Args:
@@ -76,9 +74,7 @@ def _const_ngrok(*, settings: Settings | None = None) -> Path:
     return Path("/bin/ngrok")
 
 
-def test_backends_lists_every_backend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_backends_lists_every_backend(monkeypatch: pytest.MonkeyPatch) -> None:
     """``backends`` prints one backend name per line.
 
     Args:
@@ -94,9 +90,7 @@ def test_backends_lists_every_backend(
     )
 
 
-def test_backends_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_backends_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--json backends`` prints a JSON list of records.
 
     Args:
@@ -134,10 +128,7 @@ def test_expose_direct_reports_nothing_to_do(
 
     """
     out, _ = _capture(monkeypatch=monkeypatch)
-    expect(
-        actual=main(arguments=("expose", "--port", "9999")),
-        expected=0,
-    )
+    expect(actual=main(arguments=("expose", "--port", "9999")), expected=0)
     check(
         condition="nothing to expose" in out.getvalue(),
         reason="direct note",
@@ -235,16 +226,11 @@ def test_expose_survives_keyboard_interrupt(
         name="open_charter",
         value=_FakeOpenCharter(process=process),
     )
-    expect(
-        actual=main(arguments=("expose", "--port", "8080")),
-        expected=0,
-    )
+    expect(actual=main(arguments=("expose", "--port", "8080")), expected=0)
     check(condition=process.terminated, reason="charter closed")
 
 
-def test_expose_short_alias(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_expose_short_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--short ALIAS`` also prints the shortened URL.
 
     Args:
@@ -279,22 +265,10 @@ def test_expose_short_alias(
         seen.append({"url": url, "alias": alias})
         return "https://shrtr.top/mine"
 
-    monkeypatch.setattr(
-        target=cli,
-        name="shorten_url",
-        value=fake_shorten,
-    )
+    monkeypatch.setattr(target=cli, name="shorten_url", value=fake_shorten)
     out, _ = _capture(monkeypatch=monkeypatch)
     expect(
-        actual=main(
-            arguments=(
-                "expose",
-                "--port",
-                "8080",
-                "--short",
-                "mine",
-            ),
-        ),
+        actual=main(arguments=("expose", "--port", "8080", "--short", "mine")),
         expected=0,
     )
     check(
@@ -304,9 +278,7 @@ def test_expose_short_alias(
     expect(actual=seen[0]["alias"], expected="mine")
 
 
-def test_expose_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_expose_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--json expose`` prints a machine-readable record.
 
     Args:
@@ -320,9 +292,7 @@ def test_expose_json(
     )
     out, _ = _capture(monkeypatch=monkeypatch)
     expect(
-        actual=main(
-            arguments=("--json", "expose", "--port", "8080"),
-        ),
+        actual=main(arguments=("--json", "expose", "--port", "8080")),
         expected=0,
     )
     row: dict[str, object] = loads(s=out.getvalue())
@@ -330,25 +300,16 @@ def test_expose_json(
     expect(actual=row["port"], expected=8080)
 
 
-def test_shorten_prints_the_result(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_shorten_prints_the_result(monkeypatch: pytest.MonkeyPatch) -> None:
     """``shorten`` prints the short URL.
 
     Args:
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    monkeypatch.setattr(
-        target=cli,
-        name="shorten_url",
-        value=_const_short_url,
-    )
+    monkeypatch.setattr(target=cli, name="shorten_url", value=_const_short_url)
     out, _ = _capture(monkeypatch=monkeypatch)
-    expect(
-        actual=main(arguments=("shorten", "https://long")),
-        expected=0,
-    )
+    expect(actual=main(arguments=("shorten", "https://long")), expected=0)
     expect(actual=out.getvalue().strip(), expected="https://s/x")
 
 
@@ -361,11 +322,7 @@ def test_install_ngrok_prints_the_path(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    monkeypatch.setattr(
-        target=cli,
-        name="install_ngrok",
-        value=_const_ngrok,
-    )
+    monkeypatch.setattr(target=cli, name="install_ngrok", value=_const_ngrok)
     out, _ = _capture(monkeypatch=monkeypatch)
     expect(actual=main(arguments=("install-ngrok",)), expected=0)
     expect(actual=out.getvalue().strip(), expected="/bin/ngrok")
@@ -400,14 +357,8 @@ def test_errors_are_reported_with_exit_status_one(
 
     monkeypatch.setattr(target=cli, name="open_charter", value=fail)
     _, err = _capture(monkeypatch=monkeypatch)
-    expect(
-        actual=main(arguments=("expose", "--port", "8080")),
-        expected=1,
-    )
-    check(
-        condition="no way" in err.getvalue(),
-        reason="error on stderr",
-    )
+    expect(actual=main(arguments=("expose", "--port", "8080")), expected=1)
+    check(condition="no way" in err.getvalue(), reason="error on stderr")
 
 
 def test_the_pyproject_flag_feeds_the_loader(
@@ -428,11 +379,7 @@ def test_the_pyproject_flag_feeds_the_loader(
     )
     opener: _FakeOpenCharter = _FakeOpenCharter()
     monkeypatch.setattr(target=cli, name="open_charter", value=opener)
-    monkeypatch.setattr(
-        target=cli,
-        name="shorten_url",
-        value=_const_short_url,
-    )
+    monkeypatch.setattr(target=cli, name="shorten_url", value=_const_short_url)
     _capture_out, _ = _capture(monkeypatch=monkeypatch)
     _ = _capture_out
     expect(
@@ -453,3 +400,119 @@ def test_the_pyproject_flag_feeds_the_loader(
         and settings.backend == "ngrok",
         reason="pyproject backend applied",
     )
+
+
+class _Runner:
+    """Record the subprocess the ``multitunnel`` command starts."""
+
+    def __init__(self, *, returncode: int) -> None:
+        """Prepare the exit status.
+
+        Args:
+            returncode: Status the fake process reports.
+
+        """
+        self.returncode: int = returncode
+        self.commands: list[list[str]] = []
+
+    def __call__(
+        self,
+        *,
+        args: list[str],
+        check: bool,
+    ) -> CompletedProcess[str]:
+        """Pretend to run a command.
+
+        Args:
+            args: Command line.
+            check: Ignored.
+
+        Returns:
+            A finished process with the prepared status.
+
+        """
+        _ = check
+        self.commands.append(args)
+        return CompletedProcess(args=args, returncode=self.returncode)
+
+
+def _pyproject_with_config(*, tmp_path: Path) -> Path:
+    """Write a project file naming a default MultiTunnel config.
+
+    Args:
+        tmp_path: Pytest temporary directory.
+
+    Returns:
+        The written file.
+
+    """
+    path: Path = tmp_path / "pyproject.toml"
+    _ = path.write_text(
+        data='[tool.charter]\nmultitunnel_config = "tunnels.toml"\n',
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_multitunnel_runs_its_cli_with_the_configured_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """The default ``--config`` comes from ``multitunnel_config``.
+
+    Args:
+        monkeypatch: Pytest monkeypatch fixture.
+        tmp_path: Pytest temporary directory.
+
+    """
+    _ = _capture(monkeypatch=monkeypatch)
+    runner: _Runner = _Runner(returncode=0)
+    monkeypatch.setattr(target=cli, name="run", value=runner)
+    status: int = main(
+        arguments=(
+            "--pyproject",
+            str(object=_pyproject_with_config(tmp_path=tmp_path)),
+            "multitunnel",
+            "validate",
+        ),
+    )
+    expect(actual=status, expected=0)
+    expect(
+        actual=runner.commands[0][1:],
+        expected=[
+            "-m",
+            "tools.charter.multitunnel",
+            "validate",
+            "--config",
+            "tunnels.toml",
+        ],
+    )
+
+
+def test_multitunnel_keeps_an_explicit_config_and_reports_failure(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """An explicit ``--config`` wins; a failing child is a handled error.
+
+    Args:
+        monkeypatch: Pytest monkeypatch fixture.
+        tmp_path: Pytest temporary directory.
+
+    """
+    _, err = _capture(monkeypatch=monkeypatch)
+    runner: _Runner = _Runner(returncode=3)
+    monkeypatch.setattr(target=cli, name="run", value=runner)
+    status: int = main(
+        arguments=(
+            "--pyproject",
+            str(object=_pyproject_with_config(tmp_path=tmp_path)),
+            "multitunnel",
+            "plan",
+            "--config",
+            "other.toml",
+        ),
+    )
+    expect(actual=status, expected=1)
+    expect(actual=runner.commands[0].count("--config"), expected=1)
+    check(condition="status 3" in err.getvalue(), reason=err.getvalue())

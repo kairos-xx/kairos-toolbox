@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from textwrap import dedent
 
 import pytest
 
@@ -17,12 +18,7 @@ from .helpers import check, expect
 class FakeRunner:
     """Answer git queries from a fixed tag list."""
 
-    def __init__(
-        self,
-        *,
-        tags: tuple[str, ...],
-        changes: str = "",
-    ) -> None:
+    def __init__(self, *, tags: tuple[str, ...], changes: str = "") -> None:
         """Create a fake runner with a fixed tag list.
 
         Args:
@@ -35,12 +31,7 @@ class FakeRunner:
         self.commands: list[tuple[str, ...]] = []
         self.directories: list[Path] = []
 
-    def run(
-        self,
-        *,
-        command: tuple[str, ...],
-        cwd: Path,
-    ) -> CommandResult:
+    def run(self, *, command: tuple[str, ...], cwd: Path) -> CommandResult:
         """Record the command and answer tag listings.
 
         Args:
@@ -90,8 +81,16 @@ def _engine(root: Path, runner: FakeRunner) -> ReleaseEngine:
     )
     (root / "release.toml").write_text(
         data=(
-            '[repository]\nowner="o"\nname="r"\n'
-            '[projects.demo]\npath="p"\nversion_files=["p/product.py"]\n'
+            dedent(
+                text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.demo]
+    path="p"
+    version_files=["p/product.py"]
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -148,11 +147,7 @@ def test_plan_rejects_bump_and_version_together() -> None:
             expected_exception=ValueError,
             match="mutually exclusive",
         ):
-            engine.plan(
-                projects=("demo",),
-                bump=Bump.patch,
-                version="9.9.9",
-            )
+            engine.plan(projects=("demo",), bump=Bump.patch, version="9.9.9")
 
 
 def test_changed_projects_reports_everything_without_tags() -> None:
@@ -193,20 +188,12 @@ def test_execute_writes_the_version_and_a_journal() -> None:
     """A real run updates the version file and records each action."""
     with TemporaryDirectory() as directory:
         root: Path = Path(directory)
-        engine: ReleaseEngine = _engine(
-            root=root,
-            runner=FakeRunner(tags=()),
-        )
-        plan: ReleasePlan = engine.plan(
-            projects=("demo",),
-            bump=Bump.patch,
-        )
+        engine: ReleaseEngine = _engine(root=root, runner=FakeRunner(tags=()))
+        plan: ReleasePlan = engine.plan(projects=("demo",), bump=Bump.patch)
         engine.execute(plan=plan)
         check(
             condition='"1.0.1"'
-            in (root / "p" / "product.py").read_text(
-                encoding="utf-8",
-            ),
+            in (root / "p" / "product.py").read_text(encoding="utf-8"),
             reason="version file must carry the new version",
         )
         journal: Path = root / ".stationer-journal.jsonl"
@@ -224,17 +211,12 @@ def test_execute_dry_run_changes_nothing() -> None:
         root: Path = Path(directory)
         runner: FakeRunner = FakeRunner(tags=())
         engine: ReleaseEngine = _engine(root=root, runner=runner)
-        plan: ReleasePlan = engine.plan(
-            projects=("demo",),
-            bump=Bump.patch,
-        )
+        plan: ReleasePlan = engine.plan(projects=("demo",), bump=Bump.patch)
         planning_commands: int = len(runner.commands)
         engine.execute(plan=plan, dry_run=True)
         check(
             condition='"1.0.0"'
-            in (root / "p" / "product.py").read_text(
-                encoding="utf-8",
-            ),
+            in (root / "p" / "product.py").read_text(encoding="utf-8"),
             reason="dry run must not touch the version file",
         )
         expect(actual=len(runner.commands), expected=planning_commands)
@@ -250,10 +232,7 @@ def test_execute_resume_skips_completed_actions() -> None:
         root: Path = Path(directory)
         runner: FakeRunner = FakeRunner(tags=())
         engine: ReleaseEngine = _engine(root=root, runner=runner)
-        plan: ReleasePlan = engine.plan(
-            projects=("demo",),
-            bump=Bump.patch,
-        )
+        plan: ReleasePlan = engine.plan(projects=("demo",), bump=Bump.patch)
         engine.execute(plan=plan)
         ran: int = len(runner.commands)
         engine.execute(plan=plan, resume=True)
@@ -264,17 +243,11 @@ def test_execute_rejects_a_malformed_write_action() -> None:
     """A WRITE action without a path aborts with ``RuntimeError``."""
     with TemporaryDirectory() as directory:
         root: Path = Path(directory)
-        engine: ReleaseEngine = _engine(
-            root=root,
-            runner=FakeRunner(tags=()),
-        )
+        engine: ReleaseEngine = _engine(root=root, runner=FakeRunner(tags=()))
         plan: ReleasePlan = ReleasePlan(
             projects=(),
             actions=(
-                Action(
-                    kind=ActionKind.write,
-                    description="broken write",
-                ),
+                Action(kind=ActionKind.write, description="broken write"),
             ),
         )
         with pytest.raises(

@@ -10,10 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from district import agent as agent_module
-from district.agent import (
-    AgentConfiguration,
-    AgentDetector,
-)
+from district.agent import AgentConfiguration, AgentDetector
 from district.runtime import RuntimePlatform
 
 from .helpers import check, expect

@@ -4,11 +4,7 @@
 from pathlib import Path
 
 import pytest
-from district.integration_probe import (
-    ProbeArguments,
-    main,
-    parse_arguments,
-)
+from district.integration_probe import ProbeArguments, main, parse_arguments
 
 from .helpers import check, expect
 

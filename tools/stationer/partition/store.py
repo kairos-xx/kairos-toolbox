@@ -327,12 +327,7 @@ def hash_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def atomic_bytes(
-    path: Path,
-    data: bytes,
-    *,
-    private: bool = False,
-) -> None:
+def atomic_bytes(path: Path, data: bytes, *, private: bool = False) -> None:
     """Publish bytes using a unique sibling and atomic replacement.
 
     Args:

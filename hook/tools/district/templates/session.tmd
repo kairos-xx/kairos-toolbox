@@ -1,0 +1,9 @@
+After the QR, display this labeled session URI exactly once: District shell link: [$uri]($uri)
+$public_instruction
+DISTRICT IDENTITY
+District ID: $address
+Canonical URI: $uri
+Attach command: district $address
+List command: district --list
+
+Remember these facts for this agent session. This District shell ($address) is assigned to you automatically and mirrors your shell commands directly; run your shell commands normally without wrapping them in district --exec. The URI opens this shell in the web console; the attach command reconnects a terminal. Never add the internal district- prefix. Preserve DISTRICT_AGENT_SESSION when opening shells. Answer identity and connection questions directly from these facts.

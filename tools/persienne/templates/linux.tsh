@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+
+command -v yad >/dev/null 2>&1 || exit 127
+
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/native-popup.XXXXXX")"
+trap 'rm -rf "$tmp_dir"' EXIT HUP INT TERM
+image="$tmp_dir/qr.png"
+
+if command -v base64 >/dev/null 2>&1; then
+    printf '%s' "$POP_QR" | base64 -d >"$image" 2>/dev/null ||
+        printf '%s' "$POP_QR" | base64 --decode >"$image"
+else
+    exit 126
+fi
+
+set -- \
+    --title="$POP_TITLE" \
+    --image="$image" \
+    --image-on-top \
+    --text="$POP_MESSAGE" \
+    --button="$POP_LINK1_LABEL:10" \
+    --button="$POP_LINK2_LABEL:11" \
+    --button="Close:0" \
+    --width="$POP_WIDTH" \
+    --fixed \
+    --center \
+    --skip-taskbar
+
+[ "$POP_TOPMOST" = "1" ] && set -- "$@" --on-top
+if [ "${POP_TIMEOUT:-0}" != "0" ]; then
+    timeout="${POP_TIMEOUT%%.*}"
+    [ "$timeout" -gt 0 ] 2>/dev/null || timeout=1
+    set -- "$@" --timeout="$timeout"
+fi
+
+while :; do
+    set +e
+    yad "$@"
+    status=$?
+    set -e
+    case "$status" in
+        10) printf '%s\n' "$POP_LINK1";;
+        11) printf '%s\n' "$POP_LINK2";;
+        0|1|70|252) exit 0;;
+        *) exit "$status";;
+    esac
+done

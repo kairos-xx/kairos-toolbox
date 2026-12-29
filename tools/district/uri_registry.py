@@ -3,16 +3,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 from hashlib import sha256
-from typing import TYPE_CHECKING, Final, final
+from tomllib import load as _toml_load
+from typing import TYPE_CHECKING, Final, cast, final
 
 from bowman.errors import AuthorizationError
 from bowman.security import NonceStore
 from bowman.uri import SignedURIManager, SignedURIRequest
 
+from .bowman_store import BowmanRecord, BowmanStore
 from .district_commands import (
     CommandConstants,
     CommandError,
@@ -20,6 +22,7 @@ from .district_commands import (
     Danger,
     DistrictCommands,
 )
+from .exposure import discover_pyproject
 from .identity import IdentityStore
 from .ipc import IpcEndpoint
 from .product import Product
@@ -61,6 +64,7 @@ class UriConstants:
         minimum_ttl: Shortest lifetime, in seconds.
         maximum_ttl: Longest lifetime, in seconds.
         retained: Most tickets kept in memory.
+        archived: Older rolled-over terminal records retained for audit.
 
     """
 
@@ -70,6 +74,7 @@ class UriConstants:
     minimum_ttl: Final[int] = 30
     maximum_ttl: Final[int] = 604_800
     retained: Final[int] = 100
+    archived: Final[int] = 1000
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -86,6 +91,9 @@ class IssuedUri:
         created_at: When the ticket was issued.
         expires_at: When the ticket stops working.
         state: Whether it can still be used.
+        policies: Executable limits and authorization choices.
+        properties: Caller-defined metadata carried beside the capability.
+        use_count: Successful atomic claims recorded for this capability.
 
     """
 
@@ -98,6 +106,9 @@ class IssuedUri:
     created_at: datetime
     expires_at: datetime
     state: UriState
+    policies: dict[str, JsonValue]
+    properties: dict[str, JsonValue]
+    use_count: int
 
     def as_json(self) -> dict[str, JsonValue]:
         """Render the ticket.
@@ -117,46 +128,39 @@ class IssuedUri:
             "createdAt": self.created_at.isoformat(),
             "expiresAt": self.expires_at.isoformat(),
             "state": self.state.value,
+            "policies": dict(self.policies),
+            "properties": dict(self.properties),
+            "useCount": self.use_count,
         }
 
 
-@dataclass(slots=True, kw_only=True)
-class _Record:
-    """Hold one ticket and the facts that change after it is issued.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UriCreation:
+    """Policy and metadata choices for one newly issued capability.
 
     Attributes:
-        id: Stable identifier of the ticket.
-        uri: The signed URI.
-        command: Command the ticket runs.
-        title: Name of that command.
-        values: Fixed input.
-        destructive: Whether the command removes something.
-        created_at: When it was issued.
-        expires_at: When it stops working.
-        used: Whether it was run.
-        revoked: Whether it was cancelled.
+        confirmed: Whether issuance was explicitly confirmed.
+        single_use: Whether first successful redemption spends the URI.
+        short: Optional short-form preference for the issued URI.
+        policies: Optional capability policies carried by the URI.
+        properties: Optional presentation properties carried by the URI.
 
     """
 
-    id: str
-    uri: str
-    command: str
-    title: str
-    values: dict[str, str]
-    destructive: bool
-    created_at: datetime
-    expires_at: datetime
-    used: bool = field(default=False)
-    revoked: bool = field(default=False)
+    confirmed: bool
+    single_use: bool = True
+    short: bool | None = None
+    policies: dict[str, JsonValue] | None = None
+    properties: dict[str, JsonValue] | None = None
 
 
 @final
 class UriRegistry:
     """Issue single-use, expiring URIs that each run one district command.
 
-    Tickets live only in this object, in memory: a stored bearer URI would be
-    a secret at rest. Each URI is signed with a key derived for this purpose
-    alone, so it cannot be mistaken for any other kind of signed request.
+    Tickets, policies, properties, state changes and short-code mappings live
+    in District's private SQLite database. Atomic claims prevent two dashboard
+    processes from consuming the same capability.
     """
 
     def __init__(
@@ -177,7 +181,8 @@ class UriRegistry:
         """
         self._commands: DistrictCommands = commands
         self._clock: Callable[[], datetime] = clock
-        self._records: dict[str, _Record] = {}
+        self._store: BowmanStore = BowmanStore(home=home)
+        self._short: bool = self._bowman_default(home=home)
         self._manager: SignedURIManager = SignedURIManager(
             scheme=Product.url_scheme,
             issuer="district",
@@ -187,6 +192,7 @@ class UriRegistry:
                 + UriConstants.domain,
             ).digest(),
             nonces=NonceStore(),
+            shortener=self._store.shortener(),
         )
 
     def create(
@@ -195,7 +201,7 @@ class UriRegistry:
         command: str,
         values: dict[str, str],
         ttl_seconds: int,
-        confirmed: bool,
+        creation: UriCreation,
     ) -> IssuedUri:
         """Issue a ticket that runs ``command`` once with fixed input.
 
@@ -203,7 +209,7 @@ class UriRegistry:
             command: Name of the district command.
             values: Input the command will run with.
             ttl_seconds: Requested lifetime; kept within the allowed range.
-            confirmed: Whether the person confirmed a destructive command.
+            creation: Confirmation, link format, policy and property choices.
 
         Returns:
             The issued ticket.
@@ -217,7 +223,7 @@ class UriRegistry:
         clean: dict[str, str]
         spec, clean = self._commands.prepare(name=command, values=values)
         destructive: bool = spec.danger is Danger.destructive
-        if destructive and not confirmed:
+        if destructive and not creation.confirmed:
             raise CommandError(
                 message=f"{spec.title} needs your confirmation.",
                 status=CommandConstants.conflict,
@@ -226,28 +232,51 @@ class UriRegistry:
             UriConstants.minimum_ttl,
             min(UriConstants.maximum_ttl, ttl_seconds),
         )
-        uri: str = self._manager.create(
+        full_uri: str = self._manager.create(
             operation=UriConstants.prefix + command,
             values=dict(clean),
             subject=UriConstants.subject,
             ttl=timedelta(seconds=lifetime),
         )
+        uri: str = full_uri
+        shortened: bool = (
+            self._short if creation.short is None else creation.short
+        )
+        if shortened:
+            uri = self._manager.shorten(uri=full_uri)
         request: SignedURIRequest = self._manager.validate(
             uri=uri,
             consume=False,
         )
+        policy: dict[str, JsonValue] = {
+            "ttlSeconds": lifetime,
+            "singleUse": creation.single_use,
+            "confirmed": creation.confirmed,
+            "destructive": destructive,
+            "short": shortened,
+            **(creation.policies or {}),
+        }
         now: datetime = self._clock()
-        self._records[request.request_id] = _Record(
-            id=request.request_id,
-            uri=uri,
-            command=command,
-            title=spec.title,
-            values=clean,
-            destructive=destructive,
-            created_at=now,
-            expires_at=now + timedelta(seconds=lifetime),
+        self._store.insert(
+            record=BowmanRecord(
+                request_id=request.request_id,
+                uri=uri,
+                operation=request.operation,
+                command=command,
+                title=spec.title,
+                subject=request.subject,
+                trace_id=request.trace_id,
+                values=clean,
+                policies=policy,
+                properties=dict(creation.properties or {}),
+                destructive=destructive,
+                created_at=now,
+                expires_at=now + timedelta(seconds=lifetime),
+                state=UriState.active.value,
+            ),
+            visible=UriConstants.retained,
+            retained=UriConstants.archived,
         )
-        self._trim()
         return self.get(uri_id=request.request_id)
 
     def items(self) -> tuple[IssuedUri, ...]:
@@ -259,11 +288,7 @@ class UriRegistry:
         """
         return tuple(
             self._view(record=record)
-            for record in sorted(
-                self._records.values(),
-                key=lambda item: item.created_at,
-                reverse=True,
-            )
+            for record in self._store.items(now=self._clock())
         )
 
     def get(self, *, uri_id: str) -> IssuedUri:
@@ -292,10 +317,15 @@ class UriRegistry:
 
         Raises:
             CommandError: When there is no such ticket.
+            _missing: When there is no such ticket.
 
         """
-        record: _Record = self._record(uri_id=uri_id)
-        record.revoked = True
+        record: BowmanRecord | None = self._store.revoke(
+            request_id=uri_id,
+            now=self._clock(),
+        )
+        if record is None:
+            raise self._missing()
         return self._view(record=record)
 
     def run(self, *, uri_id: str) -> CommandResult:
@@ -312,15 +342,33 @@ class UriRegistry:
                 verify, or the command fails.
 
         """
-        record: _Record = self._record(uri_id=uri_id)
+        record: BowmanRecord = self._record(uri_id=uri_id)
         view: IssuedUri = self._view(record=record)
         if view.state is not UriState.active:
             raise CommandError(
                 message=f"This URI is {view.state.value} and cannot run.",
                 status=CommandConstants.conflict,
             )
-        self._verify(uri=record.uri, consume=True)
-        record.used = True
+        _ = self._verify(uri=record.uri, consume=False)
+        single_use: bool = record.policies.get("singleUse") is not False
+        claimed: bool
+        state: str | None
+        if single_use:
+            claimed, state = self._store.claim(
+                request_id=uri_id,
+                now=self._clock(),
+            )
+        else:
+            claimed, _, state = self._store.use(
+                request_id=uri_id,
+                now=self._clock(),
+            )
+        if not claimed:
+            raise CommandError(
+                message=f"This URI is {state or 'missing'} and cannot run.",
+                status=CommandConstants.conflict,
+            )
+        _ = self._verify(uri=record.uri, consume=single_use)
         return self._commands.run(
             name=record.command,
             values=record.values,
@@ -347,16 +395,116 @@ class UriRegistry:
                 message="That URI does not run a district command.",
                 status=CommandConstants.bad_request,
             )
-        if request.request_id in self._records:
+        if (
+            self._store.get(request_id=request.request_id, now=self._clock())
+            is not None
+        ):
             return self.run(uri_id=request.request_id)
-        _ = self._verify(uri=uri, consume=True)
-        return self._commands.run(
-            name=request.operation[len(UriConstants.prefix) :],
-            values={
-                name: str(object=value)
-                for name, value in request.values.items()
-            },
-            confirmed=True,
+        command: str = request.operation[len(UriConstants.prefix) :]
+        values: dict[str, str] = {
+            name: str(object=value) for name, value in request.values.items()
+        }
+        spec: CommandSpec
+        clean: dict[str, str]
+        spec, clean = self._commands.prepare(name=command, values=values)
+        self._store.insert(
+            record=BowmanRecord(
+                request_id=request.request_id,
+                uri=uri,
+                operation=request.operation,
+                command=command,
+                title=spec.title,
+                subject=request.subject,
+                trace_id=request.trace_id,
+                values=clean,
+                policies={
+                    "singleUse": True,
+                    "imported": True,
+                    "destructive": spec.danger is Danger.destructive,
+                },
+                properties={},
+                destructive=spec.danger is Danger.destructive,
+                created_at=request.issued_at,
+                expires_at=request.expires_at,
+                state=UriState.active.value,
+            ),
+            visible=UriConstants.retained,
+            retained=UriConstants.archived,
+        )
+        return self.run(uri_id=request.request_id)
+
+    @staticmethod
+    def _missing() -> CommandError:
+        """Build the canonical missing-Arrow error.
+
+        Returns:
+            The not-found error.
+
+        """
+        return CommandError(
+            message="There is no such URI.",
+            status=CommandConstants.not_found,
+        )
+
+    @staticmethod
+    def _bowman_default(*, home: Path) -> bool:
+        """Read ``[tool.bowman] short`` from the nearest pyproject.
+
+        Args:
+            home: Directory to start the search above.
+
+        Returns:
+            Whether newly issued URIs default to their short form.
+
+        """
+        pyproject: Path | None = discover_pyproject(start=home)
+        if pyproject is None:
+            return False
+        try:
+            data: dict[str, object] = cast(
+                typ="dict[str, object]",
+                val=_toml_load(pyproject.open(mode="rb")),
+            )
+        except OSError:
+            return False
+        tool: object = data.get("tool", {})
+        if not isinstance(tool, dict):
+            return False
+        typed_tool: dict[str, object] = cast(typ="dict[str, object]", val=tool)
+        bowman: object = typed_tool.get("bowman", {})
+        if not isinstance(bowman, dict):
+            return False
+        typed_bowman: dict[str, object] = cast(
+            typ="dict[str, object]",
+            val=bowman,
+        )
+        return typed_bowman.get("short") is True
+
+    @staticmethod
+    def _view(*, record: BowmanRecord) -> IssuedUri:
+        """Describe a record, working out its current state.
+
+        Args:
+            record: The record.
+
+        Returns:
+            The ticket as shown to the person.
+
+        """
+        state: UriState = UriState(record.state)
+        return IssuedUri(
+            id=record.request_id,
+            uri=record.uri,
+            command=record.command,
+            title=record.title,
+            values=dict(record.values),
+            destructive=record.destructive,
+            created_at=record.created_at,
+            expires_at=record.expires_at,
+            state=state,
+            policies=dict(record.policies),
+            properties=dict(record.properties),
+            use_count=record.use_count,
         )
 
     def _verify(self, *, uri: str, consume: bool) -> SignedURIRequest:
@@ -391,7 +539,7 @@ class UriRegistry:
                 ),
             ) from error
 
-    def _record(self, *, uri_id: str) -> _Record:
+    def _record(self, *, uri_id: str) -> BowmanRecord:
         """Find a ticket's record.
 
         Args:
@@ -402,53 +550,13 @@ class UriRegistry:
 
         Raises:
             CommandError: When there is no such ticket.
+            _missing: When there is no such ticket.
 
         """
-        record: _Record | None = self._records.get(uri_id)
-        if record is None:
-            raise CommandError(
-                message="There is no such URI.",
-                status=CommandConstants.not_found,
-            )
-        return record
-
-    def _view(self, *, record: _Record) -> IssuedUri:
-        """Describe a record, working out its current state.
-
-        Args:
-            record: The record.
-
-        Returns:
-            The ticket as shown to the person.
-
-        """
-        if record.revoked:
-            state: UriState = UriState.revoked
-        elif record.used:
-            state = UriState.used
-        elif self._clock() >= record.expires_at:
-            state = UriState.expired
-        else:
-            state = UriState.active
-        return IssuedUri(
-            id=record.id,
-            uri=record.uri,
-            command=record.command,
-            title=record.title,
-            values=dict(record.values),
-            destructive=record.destructive,
-            created_at=record.created_at,
-            expires_at=record.expires_at,
-            state=state,
+        record: BowmanRecord | None = self._store.get(
+            request_id=uri_id,
+            now=self._clock(),
         )
-
-    def _trim(self) -> None:
-        """Forget the oldest tickets beyond the retention limit."""
-        surplus: int = len(self._records) - UriConstants.retained
-        if surplus <= 0:
-            return
-        for record in sorted(
-            self._records.values(),
-            key=lambda item: item.created_at,
-        )[:surplus]:
-            del self._records[record.id]
+        if record is None:
+            raise self._missing()
+        return record

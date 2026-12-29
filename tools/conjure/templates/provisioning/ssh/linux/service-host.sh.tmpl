@@ -1,0 +1,5 @@
+if command -v systemctl >/dev/null 2>&1; then
+  @@PREFIX@@systemctl enable --now ssh 2>/dev/null || @@PREFIX@@systemctl enable --now sshd
+else
+  @@PREFIX@@service ssh restart 2>/dev/null || @@PREFIX@@service sshd restart
+fi

@@ -55,10 +55,7 @@ def test_signed_uri_replay_is_rejected() -> None:
 def test_signed_uri_expiry_is_rejected() -> None:
     """Expired URIs fail validation."""
     manager: SignedURIManager = _manager()
-    uri: str = manager.create(
-        operation="read",
-        ttl=timedelta(seconds=-60),
-    )
+    uri: str = manager.create(operation="read", ttl=timedelta(seconds=-60))
     with pytest.raises(expected_exception=AuthorizationError):
         manager.validate(uri=uri)
 

@@ -31,10 +31,7 @@ def test_qemu_rejects_non_positive_timeout() -> None:
 
 def test_qemu_rejects_invalid_guest_port() -> None:
     """Reject invalid guest SSH ports."""
-    with pytest.raises(
-        expected_exception=ValueError,
-        match="between 1 and",
-    ):
+    with pytest.raises(expected_exception=ValueError, match="between 1 and"):
         GuestConfig(ssh_port=0)
 
 
@@ -50,15 +47,8 @@ def test_ssh_allows_automatic_port() -> None:
 
 def test_ssh_rejects_invalid_explicit_port() -> None:
     """Reject invalid explicit forwarded SSH ports."""
-    with pytest.raises(
-        expected_exception=ValueError,
-        match="between 1 and",
-    ):
-        SshConfig(
-            username="builder",
-            identity_file=Path("key"),
-            port=0,
-        )
+    with pytest.raises(expected_exception=ValueError, match="between 1 and"):
+        SshConfig(username="builder", identity_file=Path("key"), port=0)
 
 
 def test_docker_rejects_empty_image() -> None:

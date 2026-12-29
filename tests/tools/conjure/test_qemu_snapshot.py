@@ -456,9 +456,7 @@ def test_image_metadata_and_json(tmp_path: Path) -> None:
     check(condition=manager.qemu_img.is_file(), reason="resolved executable")
 
 
-def test_unusable_images_and_executables_are_rejected(
-    tmp_path: Path,
-) -> None:
+def test_unusable_images_and_executables_are_rejected(tmp_path: Path) -> None:
     """Missing, non-qcow2 and unrunnable inputs fail clearly.
 
     Args:
@@ -575,9 +573,7 @@ def test_a_vm_boots_from_and_returns_to_its_baseline(tmp_path: Path) -> None:
     )
 
 
-def test_a_vm_without_a_baseline_leaves_its_disk_alone(
-    tmp_path: Path,
-) -> None:
+def test_a_vm_without_a_baseline_leaves_its_disk_alone(tmp_path: Path) -> None:
     """Without a baseline the disk is neither snapshotted nor restored.
 
     Args:
@@ -909,10 +905,7 @@ def test_vm_snapshots_pause_around_the_monitor_command() -> None:
         expect(actual=restored.action.value, expected="revert")
         deleted: VmSnapshotResult = manager.delete(name="warm")
         expect(actual=deleted.resumed, expected=False)
-        unpaused: VmSnapshotResult = manager.revert(
-            name="warm",
-            pause=False,
-        )
+        unpaused: VmSnapshotResult = manager.revert(name="warm", pause=False)
         expect(actual=unpaused.resumed, expected=False)
         kept: VmSnapshotResult = manager.create(name="keep", resume=False)
         expect(actual=kept.resumed, expected=False)

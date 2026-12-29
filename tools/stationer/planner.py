@@ -95,10 +95,7 @@ class Planner:
         return ReleasePlan(projects=tuple(planned), actions=tuple(actions))
 
     @staticmethod
-    def _topological(
-        *,
-        projects: tuple[Project, ...],
-    ) -> tuple[Project, ...]:
+    def _topological(*, projects: tuple[Project, ...]) -> tuple[Project, ...]:
         """Order selected projects so dependencies release first.
 
         Args:

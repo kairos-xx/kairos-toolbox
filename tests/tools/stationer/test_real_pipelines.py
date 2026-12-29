@@ -27,11 +27,14 @@ from os import devnull, environ
 from pathlib import Path
 from platform import machine
 from sys import executable
+from textwrap import dedent
 from tomllib import load
 from typing import TYPE_CHECKING, Final, cast, final
 
+import pytest
+
 from tests.tools.stationer.helpers import check, expect, present
-from tools.conjure import SettingsLoader, UtmRunner
+from tools.conjure import SettingsLoader, UtmConfig, UtmRunner
 from tools.stationer import (
     BuildResult,
     LinuxConfig,
@@ -49,8 +52,7 @@ from tools.stationer import (
 
 if TYPE_CHECKING:
     from collections.abc import Generator
-
-    import pytest
+pytestmark: pytest.MarkDecorator = pytest.mark.real_machine
 
 
 @final
@@ -166,8 +168,10 @@ def _windows_guest() -> Generator[UtmRunner]:
         reason=f"the guest-agent test needs a UTM guest, got {vm!r}",
     )
     with UtmRunner(
-        name=vm.removeprefix(Constants.utm_prefix),
-        stop_on_close=True,
+        config=UtmConfig(
+            name=vm.removeprefix(Constants.utm_prefix),
+            stop_on_close=True,
+        ),
     ) as guest:
         yield guest
 
@@ -266,9 +270,18 @@ def _real_project(*, root: Path) -> ProjectConfig:
     )
     _ = (dep / "pyproject.toml").write_text(
         data=(
-            "[build-system]\nrequires = ['setuptools>=77']\nbuild-backend = "
-            "'setuptools.build_meta'\n[project]\nname = 'dep-pkg'\nversion = "
-            "'0.1.0'\n[tool.setuptools]\npackages = ['dep_pkg']\n"
+            dedent(
+                text="""\
+    [build-system]
+    requires = ['setuptools>=77']
+    build-backend = 'setuptools.build_meta'
+    [project]
+    name = 'dep-pkg'
+    version = '0.1.0'
+    [tool.setuptools]
+    packages = ['dep_pkg']
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -280,10 +293,19 @@ def _real_project(*, root: Path) -> ProjectConfig:
     )
     _ = (source / "pyproject.toml").write_text(
         data=(
-            "[build-system]\nrequires = ['setuptools>=77']\nbuild-backend = "
-            "'setuptools.build_meta'\n[project]\nname = 'demo'\nversion = "
-            "'1.2.3'\ndependencies = ['dep-pkg']\n[tool.setuptools]\npy"
-            "-modules = ['app']\n"
+            dedent(
+                text="""\
+    [build-system]
+    requires = ['setuptools>=77']
+    build-backend = 'setuptools.build_meta'
+    [project]
+    name = 'demo'
+    version = '1.2.3'
+    dependencies = ['dep-pkg']
+    [tool.setuptools]
+    py-modules = ['app']
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -402,10 +424,7 @@ def test_windows_pipeline_via_qemu_worker(tmp_path: Path) -> None:
 
     """
 
-    def open_agent(
-        *,
-        config: WindowsConfig | PosixGuestConfig,
-    ) -> UtmRunner:
+    def open_agent(*, config: WindowsConfig | PosixGuestConfig) -> UtmRunner:
         """Hand the builder a non-owning session on the running guest.
 
         Args:
@@ -416,7 +435,11 @@ def test_windows_pipeline_via_qemu_worker(tmp_path: Path) -> None:
 
         """
         _ = config
-        return UtmRunner(name=_windows_vm().removeprefix(Constants.utm_prefix))
+        return UtmRunner(
+            config=UtmConfig(
+                name=_windows_vm().removeprefix(Constants.utm_prefix),
+            ),
+        )
 
     with _windows_guest() as guest, _guest_python(guest=guest) as python:
         result: BuildResult = WindowsQemuBuilder(

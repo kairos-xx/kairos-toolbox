@@ -46,13 +46,12 @@ class Kit {
 	 * @returns {Promise<boolean>} Whether it was copied. A page opened over plain HTTP has no clipboard API, so the legacy path is tried too.
 	 */
 	static copy = async (text, nav = navigator) => {
-		if (nav.clipboard !== undefined)
-			try {
-				await nav.clipboard.writeText(text);
-				return true;
-			} catch {
-				return Kit.legacyCopy(text);
-			}
+		if (nav.clipboard !== undefined) try {
+			await nav.clipboard.writeText(text);
+			return true;
+		} catch {
+			return Kit.legacyCopy(text);
+		}
 		return Kit.legacyCopy(text);
 	};
 	/**

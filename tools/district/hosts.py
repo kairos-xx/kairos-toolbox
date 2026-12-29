@@ -138,7 +138,6 @@ class RemoteAggregator:
                 ),
                 check=False,
                 capture_output=True,
-                text=True,
             )
             if result.returncode == 0:
                 results.append((host, (result.stdout or "{}").strip()))

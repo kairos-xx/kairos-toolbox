@@ -23,6 +23,7 @@ from tools.conjure import (
     QemuConfig,
     QemuVm,
     SshConfig,
+    UtmConfig,
     UtmRunner,
     VmRegistry,
 )
@@ -267,10 +268,7 @@ def open_container(*, config: LinuxConfig) -> StreamingSession:
     )
 
 
-def open_ssh(
-    *,
-    config: WindowsConfig | PosixGuestConfig,
-) -> JobSession:
+def open_ssh(*, config: WindowsConfig | PosixGuestConfig) -> JobSession:
     """Attach to the running SSH-reachable guest of a build.
 
     Args:
@@ -385,12 +383,7 @@ def open_attached(*, settings: Settings) -> AttachedVm:
     )
 
 
-def open_remote_vm(
-    *,
-    vm: str,
-    attach: bool,
-    settings: Settings,
-) -> JobSession:
+def open_remote_vm(*, vm: str, attach: bool, settings: Settings) -> JobSession:
     """Create the VM session of a remote build.
 
     Args:
@@ -411,8 +404,10 @@ def open_remote_vm(
         # Power the guest off afterwards only when this build booted it; a
         # guest that was already running is left running.
         return UtmRunner(
-            name=vm.removeprefix(SessionConstants.utm_prefix),
-            stop_on_close=True,
+            config=UtmConfig(
+                name=vm.removeprefix(SessionConstants.utm_prefix),
+                stop_on_close=True,
+            ),
         )
     if attach:
         return open_attached(settings=settings)

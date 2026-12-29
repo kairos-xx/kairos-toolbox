@@ -1,0 +1,114 @@
+
+#ifndef NP_COMMON_H
+#define NP_COMMON_H
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+typedef SOCKET np_socket;
+#define NP_INVALID INVALID_SOCKET
+#define np_close closesocket
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+typedef int np_socket;
+#define NP_INVALID (-1)
+#define np_close close
+#endif
+
+#define NP_BUFFER 4096
+#define NP_BASE_PORT 43100u
+#define NP_PORT_SPAN 1000u
+
+static uint32_t np_hash(const char *text) {
+    uint32_t value = 2166136261u;
+    while (*text != '\0') {
+        value ^= (unsigned char)*text++;
+        value *= 16777619u;
+    }
+    return value;
+}
+
+static uint16_t np_port(const char *id) {
+    return (uint16_t)(NP_BASE_PORT + (np_hash(id) % NP_PORT_SPAN));
+}
+
+static int np_network_start(void) {
+#ifdef _WIN32
+    WSADATA data;
+    return WSAStartup(MAKEWORD(2, 2), &data);
+#else
+    return 0;
+#endif
+}
+
+static void np_network_stop(void) {
+#ifdef _WIN32
+    WSACleanup();
+#endif
+}
+
+static np_socket np_listen(const char *id) {
+    struct sockaddr_in address;
+    np_socket server = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    int reuse = 1;
+    if (server == NP_INVALID) return NP_INVALID;
+    setsockopt(server, SOL_SOCKET, SO_REUSEADDR, (const char *)&reuse,
+               (socklen_t)sizeof(reuse));
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = htons(np_port(id));
+    if (bind(server, (struct sockaddr *)&address, sizeof(address)) != 0 ||
+        listen(server, 8) != 0) {
+        np_close(server);
+        return NP_INVALID;
+    }
+    return server;
+}
+
+static int np_send(const char *id, const char *command) {
+    struct sockaddr_in address;
+    np_socket client = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    size_t length = strlen(command);
+    if (client == NP_INVALID) return 2;
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = htons(np_port(id));
+    if (connect(client, (struct sockaddr *)&address, sizeof(address)) != 0) {
+        np_close(client);
+        return 3;
+    }
+    if (send(client, command, (int)length, 0) != (int)length ||
+        send(client, "\n", 1, 0) != 1) {
+        np_close(client);
+        return 4;
+    }
+    np_close(client);
+    return 0;
+}
+
+static int np_client_main(int argc, char **argv) {
+    char command[NP_BUFFER];
+    size_t used = 0;
+    int index;
+    if (argc < 4 || strcmp(argv[1], "--id") != 0) return 64;
+    command[0] = '\0';
+    for (index = 3; index < argc; ++index) {
+        int written = snprintf(command + used, sizeof(command) - used,
+                               "%s%s", index == 3 ? "" : " ", argv[index]);
+        if (written < 0 || (size_t)written >= sizeof(command) - used) return 65;
+        used += (size_t)written;
+    }
+    return np_send(argv[2], command);
+}
+#endif
+

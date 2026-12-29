@@ -7,18 +7,18 @@ from dataclasses import dataclass
 from hashlib import sha256
 from hmac import compare_digest
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import TYPE_CHECKING, Final, cast, final, override
+from http.server import ThreadingHTTPServer
+from typing import TYPE_CHECKING, Final, cast, final
 from urllib.parse import urlparse
 from zipfile import BadZipFile
 
+from tools.conjure.http_control import ControlHandler
 from tools.stationer.conjure import materialize_result
 from tools.stationer.progress import StepMarker
 from tools.stationer.remote_workers import posix_worker, windows_worker
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from io import BufferedIOBase
     from pathlib import Path
     from threading import Event
 
@@ -101,45 +101,8 @@ class JobServer(ThreadingHTTPServer):
 
 
 @final
-class JobHandler(BaseHTTPRequestHandler):
+class JobHandler(ControlHandler):
     """Serve worker scripts and payload, and receive progress and results."""
-
-    @override
-    def log_message(self, format: str, *args: str | int) -> None:
-        """Suppress request logging, which would expose URLs and tokens.
-
-        Args:
-            format: Unused log format.
-            *args: Unused log arguments.
-
-        """
-
-    def __getattr__(self, name: str) -> Callable[[], None]:
-        """Resolve the handler names ``http.server`` dispatches to.
-
-        The standard library looks request handlers up by the exact names
-        ``do_GET``, ``do_PUT`` and ``do_POST``; they are served from the
-        lowercase methods of this class.
-
-        Args:
-            name: Attribute being looked up.
-
-        Returns:
-            The handler for ``name``.
-
-        Raises:
-            AttributeError: For any other name, so unsupported methods are
-                answered with ``501 Not Implemented``.
-
-        """
-        routes: dict[str, Callable[[], None]] = {
-            "do_GET": self._get,
-            "do_PUT": self._put,
-            "do_POST": self._post,
-        }
-        if name not in routes:
-            raise AttributeError(name)
-        return routes[name]
 
     @staticmethod
     def _progress(*, state: JobState, text: str) -> None:
@@ -311,38 +274,3 @@ class JobHandler(BaseHTTPRequestHandler):
         supplied: str = self.headers.get("Authorization", "")
         expected: str = f"Bearer {self._job().credentials.token}"
         return compare_digest(supplied, expected)
-
-    def _body(self, *, maximum: int) -> bytes:
-        """Read the request body, refusing oversized ones unread.
-
-        Args:
-            maximum: Largest accepted body in bytes.
-
-        Returns:
-            The body bytes.
-
-        Raises:
-            ValueError: If the declared length is invalid or too large.
-
-        """
-        length: int = int(self.headers.get("Content-Length", "0"))
-        if length < 0 or length > maximum:
-            msg: str = "Request body exceeds the configured limit."
-            raise ValueError(msg)
-        stream: BufferedIOBase = self.rfile
-        return stream.read(length)
-
-    def _send(self, *, body: bytes, content_type: str) -> None:
-        """Write a 200 response that must not be cached.
-
-        Args:
-            body: Response bytes.
-            content_type: MIME type.
-
-        """
-        self.send_response(code=HTTPStatus.OK)
-        self.send_header(keyword="Content-Type", value=content_type)
-        self.send_header(keyword="Content-Length", value=str(object=len(body)))
-        self.send_header(keyword="Cache-Control", value="no-store")
-        self.end_headers()
-        _ = self.wfile.write(body)

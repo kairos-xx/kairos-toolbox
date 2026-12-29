@@ -19,12 +19,7 @@ from bowman.trust import (
     Principal,
     TrustLevel,
 )
-from bowman.uri import (
-    SignedURIManager,
-    SignedURIRequest,
-    URIValue,
-    URIValues,
-)
+from bowman.uri import SignedURIManager, SignedURIRequest, URIValue, URIValues
 from bowman.validity import ValidityCode, ValidityResult
 
 from .identity import IdentityStore
@@ -134,6 +129,7 @@ class DistrictBowman:
         values: URIValues | None = None,
         subject: str = "local-user",
         ttl: timedelta | None = None,
+        short: bool = False,
     ) -> str:
         """Create a signed, expiring District Terminal control URI.
 
@@ -142,21 +138,24 @@ class DistrictBowman:
             values: Scalar operation arguments.
             subject: Authenticated/local subject label.
             ttl: Optional validity duration.
+            short: Return a ``district://s/<code>`` link instead of the
+                full URI.
 
         Returns:
-            Signed District Terminal URI.
+            Signed District Terminal URI, or its short form.
 
         Raises:
             KeyError: When the operation is not exposed through Bowman.
 
         """
         self._operation(name=operation)
-        return self._manager.create(
+        uri: str = self._manager.create(
             operation=operation,
             values=values,
             subject=subject,
             ttl=ttl,
         )
+        return self._manager.shorten(uri=uri) if short else uri
 
     def execute_uri(self, *, uri: str) -> DistrictBowmanResult:
         """Validate and execute one signed District Terminal URI.
@@ -180,10 +179,7 @@ class DistrictBowman:
         )
         return DistrictBowmanResult(
             response=response,
-            context=self._context(
-                request=request,
-                operation=operation,
-            ),
+            context=self._context(request=request, operation=operation),
         )
 
     @classmethod
@@ -206,9 +202,7 @@ class DistrictBowman:
             msg: str = (
                 f"District Terminal Bowman operation {name!r} is not exposed."
             )
-            raise KeyError(
-                msg,
-            ) from error
+            raise KeyError(msg) from error
 
     @staticmethod
     def _ipc_values(*, values: URIValues) -> dict[str, str]:

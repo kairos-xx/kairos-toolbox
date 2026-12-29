@@ -168,12 +168,7 @@ def test_open_ssh_maps_the_guest_config(
     ssh: SshConfig = factory.ssh[0]
     expect(
         actual=(ssh.username, ssh.identity_file, ssh.host, ssh.port),
-        expected=(
-            config.user,
-            config.identity_file,
-            config.host,
-            config.port,
-        ),
+        expected=(config.user, config.identity_file, config.host, config.port),
     )
 
 
@@ -182,10 +177,7 @@ def test_open_ssh_maps_the_guest_config(
     [
         Settings(),
         Settings(qemu_executable=Path("qemu"), ssh_username="builder"),
-        Settings(
-            qemu_executable=Path("qemu"),
-            ssh_identity_file=Path("key"),
-        ),
+        Settings(qemu_executable=Path("qemu"), ssh_identity_file=Path("key")),
     ],
 )
 def test_open_vm_requires_qemu_and_ssh_settings(settings: Settings) -> None:
@@ -242,11 +234,7 @@ def test_open_vm_maps_the_conjure_settings(
         expected=("builder", tmp_path / "id_ed25519", "192.0.2.9", 2299),
     )
     expect(
-        actual=(
-            ssh.ssh_executable,
-            ssh.scp_executable,
-            ssh.known_hosts_file,
-        ),
+        actual=(ssh.ssh_executable, ssh.scp_executable, ssh.known_hosts_file),
         expected=(
             Path("/tools/ssh"),
             Path("/tools/scp"),
@@ -376,7 +364,12 @@ class FakeUtmctl:
         }.get(verb, "")
         if verb == "start":
             self._running = True
-        return CompletedProcess(args=args, returncode=0, stdout=output)
+        return CompletedProcess(
+            args=args,
+            returncode=0,
+            stdout=output,
+            stderr="",
+        )
 
 
 @pytest.mark.parametrize(

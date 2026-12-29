@@ -161,17 +161,15 @@ class QrCode {
 	static formatBits = mask => {
 		const data = 1 << 3 | mask;
 		let remainder = data << 10;
-		for (let bit = 14; bit >= 10; bit -= 1) {
+		for (let bit = 14; bit >= 10; bit -= 1)
 			if (remainder >>> bit & 1) remainder ^= 0x537 << bit - 10;
-		}
 		return (data << 10 | remainder) ^ 0x5412;
 	};
 	/** @type {(version: number) => number} */
 	static versionBits = version => {
 		let remainder = version << 12;
-		for (let bit = 17; bit >= 12; bit -= 1) {
+		for (let bit = 17; bit >= 12; bit -= 1)
 			if (remainder >>> bit & 1) remainder ^= 0x1f25 << bit - 12;
-		}
 		return version << 12 | remainder;
 	};
 	/** @type {(mask: number, x: number, y: number) => boolean} */
@@ -193,13 +191,12 @@ class QrCode {
 		const linePenalty = line => {
 			let subtotal = 0;
 			let run = 1;
-			for (let index = 1; index < line.length; index += 1) {
+			for (let index = 1; index < line.length; index += 1)
 				if (line[index] === line[index - 1]) run += 1;
 				else {
 					if (run >= 5) subtotal += 3 + run - 5;
 					run = 1;
 				}
-			}
 			if (run >= 5) subtotal += 3 + run - 5;
 			const text = line.map(value => value ? "1" : "0").join("");
 			for (let index = 0; index <= text.length - 11; index += 1) {

@@ -16,6 +16,7 @@ from shutil import rmtree
 from subprocess import DEVNULL, Popen
 from subprocess import __dict__ as subprocess_symbols
 from sys import argv, executable, stderr, stdout
+from textwrap import dedent
 from time import time
 from typing import TYPE_CHECKING, Final, TextIO, cast
 from urllib.parse import urlparse
@@ -425,14 +426,10 @@ def _request(*, url: str, accept: str) -> Request:
         "Accept": accept,
         "User-Agent": f"district/{Product.version}",
     }
-    token: str = environ.get("GH_TOKEN") or environ.get("GITHUB_TOKEN") or ""
-    if token:
+    if token := environ.get("GH_TOKEN") or environ.get("GITHUB_TOKEN") or "":
         headers["Authorization"] = f"Bearer {token}"
     module: ModuleType = import_module(name="urllib.request")
-    return cast(
-        typ="Request",
-        val=module.Request(url=url, headers=headers),
-    )
+    return cast(typ="Request", val=module.Request(url=url, headers=headers))
 
 
 def _read(*, request: Request, timeout: int) -> bytes:
@@ -495,11 +492,7 @@ def fetch_bytes(*, url: str, policy: UpdatePolicy) -> bytes:
     )
 
 
-def _release_from(
-    *,
-    item: JsonValue,
-    policy: UpdatePolicy,
-) -> Release | None:
+def _release_from(*, item: JsonValue, policy: UpdatePolicy) -> Release | None:
     """Convert one GitHub payload into a matching release.
 
     Args:
@@ -685,9 +678,7 @@ def spawn_detached(*, args: tuple[str, ...]) -> None:
     """
     try:
         if os_name == "nt":
-            detached: int = int(
-                subprocess_symbols.get("DETACHED_PROCESS", 0),
-            )
+            detached: int = int(subprocess_symbols.get("DETACHED_PROCESS", 0))
             process_group: int = int(
                 subprocess_symbols.get("CREATE_NEW_PROCESS_GROUP", 0),
             )
@@ -763,11 +754,9 @@ def notify(*, home: Path, stream: TextIO | None = None) -> None:
         f"update available: district {Product.version} → "
         f'{state.latest} (run "{Product.command} --update")\n',
     )
-    replace(
-        state,
-        notified_at=now,
-        notified_version=state.latest,
-    ).save(home=home)
+    replace(state, notified_at=now, notified_version=state.latest).save(
+        home=home,
+    )
 
 
 def check_updates(*, home: Path, stream: TextIO | None = None) -> int:
@@ -863,10 +852,7 @@ def _hand_off(
 
     """
     helper: Path = state_dir / UpdateConstants.helper_name
-    _ = helper.write_text(
-        data=UpdateConstants.helper_source,
-        encoding="utf-8",
-    )
+    _ = helper.write_text(data=UpdateConstants.helper_source, encoding="utf-8")
     spawn_detached(
         args=(
             executable,
@@ -979,8 +965,13 @@ def _locate_target(
         return layout.pyz_path
     if archive is None:
         _ = out.write(
-            "This is a native installer build; install the newer package "
-            "from the release page.\n"
+            dedent(
+                text=(
+                    "    This is a native installer build; install the newer"
+                    " package from the release page.\n"
+                    "    "
+                ),
+            )
             if is_frozen()
             else 'Running from a source checkout; update with "git pull".\n',
         )
@@ -1117,9 +1108,7 @@ def run_update(
     rmtree(path=directory, ignore_errors=True)
     if layout is not None:
         _record_install(layout=layout, version=release.version)
-    _ = out.write(
-        f"updated district {Product.version} → {release.version}\n",
-    )
+    _ = out.write(f"updated district {Product.version} → {release.version}\n")
     return 0
 
 

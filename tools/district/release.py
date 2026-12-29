@@ -7,6 +7,7 @@ from pathlib import Path
 from re import compile as compile_pattern
 from shutil import which
 from sys import executable, stdout
+from textwrap import dedent
 from typing import TYPE_CHECKING, Final, TextIO
 
 from .process import run
@@ -37,9 +38,11 @@ class ReleaseConstants:
     flags: Final[frozenset[str]] = frozenset(
         {"--dry-run", "--no-verify", "--watch"},
     )
-    usage: Final[str] = (
-        "usage: district --make-release [patch|minor|major|X.Y.Z] "
-        "[--dry-run] [--no-verify] [--watch]\n"
+    usage: Final[str] = dedent(
+        text=(
+            "    usage: district --make-release [patch|minor|major|X.Y.Z] [--d"
+            "ry-run] [--no-verify] [--watch]\n    "
+        ),
     )
     semver: Final[Pattern[str]] = compile_pattern(pattern=r"\d+\.\d+\.\d+")
 

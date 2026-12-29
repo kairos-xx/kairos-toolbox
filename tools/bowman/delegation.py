@@ -103,9 +103,7 @@ class DelegationManager:
             msg: str = (
                 "Cannot delegate capabilities the issuer does not possess."
             )
-            raise AuthorizationError(
-                msg,
-            )
+            raise AuthorizationError(msg)
         if request.depth > request.max_depth:
             msg = "Delegation depth exceeded."
             raise AuthorizationError(msg)
@@ -134,8 +132,6 @@ class DelegationManager:
         if not delegation.valid:
             msg: str = "Delegation expired."
             raise AuthorizationError(msg)
-        if self.revocations.is_revoked(
-            identifier=delegation.delegation_id,
-        ):
+        if self.revocations.is_revoked(identifier=delegation.delegation_id):
             msg = "Delegation revoked."
             raise AuthorizationError(msg)

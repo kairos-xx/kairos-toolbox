@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, final
 
-from .claude import ClaudeHooks
-from .codex import CodexHooks
-from .cursor import CursorHooks
-from .devin import DevinHooks
+from hook.tools.district.claude import ClaudeHooks
+from hook.tools.district.codex import CodexHooks
+from hook.tools.district.cursor import CursorHooks
+from hook.tools.district.devin import DevinHooks
 
 if TYPE_CHECKING:
     from .agent import AgentProvider

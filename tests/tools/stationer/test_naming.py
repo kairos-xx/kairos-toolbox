@@ -3,12 +3,7 @@
 
 from __future__ import annotations
 
-from stationer.naming import (
-    Constants,
-    asset_name,
-    parse_tag,
-    tag_name,
-)
+from stationer.naming import Constants, asset_name, parse_tag, tag_name
 
 from tests.tools.stationer.helpers import check, expect
 

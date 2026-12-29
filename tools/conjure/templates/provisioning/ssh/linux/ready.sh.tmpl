@@ -1,0 +1,7 @@
+report=$(printf 'host=%s\naddresses=%s\nuser=%s\nport=%s\n' "$(hostname)" "$(hostname -I 2>/dev/null || true)" "$user" "@@PORT@@")
+curl -fsS -X POST --data-binary "$report" @@READY_URL@@ >/dev/null
+printf '\033[2J\033[H\033[1;32m✓ SSH READY\033[0m\n'
+printf '\033[1mContinuing remotely…\033[0m\n'
+printf '\033[2mThis terminal will close in 2 seconds.\033[0m\n'
+sleep 2
+kill -HUP "$PPID" 2>/dev/null || exit 0

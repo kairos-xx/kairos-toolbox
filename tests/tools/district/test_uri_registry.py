@@ -7,20 +7,10 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final, final, override
 
 import pytest
-from district.core import (
-    District,
-    SessionRepository,
-)
-from district.district_commands import (
-    CommandError,
-    DistrictCommands,
-)
+from district.core import District, SessionRepository
+from district.district_commands import CommandError, DistrictCommands
 from district.models import SessionEntry
-from district.uri_registry import (
-    IssuedUri,
-    UriRegistry,
-    UriState,
-)
+from district.uri_registry import IssuedUri, UriCreation, UriRegistry, UriState
 
 from .helpers import check, expect
 
@@ -157,7 +147,7 @@ def _kill_ticket(*, registry: UriRegistry, confirmed: bool) -> IssuedUri:
         command="kill",
         values={"session": "a1b2c3"},
         ttl_seconds=Constants.ttl,
-        confirmed=confirmed,
+        creation=UriCreation(confirmed=confirmed),
     )
 
 
@@ -173,7 +163,7 @@ def test_a_new_ticket_is_an_active_signed_uri(tmp_path: Path) -> None:
         command="health",
         values={},
         ttl_seconds=Constants.ttl,
-        confirmed=False,
+        creation=UriCreation(confirmed=False),
     )
     check(
         condition=issued.uri.startswith(Constants.prefix),
@@ -217,7 +207,7 @@ def test_a_ticket_for_an_invalid_command_is_never_issued(
             command="exec",
             values={"session": "a1b2c3"},
             ttl_seconds=Constants.ttl,
-            confirmed=False,
+            creation=UriCreation(confirmed=False),
         )
     expect(actual=raised.value.status, expected=Constants.bad_request)
     with pytest.raises(expected_exception=CommandError) as unknown:
@@ -225,7 +215,7 @@ def test_a_ticket_for_an_invalid_command_is_never_issued(
             command="nope",
             values={},
             ttl_seconds=Constants.ttl,
-            confirmed=False,
+            creation=UriCreation(confirmed=False),
         )
     expect(actual=unknown.value.status, expected=Constants.not_found)
 
@@ -301,19 +291,56 @@ def test_tickets_are_listed_newest_first(tmp_path: Path) -> None:
         command="health",
         values={},
         ttl_seconds=Constants.ttl,
-        confirmed=False,
+        creation=UriCreation(confirmed=False),
     )
     clock.now += timedelta(seconds=5)
     second: IssuedUri = registry.create(
         command="storage",
         values={},
         ttl_seconds=Constants.ttl,
-        confirmed=False,
+        creation=UriCreation(confirmed=False),
     )
     expect(
         actual=[item.id for item in registry.items()],
         expected=[second.id, first.id],
     )
+
+
+def test_sqlite_persists_short_links_policies_and_atomic_use(
+    tmp_path: Path,
+) -> None:
+    """A second registry sees metadata and cannot replay a SQLite claim.
+
+    Args:
+        tmp_path: Scratch home directory.
+
+    """
+    service, clock, first_registry = _setup(home=tmp_path)
+    issued: IssuedUri = first_registry.create(
+        command="health",
+        values={},
+        ttl_seconds=Constants.ttl,
+        creation=UriCreation(
+            confirmed=False,
+            short=True,
+            policies={"access": "view-only"},
+            properties={"purpose": "continue-on-phone"},
+        ),
+    )
+    second_registry: UriRegistry = UriRegistry(
+        commands=DistrictCommands(service=service, home=tmp_path),
+        home=tmp_path,
+        clock=clock.read,
+    )
+    restored: IssuedUri = second_registry.get(uri_id=issued.id)
+    expect(actual=restored.uri, expected=issued.uri)
+    expect(actual=restored.policies["access"], expected="view-only")
+    expect(actual=restored.properties["purpose"], expected="continue-on-phone")
+    expect(actual=second_registry.redeem(uri=issued.uri).ok, expected=True)
+    expect(actual=second_registry.get(uri_id=issued.id).use_count, expected=1)
+    with pytest.raises(expected_exception=CommandError) as replay:
+        _ = first_registry.run(uri_id=issued.id)
+    expect(actual=replay.value.status, expected=Constants.conflict)
 
 
 def test_a_pasted_uri_is_checked_and_redeemed_once(tmp_path: Path) -> None:

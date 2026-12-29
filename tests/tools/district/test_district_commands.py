@@ -6,11 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final, cast, final, override
 
 import pytest
-from district.core import (
-    District,
-    ExecResult,
-    SessionRepository,
-)
+from district.core import District, ExecResult, SessionRepository
 from district.district_commands import (
     CommandError,
     CommandResult,
@@ -25,6 +21,8 @@ from .helpers import check, expect, section
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from district.agent_identity import AgentIdentity
 
 
 @final
@@ -84,6 +82,8 @@ class _Service(District):
         initial_command: tuple[str, ...] = (),
         initiator: str = "user",
         cwd: str = "",
+        agent_identity: AgentIdentity | None = None,
+        promoted_entry: SessionEntry | None = None,
     ) -> SessionEntry:
         """Register a session instead of starting one.
 
@@ -91,11 +91,14 @@ class _Service(District):
             initial_command: Initial command.
             initiator: Session initiator.
             cwd: Working directory.
+            agent_identity: Provider identity supplied by a hook promotion.
+            promoted_entry: Hook entry being promoted into a session.
 
         Returns:
             The registered entry.
 
         """
+        _ = promoted_entry
         self.calls.append(
             (
                 "spawn",
@@ -111,6 +114,7 @@ class _Service(District):
             command="district n1n1n1",
             session="district-n1n1n1",
             initiator=initiator,
+            agent=agent_identity.agent if agent_identity else "",
             cwd=cwd,
         )
         self.repository.add(entry=entry)
@@ -163,10 +167,7 @@ class _Service(District):
 
         """
         self.calls.append(
-            (
-                "send",
-                {"session_id": session_id, "text": text, "keys": keys},
-            ),
+            ("send", {"session_id": session_id, "text": text, "keys": keys}),
         )
 
 
@@ -308,9 +309,7 @@ def test_a_confirmed_kill_reaches_the_service(tmp_path: Path) -> None:
 
     """
     service, commands = _setup(home=tmp_path)
-    service.repository.add(
-        entry=_entry(session_id="a1b2c3", initiator="user"),
-    )
+    service.repository.add(entry=_entry(session_id="a1b2c3", initiator="user"))
     result: CommandResult = commands.run(
         name="kill",
         values={"session": "a1b2c3"},
@@ -333,9 +332,7 @@ def test_sessions_separate_agent_districts_from_your_own(
     service.repository.add(
         entry=_entry(session_id="aaaaaa", initiator="agent", agent="devin"),
     )
-    service.repository.add(
-        entry=_entry(session_id="bbbbbb", initiator="user"),
-    )
+    service.repository.add(entry=_entry(session_id="bbbbbb", initiator="user"))
     result: CommandResult = commands.run(
         name="sessions",
         values={},
@@ -364,9 +361,7 @@ def test_the_sessions_filter_can_show_only_your_own_districts(
     service.repository.add(
         entry=_entry(session_id="aaaaaa", initiator="agent", agent="devin"),
     )
-    service.repository.add(
-        entry=_entry(session_id="bbbbbb", initiator="user"),
-    )
+    service.repository.add(entry=_entry(session_id="bbbbbb", initiator="user"))
     result: CommandResult = commands.run(
         name="sessions",
         values={"kind": "own"},
@@ -519,9 +514,7 @@ def test_exec_shows_the_output_and_marks_a_failure(tmp_path: Path) -> None:
 
     """
     service, commands = _setup(home=tmp_path)
-    service.repository.add(
-        entry=_entry(session_id="a1b2c3", initiator="user"),
-    )
+    service.repository.add(entry=_entry(session_id="a1b2c3", initiator="user"))
     result: CommandResult = commands.run(
         name="exec",
         values={"session": "a1b2c3", "command": "fail now"},
@@ -532,6 +525,30 @@ def test_exec_shows_the_output_and_marks_a_failure(tmp_path: Path) -> None:
     expect(actual=console["text"], expected="hello\n")
 
 
+def test_view_returns_a_read_only_browser_destination(tmp_path: Path) -> None:
+    """Viewing a live district exposes no service mutation or input action.
+
+    Args:
+        tmp_path: Scratch home directory.
+
+    """
+    service, commands = _setup(home=tmp_path)
+    service.repository.add(entry=_entry(session_id="a1b2c3", initiator="user"))
+    result: CommandResult = commands.run(
+        name="view",
+        values={"session": "a1b2c3"},
+        confirmed=False,
+    )
+    facts: dict[str, object] = _widgets(result=result, kind="facts")[0]
+    items: list[object] = cast(typ="list[object]", val=facts["items"])
+    open_view: dict[str, object] = section(value=items[0])
+    expect(
+        actual=open_view["href"],
+        expected="/console?session=a1b2c3&readonly=1",
+    )
+    expect(actual=service.calls, expected=[])
+
+
 def test_send_passes_text_and_the_requested_key(tmp_path: Path) -> None:
     """Text goes first and the key follows, with Enter only when asked.
 
@@ -540,17 +557,10 @@ def test_send_passes_text_and_the_requested_key(tmp_path: Path) -> None:
 
     """
     service, commands = _setup(home=tmp_path)
-    service.repository.add(
-        entry=_entry(session_id="a1b2c3", initiator="user"),
-    )
+    service.repository.add(entry=_entry(session_id="a1b2c3", initiator="user"))
     _ = commands.run(
         name="send",
-        values={
-            "session": "a1b2c3",
-            "text": "ls",
-            "key": "C-c",
-            "enter": "1",
-        },
+        values={"session": "a1b2c3", "text": "ls", "key": "C-c", "enter": "1"},
         confirmed=False,
     )
     expect(

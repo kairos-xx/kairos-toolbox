@@ -10,16 +10,13 @@ from platform import libc_ver, machine, system
 from shutil import copy2, rmtree
 from sys import executable, version_info
 from tempfile import TemporaryDirectory
+from textwrap import dedent
 from tomllib import load
 from typing import TYPE_CHECKING, BinaryIO, Final, cast
 from zipapp import create_archive
 
 from tools.conjure import QemuRunnerError
-from tools.stationer.builder import (
-    BuildError,
-    SourceStaging,
-    job_failure,
-)
+from tools.stationer.builder import BuildError, SourceStaging, job_failure
 from tools.stationer.naming import asset_name
 from tools.stationer.sessions import HostConstants, open_host
 
@@ -42,13 +39,15 @@ class PyzConstants:
     """
 
     interpreter: Final[str] = "/usr/bin/env python3"
-    smoke: Final[str] = (
-        "import os, runpy, sys, tempfile\n"
-        "with tempfile.TemporaryDirectory() as home:\n"
-        "    os.environ['HOME'] = os.environ['USERPROFILE'] = home\n"
-        "    archive = sys.argv[1]\n"
-        "    sys.argv = [archive, '--version']\n"
-        "    runpy.run_path(archive, run_name='__main__')\n"
+    smoke: Final[str] = dedent(
+        text="""\
+    import os, runpy, sys, tempfile
+    with tempfile.TemporaryDirectory() as home:
+        os.environ['HOME'] = os.environ['USERPROFILE'] = home
+        archive = sys.argv[1]
+        sys.argv = [archive, '--version']
+        runpy.run_path(archive, run_name='__main__')
+    """,
     )
     wheel_platforms: Final[dict[tuple[str, str, str], tuple[str, ...]]] = {
         ("windows", "amd64", "native"): ("win_amd64",),
@@ -215,11 +214,7 @@ class PyzTarget:
                 ("glibc", "musl") if platform_name == "linux" else ("native",)
             )
             cells.extend(
-                cls(
-                    platform_name=platform_name,
-                    architecture=arch,
-                    abi=abi,
-                )
+                cls(platform_name=platform_name, architecture=arch, abi=abi)
                 for arch in architectures
                 for abi in abis
             )

@@ -1,0 +1,181 @@
+/* Application styles consume contextual aliases; generic design tokens are reusable. */
+:root {
+  color-scheme: light dark;
+  --primary-font: 16px system-ui, sans-serif;
+  --primary-font-inherited: inherit;
+  --primary-space: 1rem;
+  --primary-radius: 0.7rem;
+  --primary-line: 1px;
+  --primary-focus-line: 2px;
+  --primary-page-width: 1100px;
+  --primary-surface: Canvas;
+  --primary-ink: CanvasText;
+  --primary-focus: Highlight;
+  --primary-danger: #cc2233ff;
+  --primary-success: #198754ff;
+  --primary-center: auto;
+  --primary-pointer: pointer;
+  --primary-pre-wrap: pre-wrap;
+  --primary-anywhere: anywhere;
+  --primary-full: 100%;
+  --primary-mute: 70%;
+  --base-control-pad-block: calc(var(--primary-space) * 0.6);
+  --base-control-pad-inline: calc(var(--primary-space) * 0.8);
+  --base-caption-size: calc(var(--primary-space) * 0.85);
+  --base-border-color: color-mix(in srgb, var(--primary-ink) 22%, transparent);
+  --base-hover-color: color-mix(
+    in srgb,
+    var(--primary-ink) 10%,
+    var(--primary-surface)
+  );
+  --base-line: var(--primary-line);
+  --base-focus-line: var(--primary-focus-line);
+  --base-focus-color: var(--primary-focus);
+  --base-font: var(--primary-font);
+  --base-inherited-font: var(--primary-font-inherited);
+  --base-spacing: var(--primary-space);
+  --base-radius: var(--primary-radius);
+  --base-background: var(--primary-surface);
+  --base-text-color: var(--primary-ink);
+  --base-muted-opacity: var(--primary-mute);
+  --base-error-color: var(--primary-danger);
+  --base-success-color: var(--primary-success);
+  --base-centered-margin: var(--primary-center);
+  --base-page-width: var(--primary-page-width);
+  --base-pointer-cursor: var(--primary-pointer);
+  --base-preformatted-whitespace: var(--primary-pre-wrap);
+  --base-unbroken-text: var(--primary-anywhere);
+  --base-full-width: var(--primary-full);
+  --catalog-interface-typography-system: var(--base-font);
+  --catalog-control-typography-inherited: var(--base-inherited-font);
+  --catalog-layout-measure-gap: var(--base-spacing);
+  --catalog-control-border-rounded: var(--base-radius);
+  --catalog-panel-border-subtle: var(--base-line) solid var(--base-border-color);
+  --catalog-control-measure-padding: var(--base-control-pad-block)
+    var(--base-control-pad-inline);
+  --catalog-surface-color-background: var(--base-background);
+  --catalog-text-color-system: var(--base-text-color);
+  --catalog-control-border-focus: var(--base-focus-line) solid
+    var(--base-focus-color);
+  --catalog-control-color-hover: var(--base-hover-color);
+  --catalog-text-typography-caption: var(--base-caption-size);
+  --catalog-text-effect-muted: var(--base-muted-opacity);
+  --catalog-status-color-error: var(--base-error-color);
+  --catalog-status-color-success: var(--base-success-color);
+  --catalog-layout-measure-centered: var(--base-centered-margin);
+  --catalog-layout-measure-page-width: var(--base-page-width);
+  --catalog-control-effect-pointer: var(--base-pointer-cursor);
+  --catalog-text-typography-preformatted: var(--base-preformatted-whitespace);
+  --catalog-text-typography-break-anywhere: var(--base-unbroken-text);
+  --catalog-layout-measure-full-width: var(--base-full-width);
+  --semantic-dashboard-page-font: var(--catalog-interface-typography-system);
+  --semantic-dashboard-page-margin: var(--catalog-layout-measure-centered);
+  --semantic-dashboard-page-width: var(--catalog-layout-measure-page-width);
+  --semantic-dashboard-page-spacing: var(--catalog-layout-measure-gap);
+  --semantic-dashboard-page-background: var(--catalog-surface-color-background);
+  --semantic-dashboard-page-text: var(--catalog-text-color-system);
+  --semantic-dashboard-layout-gap: var(--catalog-layout-measure-gap);
+  --semantic-dashboard-header-border: var(--catalog-panel-border-subtle);
+  --semantic-dashboard-control-padding: var(--catalog-control-measure-padding);
+  --semantic-dashboard-control-font: var(
+    --catalog-control-typography-inherited
+  );
+  --semantic-dashboard-control-border: var(--catalog-panel-border-subtle);
+  --semantic-dashboard-control-radius: var(--catalog-control-border-rounded);
+  --semantic-dashboard-control-background: var(
+    --catalog-surface-color-background
+  );
+  --semantic-dashboard-control-color: var(--catalog-text-color-system);
+  --semantic-dashboard-control-cursor: var(--catalog-control-effect-pointer);
+  --semantic-dashboard-control-outline: var(--catalog-control-border-focus);
+  --semantic-dashboard-control-hover: var(--catalog-control-color-hover);
+  --semantic-dashboard-section-border: var(--catalog-panel-border-subtle);
+  --semantic-dashboard-section-radius: var(--catalog-control-border-rounded);
+  --semantic-dashboard-section-spacing: var(--catalog-layout-measure-gap);
+  --semantic-dashboard-pre-white-space: var(
+    --catalog-text-typography-preformatted
+  );
+  --semantic-dashboard-pre-overflow-wrap: var(
+    --catalog-text-typography-break-anywhere
+  );
+  --semantic-dashboard-pre-font-size: var(--catalog-text-typography-caption);
+  --semantic-dashboard-caption-opacity: var(--catalog-text-effect-muted);
+  --semantic-dashboard-error-color: var(--catalog-status-color-error);
+  --semantic-dashboard-ok-color: var(--catalog-status-color-success);
+  --semantic-dashboard-mobile-control-width: var(
+    --catalog-layout-measure-full-width
+  );
+}
+body {
+  font: var(--semantic-dashboard-page-font);
+  margin: var(--semantic-dashboard-page-margin);
+  max-width: var(--semantic-dashboard-page-width);
+  padding: var(--semantic-dashboard-page-spacing);
+  background: var(--semantic-dashboard-page-background);
+  color: var(--semantic-dashboard-page-text);
+}
+header,
+nav,
+form,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--semantic-dashboard-layout-gap);
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  border-bottom: var(--semantic-dashboard-header-border);
+}
+button,
+input,
+select {
+  padding: var(--semantic-dashboard-control-padding);
+  font: var(--semantic-dashboard-control-font);
+  border: var(--semantic-dashboard-control-border);
+  border-radius: var(--semantic-dashboard-control-radius);
+  background: var(--semantic-dashboard-control-background);
+  color: var(--semantic-dashboard-control-color);
+}
+button {
+  cursor: var(--semantic-dashboard-control-cursor);
+}
+button:focus-visible,
+input:focus-visible {
+  outline: var(--semantic-dashboard-control-outline);
+}
+button:hover {
+  background: var(--semantic-dashboard-control-hover);
+}
+section {
+  border: var(--semantic-dashboard-section-border);
+  border-radius: var(--semantic-dashboard-section-radius);
+  padding: var(--semantic-dashboard-section-spacing);
+  margin-top: var(--semantic-dashboard-section-spacing);
+}
+pre {
+  white-space: var(--semantic-dashboard-pre-white-space);
+  overflow-wrap: var(--semantic-dashboard-pre-overflow-wrap);
+  font-size: var(--semantic-dashboard-pre-font-size);
+}
+small {
+  opacity: var(--semantic-dashboard-caption-opacity);
+}
+.error {
+  color: var(--semantic-dashboard-error-color);
+}
+.ok {
+  color: var(--semantic-dashboard-ok-color);
+}
+@media (width <= 600px) {
+  header,
+  form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  input,
+  select,
+  button {
+    width: var(--semantic-dashboard-mobile-control-width);
+  }
+}

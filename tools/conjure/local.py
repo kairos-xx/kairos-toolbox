@@ -175,11 +175,7 @@ class LocalRunner:
         if not source.exists():
             raise FileNotFoundError(source)
         if source.is_dir():
-            copytree(
-                src=source,
-                dst=destination,
-                dirs_exist_ok=True,
-            )
+            copytree(src=source, dst=destination, dirs_exist_ok=True)
         else:
             destination.parent.mkdir(parents=True, exist_ok=True)
             copy2(src=source, dst=destination)

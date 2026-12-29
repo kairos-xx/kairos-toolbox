@@ -1,0 +1,10 @@
+include LICENSE README.md VALIDATION.md
+include native/Package.swift native/Lorybird.entitlements
+recursive-include native/Sources *.swift
+recursive-include native/Tests *.swift
+include native/scripts/build-app.sh
+recursive-include native/provision *.py *.json *.md
+include native/*.md
+recursive-include skills *.md
+recursive-include native/Resources *.icns *.png *.md
+include native/scripts/render-icon.swift

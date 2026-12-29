@@ -1,0 +1,29 @@
+$ErrorActionPreference = 'Stop'
+$capability = Get-WindowsCapability -Online | Where-Object Name -Like 'OpenSSH.Server*'
+if ($capability.State -ne 'Installed') {
+  Add-WindowsCapability -Online -Name $capability.Name | Out-Null
+}
+$user = @@USER@@
+$key = @@KEY@@
+if (-not $user) { $user = $env:USERNAME }
+$profile = (Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True" | Where-Object Name -EQ $user | ForEach-Object { "C:\Users\$($_.Name)" })
+if (-not $profile) { throw "Windows user not found: $user" }
+$ssh = Join-Path $profile '.ssh'
+$authorized = Join-Path $ssh 'authorized_keys'
+New-Item -ItemType Directory -Force -Path $ssh | Out-Null
+if (-not (Test-Path $authorized)) { New-Item -ItemType File -Path $authorized | Out-Null }
+$keys = @(Get-Content -LiteralPath $authorized)
+if ($keys -notcontains $key) { Add-Content -LiteralPath $authorized -Value $key }
+icacls.exe $ssh /inheritance:r /grant:r "${user}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' | Out-Null
+$config = Join-Path $env:ProgramData 'ssh\sshd_config'
+$text = Get-Content -LiteralPath $config -Raw
+if ($text -match '(?m)^#?Port\s+\d+') { $text = $text -replace '(?m)^#?Port\s+\d+', 'Port @@PORT@@' } else { $text += "`r`nPort @@PORT@@`r`n" }
+Set-Content -LiteralPath $config -Value $text -Encoding ascii
+Set-Service -Name sshd -StartupType Automatic
+Start-Service -Name sshd
+$rule = 'Conjure OpenSSH @@PORT@@'
+if (-not (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP -LocalPort @@PORT@@ -Action Allow | Out-Null
+}
+Restart-Service -Name sshd
+Write-Output 'CONJURE_SSH_READY'

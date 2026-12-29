@@ -5,6 +5,8 @@ import {
 	buildSandbox
 } from "./sandbox-dom.mjs";
 /** @typedef {import("./sandbox-dom.mjs").FakeElement} FakeElement */
+/** @typedef {import("../../../../tools/district/web/js/palette.js").Palette} Palette */
+/** @typedef {import("../../../../tools/district/web/js/uris.js").UriScreen} UriScreen */
 const {
 	document
 } = buildSandbox();
@@ -46,11 +48,20 @@ test("ANSI renderer saves cursor and creates safe OSC-8 anchors", () => {
 	const nodes = AnsiTerminal.nodes("ab\x1b[sCD\x1b[uZ");
 	assert.equal(text(nodes), "abZD");
 	const linked = AnsiTerminal.nodes("\x1b]8;;https://example.test\x07go\x1b]8;;\x07");
-	const anchor = linked[0];
+	const anchor = /** @type {HTMLElement} */ (linked[0]).querySelector("a");
 	assert.ok(anchor instanceof HTMLAnchorElement);
 	assert.equal( /** @type {HTMLAnchorElement} */ (anchor).href, "https://example.test");
 	assert.equal( /** @type {HTMLAnchorElement} */ (anchor).rel, "noreferrer");
 	assert.equal( /** @type {HTMLAnchorElement} */ (anchor).target, "_blank");
+});
+test("terminal output turns plain Bowman and localhost addresses into readable links", () => {
+	const nodes = AnsiTerminal.nodes("share district://request/v1/a.b and http://localhost:8000/health.");
+	assert.equal(text(nodes), "share district://request/v1/a.b and http://localhost:8000/health.");
+	const anchors = nodes.flatMap(node => node instanceof HTMLElement ? [...node.querySelectorAll("a")] : []);
+	assert.equal(anchors[0]?.textContent, "district://request/v1/a.b");
+	assert.equal( /** @type {HTMLElement} */ (anchors[0]).className, "terminal-uri");
+	assert.equal(anchors[1]?.textContent, "http://localhost:8000/health");
+	assert.equal( /** @type {HTMLElement} */ (anchors[1]).className, "terminal-local-link");
 });
 test("terminal render replaces children and avoids redundant state ambiguity", () => {
 	const element = output();
@@ -58,7 +69,14 @@ test("terminal render replaces children and avoids redundant state ambiguity", (
 	terminal.render("\x1b[31mred\x1b[0m");
 	assert.equal(terminal.text, "\x1b[31mred\x1b[0m");
 	assert.equal(text( /** @type {HTMLElement} */ ( /** @type {unknown} */ (element)).children), "red");
-	assert.equal(element.children[0]?.className, "ansi-fg-red");
+	assert.equal(element.children[0]?.querySelector(".ansi-fg-red")?.textContent, "red");
+});
+test("terminal rows expose stable line addresses", () => {
+	const nodes = AnsiTerminal.nodes("first\nsecond");
+	const rows = nodes.filter(node => node instanceof HTMLElement && node.classList.contains("terminal-line"));
+	assert.equal(rows.length, 2);
+	assert.equal( /** @type {HTMLElement} */ (rows[1]).getAttribute("data-terminal-line"), "1");
+	assert.equal(text(nodes), "first\nsecond");
 });
 test("mib formats byte counts", () => {
 	assert.equal(Dashboard.mib(0), "0.0");
@@ -74,12 +92,16 @@ test("Format renders ages, clocks, and durations", () => {
 	assert.equal(Format.duration(0.42), "420ms");
 	assert.equal(Format.duration(2.75), "2.8s");
 });
-test("Sparkline renders Unicode level bars", () => {
+test("Sparkline renders a smooth SVG path and endpoint", () => {
 	const element = output();
-	Sparkline.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (element)), [0, 5, 10]);
-	assert.equal(element.textContent, "▁▅█");
-	Sparkline.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (element)), []);
-	assert.equal(element.textContent, "");
+	const host = /** @type {HTMLElement} */ ( /** @type {unknown} */ (element));
+	Sparkline.render(host, [0, 5, 10]);
+	assert.equal(element.querySelector("svg")?.getAttribute("viewBox"), "0 0 120 28");
+	assert.equal(element.querySelector("svg")?.namespaceURI, "http://www.w3.org/2000/svg");
+	assert.match(element.querySelector(".sparkline-path")?.getAttribute("d") ?? "", /^M .* C .* C /u);
+	assert.equal(element.querySelector(".sparkline-end")?.getAttribute("d"), "M 118 2 h 0.01");
+	Sparkline.render(host, []);
+	assert.equal(element.children.length, 0);
 });
 /**
  * Handle element.
@@ -191,7 +213,7 @@ const mountDashboard = () => {
 		document.body.append(node);
 		return node;
 	};
-	for (const id of ["connection-label", "server-version", "server-uptime", "updated-ago", "view-title", "view-sub", "crumb", "stats", "filters", "scope", "agent-list", "overview-activity", "overview-commands", "session-list", "empty-state", "empty-text", "empty-clear", "agent-sessions", "agent-activity", "agent-commands", "sessions", "missing", "session-activity", "session-commands", "activity-feed", "command-feed", "toasts"]) mount(id);
+	for (const id of ["connection-label", "server-version", "server-uptime", "updated-ago", "view-title", "view-sub", "crumb", "stats", "filters", "scope", "agent-list", "overview-activity", "overview-commands", "session-list", "empty-state", "empty-text", "empty-clear", "shell-inspector", "shell-inspector-title", "shell-inspector-id", "shell-inspector-state", "shell-inspector-command", "shell-inspector-preview", "shell-inspector-cpu", "shell-inspector-memory", "shell-inspector-processes", "shell-inspector-clients", "shell-inspector-cpu-trend", "shell-inspector-memory-trend", "shell-process-count", "shell-process-list", "shell-port-count", "shell-port-list", "shell-connection-list", "shell-uri-create", "shell-uri-manage", "shell-inspector-meta", "shell-inspector-open", "shell-inspector-details", "agent-sessions", "agent-activity", "agent-commands", "sessions", "missing", "session-activity", "session-commands", "activity-feed", "command-feed", "shares-root", "device-status", "toasts"]) mount(id);
 	for (const name of ["sessions", "active", "idle", "dead", "cpu", "mem", "procs", "consumers"]) {
 		const tile = element("a", "stat");
 		const value = element("span");
@@ -205,13 +227,13 @@ const mountDashboard = () => {
 		/** @type {{value:string}} */
 		( /** @type {unknown} */ (node)).value = "";
 	}
-	for (const name of ["overview", "sessions", "agent", "session", "activity", "commands"]) {
+	for (const name of ["overview", "sessions", "agent", "session", "activity", "commands", "shares", "devices"]) {
 		const view = element("section", "view");
 		/** @type {{view?:string}} */
 		(view.dataset).view = name;
 		document.body.append(view);
 	}
-	for (const name of ["overview", "sessions", "activity", "commands"]) {
+	for (const name of ["overview", "sessions", "shares", "devices"]) {
 		const tab = element("a", "tab-link");
 		/** @type {{tab?:string}} */
 		(tab.dataset).tab = name;
@@ -282,6 +304,17 @@ const dashboard = (hash = "#/session/abc123") => {
 	instance.receivedAt = Date.now();
 	instance.place = Route.parse(hash);
 	instance.payload = null;
+	instance.palette = /** @type {Palette} */ ( /** @type {unknown} */ ({
+		show: () => {}
+	}));
+	instance.shares = /** @type {UriScreen} */ ( /** @type {unknown} */ ({
+		lakes: [],
+		show: async () => {},
+		create: async () => {},
+		paste: () => {}
+	}));
+	instance.selectedSessionId = null;
+	instance.uriAutoOpened = null;
 	return instance;
 };
 test("the session screen renders server metadata and the full card", async () => {
@@ -325,7 +358,7 @@ test("the session screen renders server metadata and the full card", async () =>
 	assert.equal(card.querySelector(".cpu-value")?.textContent, "12.5%");
 	assert.equal(card.querySelector(".rss-value")?.textContent, "1.0 MiB");
 	assert.equal( /** @type {FakeElement & {value:number}} */ ( /** @type {unknown} */ (card.querySelector(".cpu-meter"))).value, 12.5);
-	assert.match(card.querySelector(".cpu-spark")?.textContent ?? "", /^[▁-█]{3}$/u);
+	assert.ok(card.querySelector(".cpu-spark")?.querySelector(".sparkline-path"));
 	assert.equal(card.querySelector(".ports")?.children[0]?.textContent, ":8000");
 	assert.match(card.querySelector(".resources")?.textContent ?? "", /1 processes.*1 sockets.*unavailable.*last activity 03:04:05/u);
 	assert.match(card.querySelector(".process-tree")?.textContent ?? "", /python.*Sockets.*LISTEN/su);
@@ -468,6 +501,7 @@ test("the sessions screen filters, sorts and keeps a row for a session across re
 	instance.update(payload({
 		sessions: [busy, quiet]
 	}));
+	assert.equal(mounted("#stats").hidden, true);
 	assert.deepEqual(rows("#session-list").map(row => row.getAttribute("data-key")), ["busy1", "quiet1"]);
 	const first = rows("#session-list")[0];
 	instance.update(payload({
@@ -490,6 +524,45 @@ test("the sessions screen filters, sorts and keeps a row for a session across re
 	assert.equal(mounted("#empty-state").hidden, false);
 	assert.equal(mounted("#empty-clear").hidden, false);
 	assert.equal(mounted("#view-sub").textContent, "0 of 2");
+});
+test("the shell inspector shows processes, ports, connections, and a contextual URI route", () => {
+	mountDashboard();
+	const instance = dashboard("#/sessions");
+	instance.update(payload({
+		sessions: [session({
+			id: "shell-a",
+			processCount: 2,
+			ports: [8000, 5173, 8000],
+			connections: ["127.0.0.1:8000 LISTEN", "127.0.0.1:5173 LISTEN"],
+			processes: [{
+				pid: 42,
+				parentPid: 1,
+				name: "uvicorn",
+				command: "python -m uvicorn tools.district.web:app",
+				cpuPercent: 8.5,
+				rssBytes: 2097152,
+				readBytes: 0,
+				writeBytes: 0,
+				ports: [8000]
+			}, {
+				pid: 43,
+				parentPid: 42,
+				name: "vite",
+				command: "vite --host 127.0.0.1",
+				cpuPercent: 2.5,
+				rssBytes: 1048576,
+				readBytes: 0,
+				writeBytes: 0,
+				ports: [5173]
+			}]
+		})]
+	}));
+	assert.equal(mounted("#shell-process-count").textContent, "2 running");
+	assert.match(rows("#shell-process-list")[0]?.textContent ?? "", /uvicornPID 42 · PPID 18\.5% CPU2\.0 MiBpython -m uvicorn/u);
+	assert.equal(mounted("#shell-port-count").textContent, "2 listening");
+	assert.deepEqual(rows("#shell-port-list").map(row => row.children[0]?.textContent), [":5173", ":8000"]);
+	assert.deepEqual(rows("#shell-connection-list").map(row => row.textContent), ["127.0.0.1:8000 LISTEN", "127.0.0.1:5173 LISTEN"]);
+	assert.equal( /** @type {HTMLAnchorElement} */ ( /** @type {unknown} */ (mounted("#shell-uri-create"))).href, "#/shares?session=shell-a");
 });
 test("a state filter chip and the live state match what the totals count", () => {
 	mountDashboard();
@@ -556,13 +629,10 @@ test("the overview totals, agents and recent activity all link onward", () => {
 			duration_seconds: 2.25
 		}]
 	}));
-	assert.equal(mounted("#view-title").textContent, "Overview");
+	assert.equal(mounted("#view-title").textContent, "Home");
 	assert.equal(mounted("#stats").hidden, false);
+	assert.equal(mounted("#stat-sessions").textContent, "2");
 	assert.equal(mounted("#filters").hidden, true);
-	assert.equal(mounted("#stat-active").textContent, "1");
-	assert.equal(mounted("#stat-active").parentNode?.href, "#/sessions?state=live");
-	assert.equal(mounted("#stat-dead").parentNode?.href, "#/sessions?state=DEAD");
-	assert.equal(mounted("#stat-mem").parentNode?.href, "#/sessions?sort=memory");
 	assert.deepEqual(rows("#agent-list").map(row => row.getAttribute("data-key")), ["codex", "devin"]);
 	assert.equal(rows("#agent-list")[1]?.children[0]?.href, "#/agent/devin");
 	const event = rows("#overview-activity")[0];
@@ -606,7 +676,7 @@ test("an agent screen scopes its totals, sessions, activity and commands", () =>
 		}]
 	}));
 	assert.equal(mounted("#view-title").textContent, "devin");
-	assert.equal(mounted("#view-sub").textContent, "2 sessions");
+	assert.equal(mounted("#view-sub").textContent, "2 shells");
 	assert.equal(mounted("#stat-sessions").textContent, "2");
 	assert.equal(mounted("#stat-active").textContent, "1");
 	assert.equal(mounted("#stat-cpu").textContent, "15.0%");

@@ -14,12 +14,7 @@ if TYPE_CHECKING:
 
     import pytest
 
-    from tools.conjure import (
-        DockerConfig,
-        GuestConfig,
-        QemuConfig,
-        SshConfig,
-    )
+    from tools.conjure import DockerConfig, GuestConfig, QemuConfig, SshConfig
     from tools.stationer.builder import (
         LinuxConfig,
         PosixGuestConfig,

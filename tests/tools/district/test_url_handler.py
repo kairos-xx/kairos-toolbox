@@ -16,6 +16,7 @@ from bowman.trust import Principal
 from bowman.validity import ValidityCode, ValidityResult
 from district.bowman_api import DistrictBowmanResult
 from district.url_handler import main
+from district.web import WebConstants, WebPairing
 
 from tests.tools.district.helpers import check, expect
 
@@ -86,9 +87,7 @@ def test_main_rejects_foreign_scheme() -> None:
 def test_copy_netloc_is_not_a_special_route() -> None:
     """The retired ``copy`` host is handled like any other Bowman URI."""
     uri: str = "district://copy/x"
-    with patch(
-        target="district.url_handler.DistrictBowman",
-    ) as bowman:
+    with patch(target="district.url_handler.DistrictBowman") as bowman:
         bowman.return_value.execute_uri.return_value = _fake_result(
             response="",
         )
@@ -97,19 +96,73 @@ def test_copy_netloc_is_not_a_special_route() -> None:
     bowman.return_value.execute_uri.assert_called_once_with(uri=uri)
 
 
+def test_session_uri_opens_focused_web_console() -> None:
+    """Route a visible QR URI to the named shell in the web application."""
+    with (
+        patch(target="district.url_handler.default_service"),
+        patch(target="district.url_handler.WebDashboard") as dashboard,
+    ):
+        dashboard.return_value.run.return_value = 0
+        status: int = main(arguments=("district://session/v1/e53cf5",))
+    expect(actual=status, expected=0)
+    dashboard.return_value.run.assert_called_once_with(
+        host=WebConstants.default_host,
+        port=WebConstants.default_port,
+        browser=True,
+        pairing=WebPairing(session_id="e53cf5"),
+    )
+
+
+def test_session_deep_link_uses_running_receiver_and_preserves_query() -> None:
+    """A receiver opens the canonical path on its local web app."""
+    with (
+        patch(target="district.url_handler.default_service"),
+        patch(target="district.url_handler.WebDashboard") as dashboard,
+        patch(target="district.url_handler.open_browser") as browser,
+    ):
+        dashboard.return_value.running_url.return_value = (
+            "http://127.0.0.1:9002"
+        )
+        status: int = main(
+            arguments=(
+                "district://session/v1/e53cf5/history/cmd/line/2?json",
+            ),
+        )
+    expect(actual=status, expected=0)
+    browser.assert_called_once_with(
+        url=(
+            "http://127.0.0.1:9002/district/session/v1/e53cf5/"
+            "history/cmd/line/2?json"
+        ),
+        new=2,
+    )
+
+
+def test_session_shell_link_opens_receiver_shell() -> None:
+    """The installed District receiving a handoff opens its shell."""
+    with patch(target="district.url_handler.SystemTerminal.open") as opener:
+        opener.return_value = True
+        status: int = main(arguments=("district://session/v1/e53cf5?shell",))
+    expect(actual=status, expected=0)
+    opener.assert_called_once_with(session_id="e53cf5")
+
+
+def test_session_uri_rejects_bad_shape() -> None:
+    """Reject malformed public session links."""
+    expect(
+        actual=main(arguments=("district://session/v2/e53cf5",)),
+        expected=Constants.usage_exit,
+    )
+
+
 def test_main_executes_bowman_and_writes_response() -> None:
     """Valid Bowman URIs execute and print their response."""
-    with patch(
-        target="district.url_handler.DistrictBowman",
-    ) as bowman:
+    with patch(target="district.url_handler.DistrictBowman") as bowman:
         bowman.return_value.execute_uri.return_value = _fake_result(
             response="PONG",
         )
         stream: StringIO = StringIO()
-        with patch(
-            target="district.url_handler.stdout",
-            new=stream,
-        ):
+        with patch(target="district.url_handler.stdout", new=stream):
             status: int = main(arguments=("district://request/v1/token",))
     expect(actual=status, expected=0)
     expect(actual=stream.getvalue(), expected="PONG\n")
@@ -117,15 +170,11 @@ def test_main_executes_bowman_and_writes_response() -> None:
 
 def test_main_skips_empty_response() -> None:
     """Empty IPC responses produce no output."""
-    with patch(
-        target="district.url_handler.DistrictBowman",
-    ) as bowman:
+    with patch(target="district.url_handler.DistrictBowman") as bowman:
         bowman.return_value.execute_uri.return_value = _fake_result(
             response="",
         )
-        with patch(
-            target="district.url_handler.stdout",
-        ) as out:
+        with patch(target="district.url_handler.stdout") as out:
             status: int = main(arguments=("district://request/v1/token",))
     expect(actual=status, expected=0)
     check(
@@ -144,9 +193,7 @@ def test_main_maps_handled_errors_to_exit_three() -> None:
         EOFError("closed"),
     )
     for failure in failures:
-        with patch(
-            target="district.url_handler.DistrictBowman",
-        ) as bowman:
+        with patch(target="district.url_handler.DistrictBowman") as bowman:
             bowman.return_value.execute_uri.side_effect = failure
             status: int = main(arguments=("district://request/v1/token",))
         expect(actual=status, expected=Constants.execution_exit)

@@ -3,13 +3,15 @@
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import replace
 from importlib import import_module
 from json import dumps, loads
 from operator import attrgetter
 from os import environ
 from pathlib import Path
-from re import fullmatch
+from re import Pattern, fullmatch
+from re import compile as compile_pattern
 from shlex import join
 from shutil import which
 from subprocess import CalledProcessError
@@ -17,62 +19,52 @@ from sys import argv, stderr, stdout
 from typing import TYPE_CHECKING, Final, Protocol, TypeGuard, cast
 from urllib.parse import urlencode
 
-from .agent import AgentDetector
-from .agent_identity import AgentIdentity
-from .claude import ClaudeHooks
-from .codex import CodexHooks
-from .core import (
+from district.agent import AgentDetector
+from district.agent_identity import AgentIdentity
+from district.core import (
     District,
     ExecResult,
     SessionRepository,
     default_service,
 )
-from .cursor import CursorHooks
-from .daemon import DistrictDaemon
-from .devin import DevinHooks
-from .events import (
-    DistrictEvent,
-    EventDetails,
-    EventTypes,
-)
-from .exposure import (
+from district.daemon import DistrictDaemon
+from district.events import DistrictEvent, EventDetails, EventTypes
+from district.exposure import (
     Exposure,
     ExposureConstants,
     ExposureError,
     load_exposure,
 )
-from .history import History
-from .hosts import (
-    HostRepository,
-    RemoteAggregator,
-    RemoteHost,
-)
-from .identity import IdentityStore
-from .integration import IntegrationHarness, IntegrationResult
-from .ipc import EventSubscriber
-from .lifecycle import CommandLifecycle
-from .mcp_registration import McpRegistration
-from .mcp_server import DistrictMcpServer
-from .monitoring import Monitor, SessionSnapshot
-from .pairing import PairingUnavailableError
-from .privacy import PrivacyPolicy
-from .product import Product, state_directory
-from .recorder import EventRecorder
-from .runtime import (
-    Capabilities,
-    RuntimePlatform,
-)
-from .selftest import self_test
-from .startup import StartupState, WebStartup
-from .storage import DistrictDatabase
-from .tui import WatchTui
-from .web import WebConstants, WebDashboard
+from district.history import History
+from district.hosts import HostRepository, RemoteAggregator, RemoteHost
+from district.identity import IdentityStore
+from district.idle_policy import IdlePolicy, IdlePolicyError
+from district.integration import IntegrationHarness, IntegrationResult
+from district.ipc import EventServer, EventSubscriber
+from district.lifecycle import CommandLifecycle
+from district.monitoring import Monitor, SessionSnapshot
+from district.pairing import PairingUnavailableError
+from district.privacy import PrivacyPolicy
+from district.product import Product, state_directory
+from district.recorder import EventRecorder
+from district.runtime import Capabilities, RuntimePlatform
+from district.selftest import self_test
+from district.startup import StartupState, WebStartup
+from district.storage import DistrictDatabase
+from district.tui import WatchTui
+from district.web import WebConstants, WebDashboard, WebPairing
+from hook.tools.district.claude import ClaudeHooks
+from hook.tools.district.codex import CodexHooks
+from hook.tools.district.cursor import CursorHooks
+from hook.tools.district.devin import DevinHooks
+from mcp.tools.district.registration import McpRegistration
+from mcp.tools.district.server import DistrictMcpServer
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from types import ModuleType
 
-    from .models import SessionEntry
+    from district.models import SessionEntry
 type StatusValue = str | int | bool
 type StatusRow = dict[str, StatusValue]
 type JsonValue = (
@@ -102,10 +94,61 @@ class HookRunner(Protocol):
         ...
 
 
-def _is_json_object(
-    value: JsonValue,
-    /,
-) -> TypeGuard[dict[str, JsonValue]]:
+class RemoteReceiverClient(Protocol):
+    """Describe receiver tunnel operations used by CLI dispatch."""
+
+    def connect(self, *, session_id: str, host: str) -> dict[str, JsonValue]:
+        """Redeem and save one host invitation.
+
+        Args:
+            session_id: District session the grant authorizes.
+            host: Host descriptor carried by the invitation URI.
+
+        Returns:
+            The redeemed invitation result.
+
+        """
+        ...
+
+    def has(self, *, session_id: str) -> bool:
+        """Return whether the receiver has a saved grant.
+
+        Args:
+            session_id: District session the grant would authorize.
+
+        Returns:
+            Whether a saved grant exists for the session.
+
+        """
+        ...
+
+    def execute(self, *, session_id: str, arguments: tuple[str, ...]) -> int:
+        """Execute one remote argv operation.
+
+        Args:
+            session_id: District session the grant authorizes.
+            arguments: Command argv sent to the host.
+
+        Returns:
+            The remote command exit status.
+
+        """
+        ...
+
+    def shell(self, *, session_id: str) -> int:
+        """Open the policy-checked receiver prompt.
+
+        Args:
+            session_id: District session the grant authorizes.
+
+        Returns:
+            The interactive session exit status.
+
+        """
+        ...
+
+
+def _is_json_object(value: JsonValue, /) -> TypeGuard[dict[str, JsonValue]]:
     """Return whether a JSON value is an object.
 
     Args:
@@ -147,10 +190,13 @@ class Constants:
         agent_state_args: Agent-state arguments.
         cleanup_args: Cleanup arguments.
         handle_uri_args: ``--handle-uri`` arguments.
+        idle_close_args: Maximum ``--idle-close`` arguments.
         maximum_port: Maximum TCP port.
         update_notice_options: Read-only commands allowed to show notices.
         update_silent_commands: Commands that never trigger update checks.
         session_name_markers: Provider session-name environment markers.
+        list_current_width: Maximum width of the current-session list column.
+        ansi_text: Pattern matching SGR styling and printable text.
 
     """
 
@@ -163,7 +209,12 @@ class Constants:
     agent_state_args: Final[int] = 1
     cleanup_args: Final[int] = 2
     handle_uri_args: Final[int] = 2
+    idle_close_args: Final[int] = 2
     maximum_port: Final[int] = 65_535
+    list_current_width: Final[int] = 48
+    ansi_text: Final[Pattern[str]] = compile_pattern(
+        pattern=r"\x1b\[[0-9;]*m|[^\x00-\x08\x0b-\x1f\x7f]+",
+    )
     update_notice_options: Final[frozenset[str]] = frozenset(
         {"--list", "--watch", "--view", "--doctor"},
     )
@@ -218,6 +269,9 @@ CORE COMMANDS
   district ID --send-key KEY       Press one key (Enter, C-c, Escape, Up, ...).
   district ID --kill               Terminate/remove the session.
   district --kill-all              Terminate/remove every local session.
+  district --idle-policy           Show effective automatic-close policy.
+  district --idle-close [HOURS]    Enable automatic close (default 12 hours).
+  district --no-idle-close         Disable automatic close.
   district --list [AGENT ...]      List local sessions, optionally by provider.
   district --status [--json]    Aggregate local and configured remote status.
   district --status --json --local-only
@@ -229,16 +283,21 @@ CORE COMMANDS
   district --web [--host HOST] [--port PORT] [--no-browser]
              [--expose BACKEND] [--charter-short]
              [--charter-alias NAME] [--charter-authtoken TOKEN]
+             [--multitunnel-config FILE] [--multitunnel-service NAME]
                                  Start/reuse the live WebSocket dashboard.
                                  `--expose` (ngrok|pinggy|tunnl|runlocal)
                                  publishes it through tools.charter; defaults
-                                 come from [tool.district.charter].
-  district --web --qr [--expose BACKEND]
+                                 come from [tool.charter]. `--expose
+                                 multitunnel` publishes it at the permanent
+                                 URL of one multitunnel service, and listens
+                                 on that service's port.
+  district --web --qr [--qr-session ID] [--short] [--expose BACKEND]
                                  Print a QR code (with its link beside it) that
                                  pairs a phone on the same Wi-Fi/LAN and opens
-                                 the console there, already signed in. With a
-                                 charter configured the phone continues on the
-                                 public URL. Every device must be paired.
+                                 the console there, already signed in. The
+                                 phone stays on the local address; the public
+                                 URL is for use away from this network. Every
+                                 device must be paired.
   district --web info              Show the validated running server URL.
   district --web --startup         Enable per-user startup.
   district --web --no-startup      Disable per-user startup.
@@ -246,6 +305,11 @@ CORE COMMANDS
   district --history [FILTER ...]  Query durable command history from SQLite.
   district --events [FILTER ...]   Query normalized lifecycle events from
                                  SQLite.
+  district --invite ID --name NAME [--kind agent] [--for 1h] [--multiple]
+             [--access observe|control] [--folder PATH ...]
+             [--write-files] [--shell-input] [--execute-commands]
+                                 Issue a named, expiring invitation backed by
+                                 the existing signed-URI policy engine.
 
 AGENT ROUTING
   district --agent [CMD ...]       Reuse/create the current provider session.
@@ -369,7 +433,11 @@ INTERNAL INTERFACE
   DISTRICT_SESSION_ID marks the current managed session for shell recursion
   guards; stable UUIDs and backend-neutral metadata drive the control plane.
   DISTRICT_MCP_READ_ONLY (or `district --mcp --read-only`) hides execution
-  tools from MCP clients.
+  tools from MCP clients. The web dashboard serves the same MCP server
+  remotely at /mcp (Streamable HTTP), with Prometheus metrics at
+  /mcp/metrics and a live dashboard at /mcp/dashboard;
+  `district --mcp-token [--days N]` prints a bearer token for remote
+  clients.
   DISTRICT_DISABLE_AGENT suppresses agent-shell detection, opting the current
   shell out of automatic agent routing.
 
@@ -494,11 +562,7 @@ class Cli:
         return host, port, browser, exposure
 
     @classmethod
-    def print_entries(
-        cls,
-        *,
-        entries: tuple[SessionEntry, ...],
-    ) -> None:
+    def print_entries(cls, *, entries: tuple[SessionEntry, ...]) -> None:
         """Print live sessions with observability metadata.
 
         Args:
@@ -509,7 +573,7 @@ class Cli:
             _ = stdout.write("No district sessions.\n")
             return
         headers: tuple[str, ...] = (
-            "ID",
+            "ADDRESS",
             "TYPE",
             "AGENT",
             "AGENT SESSION",
@@ -525,64 +589,47 @@ class Cli:
         )
         rows: tuple[tuple[str, ...], ...] = tuple(
             (
-                entry.id,
+                entry.address,
                 entry.initiator or "-",
                 entry.agent or "-",
                 entry.agent_session or "-",
                 entry.surface or "-",
                 entry.editor or "-",
                 snapshot.state,
-                snapshot.current_command or "-",
+                cls.list_cell(
+                    value=snapshot.current_command or "-",
+                    maximum=Constants.list_current_width,
+                ),
                 entry.cwd or "-",
-                entry.command,
+                (
+                    f"district {entry.address}"
+                    if entry.reconnectable or entry.backend == "hook"
+                    else "-"
+                ),
             )
-            for entry, snapshot in zip(
-                entries,
-                snapshots,
-                strict=True,
-            )
+            for entry, snapshot in zip(entries, snapshots, strict=True)
         )
         widths: tuple[int, ...] = tuple(
-            max(
-                len(headers[index]),
-                *(len(row[index]) for row in rows),
-            )
+            max(len(headers[index]), *(len(row[index]) for row in rows))
             for index in range(len(headers))
         )
         _ = stdout.write(
             "  ".join(
                 f"{value:<{width}}"
-                for value, width in zip(
-                    headers,
-                    widths,
-                    strict=True,
-                )
+                for value, width in zip(headers, widths, strict=True)
             )
             + "\n",
         )
-        _ = stdout.write(
-            "  ".join("─" * width for width in widths) + "\n",
-        )
+        _ = stdout.write("  ".join("─" * width for width in widths) + "\n")
         for row, entry in zip(rows, entries, strict=True):
             prefix: str = "  ".join(
                 f"{value:<{width}}"
-                for value, width in zip(
-                    row[:-1],
-                    widths[:-1],
-                    strict=True,
-                )
+                for value, width in zip(row[:-1], widths[:-1], strict=True)
             )
-            _ = stdout.write(
-                f"{prefix}  {cls._command_link(entry=entry)}\n",
-            )
+            _ = stdout.write(f"{prefix}  {cls._command_link(entry=entry)}\n")
 
     @classmethod
-    def integration_test(
-        cls,
-        *,
-        home: Path,
-        args: tuple[str, ...],
-    ) -> int:
+    def integration_test(cls, *, home: Path, args: tuple[str, ...]) -> int:
         """Run deterministic integration qualification scenarios.
 
         Args:
@@ -610,6 +657,23 @@ class Cli:
             _ = stderr.write("Invalid --test-integration arguments.\n")
             return 2
         return cls._report_results(results=results)
+
+    @staticmethod
+    def list_cell(*, value: str, maximum: int) -> str:
+        """Collapse and bound volatile text for a one-line status table.
+
+        Args:
+            value: Untrusted process or hook text.
+            maximum: Maximum displayed character count.
+
+        Returns:
+            Single-line text with an ellipsis when it was shortened.
+
+        """
+        normalized: str = " ".join(value.split())
+        if len(normalized) <= maximum:
+            return normalized
+        return normalized[: maximum - 1].rstrip() + "…"
 
     @staticmethod
     def hook_present(*, path: Path) -> bool:
@@ -693,9 +757,7 @@ class Cli:
             The resulting value.
 
         """
-        for line in DistrictDatabase(home=home).event_json(
-            filters=filters,
-        ):
+        for line in DistrictDatabase(home=home).event_json(filters=filters):
             _ = stdout.write(line + "\n")
         return 0
 
@@ -713,9 +775,7 @@ class Cli:
         commands, events = DistrictDatabase(home=home).purge(
             policy=PrivacyPolicy.load(home=home),
         )
-        _ = stdout.write(
-            f"Purged commands={commands} events={events}\n",
-        )
+        _ = stdout.write(f"Purged commands={commands} events={events}\n")
         return 0
 
     @staticmethod
@@ -731,10 +791,7 @@ class Cli:
         """
         for host in HostRepository(home=home).read():
             _ = stdout.write(
-                (
-                    f"{host.name}\t{host.target}\t"
-                    f"{host.command}\t{host.enabled}\n"
-                ),
+                f"{host.name}\t{host.target}\t{host.command}\t{host.enabled}\n",
             )
         return 0
 
@@ -902,11 +959,7 @@ class Cli:
         return 0
 
     @staticmethod
-    def early_daemon(
-        *,
-        args: tuple[str, ...],
-        home: Path,
-    ) -> int | None:
+    def early_daemon(*, args: tuple[str, ...], home: Path) -> int | None:
         """Dispatch daemon commands.
 
         Args:
@@ -925,9 +978,7 @@ class Cli:
             return 0 if DistrictDaemon.stop(home=home) else 1
         if args == ("--daemon-status",):
             running: bool = DistrictDaemon.ping(home=home)
-            _ = stdout.write(
-                ("running" if running else "stopped") + "\n",
-            )
+            _ = stdout.write(("running" if running else "stopped") + "\n")
             return 0 if running else 1
         return None
 
@@ -948,9 +999,7 @@ class Cli:
             _ = stderr.write("--port must be an integer.\n")
             return None
         if not 0 <= port <= Constants.maximum_port:
-            _ = stderr.write(
-                "--port must be between 0 and 65535.\n",
-            )
+            _ = stderr.write("--port must be between 0 and 65535.\n")
             return None
         return port
 
@@ -983,10 +1032,7 @@ class Cli:
         """
         if isinstance(value, str):
             return value
-        return dumps(
-            obj=value,
-            separators=(",", ":"),
-        )
+        return dumps(obj=value, separators=(",", ":"))
 
     @staticmethod
     def print_global_status(*, rows: list[StatusRow]) -> None:
@@ -1055,16 +1101,19 @@ class Cli:
 
     @staticmethod
     def module(*, name: str) -> ModuleType:
-        """Import a sibling module on first use.
+        """Import a trusted sibling or canonical integration on first use.
 
         Args:
-            name: Module name inside this package.
+            name: Sibling name or trusted absolute integration module.
 
         Returns:
             The imported module.
 
         """
-        return import_module(name=f".{name}", package=__package__)
+        return import_module(
+            name=name if "." in name else f".{name}",
+            package=__package__,
+        )
 
     @staticmethod
     def print_version(*, args: tuple[str, ...], home: Path) -> int:
@@ -1082,11 +1131,100 @@ class Cli:
         _ = stdout.write(f"district {Product.version}\n")
         return 0
 
-    def run(
-        self,
-        *,
-        arguments: tuple[str, ...] | None = None,
-    ) -> int:
+    @staticmethod
+    def ansi_text(*, value: str) -> str:
+        """Keep printable text and SGR styling while dropping control codes.
+
+        Args:
+            value: Raw terminal text that may contain control codes.
+
+        Returns:
+            Text with only SGR escape sequences and printable characters.
+
+        """
+        return "".join(Constants.ansi_text.findall(string=value))
+
+    @staticmethod
+    def early_idle(*, args: tuple[str, ...], home: Path) -> int | None:
+        """Inspect or change unattended-session cleanup policy.
+
+        Args:
+            args: Invocation arguments to interpret.
+            home: Home directory owning District state.
+
+        Returns:
+            Exit status, or ``None`` when no idle option was given.
+
+        """
+        if args == ("--idle-policy",):
+            try:
+                policy: IdlePolicy = IdlePolicy.load(home=home)
+            except IdlePolicyError as error:
+                _ = stderr.write(f"Invalid idle policy: {error}\n")
+                return 2
+            _ = stdout.write(
+                dumps(
+                    obj={
+                        "enabled": policy.enabled,
+                        "timeout_hours": policy.timeout_hours,
+                        "observer_lease_seconds": (
+                            policy.observer_lease_seconds
+                        ),
+                    },
+                    indent=2,
+                )
+                + "\n",
+            )
+            return 0
+        if args[:1] not in (("--idle-close",), ("--no-idle-close",)):
+            return None
+        if args[0] == "--no-idle-close" and len(args) != 1:
+            _ = stderr.write("Usage: district --no-idle-close\n")
+            return 2
+
+        def parse() -> IdlePolicy | None:
+            """Build the requested idle policy from validated arguments.
+
+            Returns:
+                Policy to persist, or ``None`` on malformed arguments.
+
+            """
+            if (
+                args[0] == "--idle-close"
+                and len(args) > Constants.idle_close_args
+            ):
+                return None
+            try:
+                current: IdlePolicy = IdlePolicy.load(home=home)
+                hours: float = (
+                    float(args[-1])
+                    if len(args) == Constants.idle_close_args
+                    else current.timeout_hours
+                )
+            except (IdlePolicyError, ValueError):
+                return None
+            if hours <= 0.0:
+                return None
+            return IdlePolicy(
+                enabled=args[0] == "--idle-close",
+                timeout_hours=hours,
+                observer_lease_seconds=current.observer_lease_seconds,
+            )
+
+        requested: IdlePolicy | None = parse()
+        if requested is None:
+            _ = stderr.write("Usage: district --idle-close [POSITIVE_HOURS]\n")
+            return 2
+        path: Path = requested.save(home=home)
+        with suppress(ConnectionError, FileNotFoundError, OSError, EOFError):
+            _ = EventServer.request(home=home, operation="reload-idle")
+        _ = stdout.write(
+            f"Idle auto-close {'enabled' if requested.enabled else 'disabled'}"
+            f" ({requested.timeout_hours:g}h) · {path}\n",
+        )
+        return 0
+
+    def run(self, *, arguments: tuple[str, ...] | None = None) -> int:
         """Execute one command invocation.
 
         Args:
@@ -1097,6 +1235,8 @@ class Cli:
 
         """
         args: tuple[str, ...] = () if arguments is None else arguments
+        if args[:1] == ("-list",):
+            args = ("--list", *args[1:])
         home: Path = Path(environ.get("HOME", str(object=Path.home())))
         self.update_notice(args=args, home=home)
         if (early := self.early(args=args, home=home)) is not None:
@@ -1167,12 +1307,7 @@ class Cli:
         self.service.cleanup(session_id=args[1])
         return 0
 
-    def managed(
-        self,
-        *,
-        args: tuple[str, ...],
-        session_id: str,
-    ) -> int:
+    def managed(self, *, args: tuple[str, ...], session_id: str) -> int:
         """Handle an invocation arriving from inside a district terminal.
 
         Args:
@@ -1189,15 +1324,12 @@ class Cli:
             return self.session_name(session_id=session_id)
         elif args == ("--status",):
             self._print_status(
-                entry=self.service.status(
-                    session_id=session_id,
-                ),
+                entry=self.service.status(session_id=session_id),
             )
         elif args and args[0] == "--exec":
-            return self.exec(
-                args=args[1:],
-                session_id=session_id,
-            )
+            return self.exec(args=args[1:], session_id=session_id)
+        elif args[1:2] == ("--exec",) and self._is_id(value=args[0]):
+            return self.exec(args=args[2:], session_id=args[0])
         return 0
 
     def dispatch(self, *, args: tuple[str, ...]) -> int:
@@ -1213,21 +1345,49 @@ class Cli:
         known: int | None = self.known(args=args)
         if known is not None:
             return known
+        remote: int | None = self.remote_receiver(args=args)
+        if remote is not None:
+            return remote
         if args and self._is_id(value=args[0]):
-            action: int | None = self.by_id(
-                args=args,
-                session_id=args[0],
-            )
+            action: int | None = self.by_id(args=args, session_id=args[0])
             if action is not None:
                 return action
         if args and args[0].startswith("--"):
             return self._option(args=args)
         if not self._persistent_backend_available():
-            _ = stderr.write(
-                "No persistent session backend is available.\n",
-            )
+            _ = stderr.write("No persistent session backend is available.\n")
             return 127
         return self.service.create(initial_command=args)
+
+    def remote_receiver(self, *, args: tuple[str, ...]) -> int | None:
+        """Connect to or reuse a receiver-side remote tunnel grant.
+
+        Args:
+            args: Full District arguments.
+
+        Returns:
+            Remote command status when applicable, otherwise ``None``.
+
+        """
+        if not args or not self._is_id(value=args[0]):
+            return None
+        client: RemoteReceiverClient = cast(
+            typ="RemoteReceiverClient",
+            val=self.module(name="remote_client").RemoteReceiver(
+                home=Path(environ.get("HOME", str(object=Path.home()))),
+            ),
+        )
+        session_id: str = args[0]
+        values: list[str] = list(args[1:])
+        try:
+            return self._remote_receiver_action(
+                client=client,
+                session_id=session_id,
+                values=values,
+            )
+        except (OSError, ValueError) as error:
+            _ = stderr.write(f"district remote: {error}\n")
+            return 2
 
     def known(self, *, args: tuple[str, ...]) -> int | None:
         """Handle fixed commands that need backend routing.
@@ -1240,14 +1400,10 @@ class Cli:
 
         """
         if args == ("--id",):
-            _ = stderr.write(
-                "Not inside a district terminal.\n",
-            )
+            _ = stderr.write("Not inside a district terminal.\n")
             return 1
         if args == ("--session-name",):
-            _ = stderr.write(
-                "Not inside a district terminal.\n",
-            )
+            _ = stderr.write("Not inside a district terminal.\n")
             return 1
         if args and args[0] == "--session-name":
             return self.session_by_name(args=args[1:])
@@ -1257,9 +1413,7 @@ class Cli:
                     "No persistent session backend is available.\n",
                 )
                 return 127
-            return self.service.ensure_agent(
-                initial_command=args[1:],
-            )
+            return self.service.ensure_agent(initial_command=args[1:])
         return None
 
     def session_name(self, *, session_id: str) -> int:
@@ -1296,9 +1450,7 @@ class Cli:
             _ = stdout.write(f"{name}\n")
             return 0
         if stale:
-            _ = stderr.write(
-                f"Unknown district session: {session_id}\n",
-            )
+            _ = stderr.write(f"Unknown district session: {session_id}\n")
             return 2
         _ = stderr.write(
             "No agent session name recorded for this district session.\n",
@@ -1323,26 +1475,16 @@ class Cli:
             if entry.agent_session == args[0]
         ]
         if not matches:
-            _ = stderr.write(
-                f"Unknown session name: {args[0]}\n",
-            )
+            _ = stderr.write(f"Unknown session name: {args[0]}\n")
             return 2
-        entry: SessionEntry = max(
-            matches,
-            key=attrgetter("created_at"),
-        )
+        entry: SessionEntry = max(matches, key=attrgetter("created_at"))
         action: int | None = self.by_id(
             args=(entry.id, *args[1:]),
             session_id=entry.id,
         )
         return action if action is not None else 2
 
-    def by_id(
-        self,
-        *,
-        args: tuple[str, ...],
-        session_id: str,
-    ) -> int | None:
+    def by_id(self, *, args: tuple[str, ...], session_id: str) -> int | None:
         """Route a session-ID invocation to attach or kill.
 
         Args:
@@ -1356,10 +1498,7 @@ class Cli:
         if args == (session_id, "--kill"):
             return self.kill(session_id=session_id)
         if args[1:2] == ("--exec",):
-            return self.exec(
-                args=args[2:],
-                session_id=session_id,
-            )
+            return self.exec(args=args[2:], session_id=session_id)
         if args[1:2] == ("--send",):
             return self.send(
                 args=args[2:],
@@ -1387,21 +1526,51 @@ class Cli:
 
         """
         try:
-            return self.service.attach(
-                session_id=session_id,
-            )
+            entry: SessionEntry = self.service.status(session_id=session_id)
+            if not entry.reconnectable and (
+                entry.backend != "hook"
+                or not self._persistent_backend_available()
+            ):
+                return self.watch_session(entry=entry)
+            return self.service.attach(session_id=session_id)
         except KeyError:
-            _ = stderr.write(
-                f"Unknown district session: {session_id}\n",
-            )
+            _ = stderr.write(f"Unknown district session: {session_id}\n")
             return 2
 
-    def exec(
-        self,
-        *,
-        args: tuple[str, ...],
-        session_id: str | None,
-    ) -> int:
+    def watch_session(self, *, entry: SessionEntry) -> int:
+        """Watch one process-only session with its durable command history.
+
+        Args:
+            entry: Process-only session to observe.
+
+        Returns:
+            Viewer exit status.
+
+        """
+        records: tuple[str, ...] = (
+            self.service.repository.database.command_transcript(
+                session_id=entry.id,
+                limit=20,
+            )
+        )
+        history: tuple[str, ...] = tuple(
+            self._history_line(payload=payload) for payload in records
+        )
+        return WatchTui(
+            fetch=lambda: tuple(
+                candidate
+                for candidate in self.service.list_entries()
+                if candidate.id == entry.id
+            ),
+            history=history,
+            observer_database=self.service.repository.database,
+            kill=lambda session_id: self.service.kill(session_id=session_id),
+            observer_lease_seconds=IdlePolicy.load(
+                home=self.service.repository.home,
+            ).observer_lease_seconds,
+        ).run()
+
+    def exec(self, *, args: tuple[str, ...], session_id: str | None) -> int:
         """Run a command inside a live session without attaching.
 
         Args:
@@ -1413,23 +1582,16 @@ class Cli:
 
         """
         if session_id is None:
-            entries: tuple[
-                SessionEntry,
-                ...,
-            ] = self.service.list_entries()
+            entries: tuple[SessionEntry, ...] = self.service.list_entries()
             if len(entries) != 1:
                 prefix: str = (
                     "--exec needs exactly one live district session; "
                 )
-                _ = stderr.write(
-                    prefix + "use district ID --exec CMD...\n",
-                )
+                _ = stderr.write(prefix + "use district ID --exec CMD...\n")
                 return 2
             session_id = entries[0].id
         if not args:
-            _ = stderr.write(
-                "Missing command after --exec.\n",
-            )
+            _ = stderr.write("Missing command after --exec.\n")
             return 2
         try:
             command: str = (
@@ -1440,9 +1602,7 @@ class Cli:
                 command=command,
             )
         except KeyError:
-            _ = stderr.write(
-                f"Unknown district session: {session_id}\n",
-            )
+            _ = stderr.write(f"Unknown district session: {session_id}\n")
             return 2
         except TimeoutError:
             _ = stderr.write(
@@ -1476,46 +1636,31 @@ class Cli:
 
         """
         if session_id is None:
-            entries: tuple[
-                SessionEntry,
-                ...,
-            ] = self.service.list_entries()
+            entries: tuple[SessionEntry, ...] = self.service.list_entries()
             if len(entries) != 1:
                 prefix: str = (
                     "--send needs exactly one live district session; "
                 )
-                _ = stderr.write(
-                    prefix + "use district ID --send TEXT...\n",
-                )
+                _ = stderr.write(prefix + "use district ID --send TEXT...\n")
                 return 2
             session_id = entries[0].id
         if not args:
-            _ = stderr.write(
-                "Missing input after --send/--send-key.\n",
-            )
+            _ = stderr.write("Missing input after --send/--send-key.\n")
             return 2
         text: str = ""
         keys: tuple[str, ...] = ()
         if key_mode:
             if len(args) != 1:
-                _ = stderr.write(
-                    "--send-key takes exactly one key name.\n",
-                )
+                _ = stderr.write("--send-key takes exactly one key name.\n")
                 return 2
             keys = (args[0],)
         else:
             text = args[0] if len(args) == 1 else join(split_command=args)
             keys = ("Enter",)
         try:
-            self.service.send(
-                session_id=session_id,
-                text=text,
-                keys=keys,
-            )
+            self.service.send(session_id=session_id, text=text, keys=keys)
         except KeyError:
-            _ = stderr.write(
-                f"Unknown district session: {session_id}\n",
-            )
+            _ = stderr.write(f"Unknown district session: {session_id}\n")
             return 2
         except (
             ValueError,
@@ -1542,13 +1687,9 @@ class Cli:
         try:
             self.service.kill(session_id=session_id)
         except KeyError:
-            _ = stderr.write(
-                f"Unknown district session: {session_id}\n",
-            )
+            _ = stderr.write(f"Unknown district session: {session_id}\n")
             return 2
-        _ = stdout.write(
-            f"Killed district session {session_id}\n",
-        )
+        _ = stdout.write(f"Killed district session {session_id}\n")
         return 0
 
     def kill_all(self) -> int:
@@ -1579,12 +1720,7 @@ class Cli:
         )
         return 1 if failed else 0
 
-    def early(
-        self,
-        *,
-        args: tuple[str, ...],
-        home: Path,
-    ) -> int | None:
+    def early(self, *, args: tuple[str, ...], home: Path) -> int | None:
         """Handle commands not requiring a persistent-session backend.
 
         Args:
@@ -1595,30 +1731,20 @@ class Cli:
             The resulting value.
 
         """
-        handlers: tuple[
-            Callable[..., int | None],
-            ...,
-        ] = (
+        handlers: tuple[Callable[..., int | None], ...] = (
             self.early_base,
             self.early_observation,
+            self.early_idle,
             self.early_daemon,
             self.early_control,
         )
         for handler in handlers:
-            result: int | None = handler(
-                args=args,
-                home=home,
-            )
+            result: int | None = handler(args=args, home=home)
             if result is not None:
                 return result
         return None
 
-    def early_base(
-        self,
-        *,
-        args: tuple[str, ...],
-        home: Path,
-    ) -> int | None:
+    def early_base(self, *, args: tuple[str, ...], home: Path) -> int | None:
         """Dispatch basic and provider-hook commands.
 
         Args:
@@ -1640,6 +1766,14 @@ class Cli:
                 read_only="--read-only" in args
                 or bool(environ.get("DISTRICT_MCP_READ_ONLY")),
             ).serve()
+        if args[:1] == ("--mcp-token",):
+            return cast(
+                typ="int",
+                val=self.module(name="mcp.tools.district.tokens").run_cli(
+                    arguments=args[1:],
+                    home=home,
+                ),
+            )
         handlers: dict[str, HookRunner] = {
             "--cursor-hook": CursorHooks.run_hook,
             "--devin-hook": DevinHooks.run_hook,
@@ -1648,9 +1782,11 @@ class Cli:
         }
         if args and (handler := handlers.get(args[0])) is not None:
             return handler(home=home)
-        if args[:1] == ("--cleanup",):
-            return self.cleanup(args=args)
-        return self.early_updates(args=args, home=home)
+        return (
+            self.cleanup(args=args)
+            if args[:1] == ("--cleanup",)
+            else self.early_updates(args=args, home=home)
+        )
 
     def early_updates(
         self,
@@ -1683,6 +1819,7 @@ class Cli:
             "--update": self.update,
             "--make-release": self.make_release,
             "--handle-uri": self.handle_uri,
+            "--invite": self.invite,
         }
         handler: Callable[..., int] | None = (
             exact.get(args[0]) if len(args) == 1 else None
@@ -1690,6 +1827,26 @@ class Cli:
         if handler is None:
             return None
         return handler(args=args, home=home)
+
+    def invite(self, *, args: tuple[str, ...], home: Path) -> int:
+        """Issue a named shell invitation with existing URI policies.
+
+        Args:
+            args: ``--invite`` followed by invitation options.
+            home: District state owner.
+
+        Returns:
+            Invitation command exit status.
+
+        """
+        return cast(
+            typ="int",
+            val=self.module(name="invitation").run_cli(
+                arguments=args[1:],
+                home=home,
+                service=self.service,
+            ),
+        )
 
     def print_settings(self, *, args: tuple[str, ...], home: Path) -> int:
         """Print every effective setting as JSON.
@@ -1829,11 +1986,7 @@ class Cli:
         confidence: str = (
             "authoritative"
             if entry.attribution
-            in {
-                "execution_token",
-                "provider_hook",
-                "environment",
-            }
+            in {"execution_token", "provider_hook", "environment"}
             else "inferred"
             if provider != "unknown"
             else "insufficient"
@@ -1874,10 +2027,7 @@ class Cli:
             Exit status when handled, otherwise None.
 
         """
-        result: int | None = self._observation_inspection(
-            args=args,
-            home=home,
-        )
+        result: int | None = self._observation_inspection(args=args, home=home)
         if result is not None:
             return result
         return self._observation_actions(args=args, home=home)
@@ -1899,41 +2049,23 @@ class Cli:
 
         """
         if args[:1] == ("--host-add",):
-            return self.host_add(
-                home=home,
-                args=args[1:],
-            )
+            return self.host_add(home=home, args=args[1:])
         if args[:1] == ("--host-remove",):
-            return self.host_remove(
-                home=home,
-                args=args[1:],
-            )
+            return self.host_remove(home=home, args=args[1:])
         if args == ("--hosts",):
             return self.hosts(home=home)
         if args[:1] == ("--lifecycle-start",):
-            return self.lifecycle_start(
-                home=home,
-                args=args[1:],
-            )
+            return self.lifecycle_start(home=home, args=args[1:])
         if args[:1] == ("--lifecycle-finish",):
-            return self.lifecycle_finish(
-                home=home,
-                args=args[1:],
-            )
+            return self.lifecycle_finish(home=home, args=args[1:])
         return (
-            self.agent_state(
-                home=home,
-                args=args[1:],
-            )
+            self.agent_state(home=home, args=args[1:])
             if args[:1] == ("--agent-state",)
             else self.kill_all()
             if args == ("--kill-all",)
             else self.list_sessions(args=args)
             if args[:1] == ("--list",)
-            else self.global_status(
-                home=home,
-                args=args[1:],
-            )
+            else self.global_status(home=home, args=args[1:])
             if (
                 args[:1] == ("--status",)
                 and not environ.get("DISTRICT_SESSION_ID")
@@ -1973,9 +2105,7 @@ class Cli:
 
         """
         if not filters:
-            _ = stderr.write(
-                "Missing session ID after --view.\n",
-            )
+            _ = stderr.write("Missing session ID after --view.\n")
             return 2
         entries: tuple[SessionEntry, ...] = tuple(
             entry
@@ -1983,21 +2113,12 @@ class Cli:
             if entry.id == filters[0]
         )
         if not entries:
-            _ = stderr.write(
-                f"Unknown district session: {filters[0]}\n",
-            )
+            _ = stderr.write(f"Unknown district session: {filters[0]}\n")
             return 2
-        _ = stdout.write(
-            WatchTui(fetch=lambda: entries).once() + "\n",
-        )
+        _ = stdout.write(WatchTui(fetch=lambda: entries).once() + "\n")
         return 0
 
-    def global_status(
-        self,
-        *,
-        home: Path,
-        args: tuple[str, ...],
-    ) -> int:
+    def global_status(self, *, home: Path, args: tuple[str, ...]) -> int:
         """Render local and optionally remote agent execution status.
 
         Args:
@@ -2015,11 +2136,7 @@ class Cli:
             rows.extend(self._remote_status_rows(home=home))
         if json_mode:
             _ = stdout.write(
-                dumps(
-                    obj={"sessions": rows},
-                    separators=(",", ":"),
-                )
-                + "\n",
+                dumps(obj={"sessions": rows}, separators=(",", ":")) + "\n",
             )
             return 0
         self.print_global_status(rows=rows)
@@ -2168,11 +2285,7 @@ class Cli:
         )
 
     @classmethod
-    def _remote_status_rows(
-        cls,
-        *,
-        home: Path,
-    ) -> list[StatusRow]:
+    def _remote_status_rows(cls, *, home: Path) -> list[StatusRow]:
         """Build status rows for configured remote hosts.
 
         Args:
@@ -2187,15 +2300,8 @@ class Cli:
             repository=HostRepository(home=home),
         )
         for host, raw in aggregator.statuses():
-            payload: JsonValue = cls.parse_remote_payload(
-                raw=raw,
-            )
-            rows.extend(
-                cls.remote_payload_rows(
-                    host=host,
-                    payload=payload,
-                ),
-            )
+            payload: JsonValue = cls.parse_remote_payload(raw=raw)
+            rows.extend(cls.remote_payload_rows(host=host, payload=payload))
         return rows
 
     @classmethod
@@ -2230,14 +2336,12 @@ class Cli:
             "--expose",
             "--charter-authtoken",
             "--charter-alias",
+            "--multitunnel-config",
+            "--multitunnel-service",
         }:
-            _ = stderr.write(
-                f"Unknown --web option: {value}\n",
-            )
+            _ = stderr.write(f"Unknown --web option: {value}\n")
         elif option_index >= len(args):
-            _ = stderr.write(
-                f"Missing value for {value}.\n",
-            )
+            _ = stderr.write(f"Missing value for {value}.\n")
         elif value == "--host":
             result = (args[option_index], port, exposure)
         elif value == "--expose":
@@ -2254,16 +2358,94 @@ class Cli:
                 replace(exposure, ngrok_authtoken=args[option_index]),
             )
         elif value == "--charter-alias":
+            result = (host, port, replace(exposure, alias=args[option_index]))
+        elif value == "--multitunnel-config":
             result = (
                 host,
                 port,
-                replace(exposure, alias=args[option_index]),
+                replace(exposure, multitunnel_config=args[option_index]),
+            )
+        elif value == "--multitunnel-service":
+            result = (
+                host,
+                port,
+                replace(exposure, multitunnel_service=args[option_index]),
             )
         else:
             parsed_port: int | None = cls.parse_port(value=args[option_index])
             if parsed_port is not None:
                 result = (host, parsed_port, exposure)
         return result
+
+    @classmethod
+    def _history_line(cls, *, payload: str) -> str:
+        """Render one persisted command as a compact viewer line.
+
+        Args:
+            payload: JSON-encoded persisted command record.
+
+        Returns:
+            Formatted terminal line, or empty string for malformed records.
+
+        """
+        value: JsonValue = cast(typ="JsonValue", val=loads(s=payload))
+        if not isinstance(value, dict):
+            return ""
+        stamp: JsonValue = value.get("started_at", "")
+        command: JsonValue = value.get("command", "")
+        output: JsonValue = value.get("output", "")
+        time_text: str = stamp[11:19] if isinstance(stamp, str) else ""
+        command_text: str = (
+            cls.ansi_text(value=command) if isinstance(command, str) else ""
+        )
+        output_text: str = (
+            cls.ansi_text(value=output) if isinstance(output, str) else ""
+        )
+        line: str = (
+            f"\033[2m{time_text}\033[0m  "
+            f"\033[36m$\033[0m \033[1m{command_text}\033[0m"
+        )
+        return f"{line}\n{output_text}" if output_text else line
+
+    @staticmethod
+    def _remote_receiver_action(
+        *,
+        client: RemoteReceiverClient,
+        session_id: str,
+        values: list[str],
+    ) -> int | None:
+        """Perform one parsed receiver action.
+
+        Args:
+            client: Receiver tunnel operations implementation.
+            session_id: District session the action targets.
+            values: Remaining command-line words; consumed in place.
+
+        Returns:
+            The action exit status, or ``None`` when no receiver action
+            applies and dispatch should continue.
+
+        """
+        if "--host" in values:
+            position: int = values.index("--host")
+            if position + 1 >= len(values):
+                _ = stderr.write("district: --host needs a descriptor\n")
+                return 2
+            host: str = values[position + 1]
+            del values[position : position + 2]
+            _ = client.connect(session_id=session_id, host=host)
+            if values == ["--connect"]:
+                _ = stdout.write(f"Connected to district {session_id}\n")
+                return 0
+        elif not client.has(session_id=session_id):
+            return None
+        if "--connect" in values:
+            values.remove("--connect")
+        return (
+            client.execute(session_id=session_id, arguments=tuple(values))
+            if values
+            else client.shell(session_id=session_id)
+        )
 
     @staticmethod
     def _expose_option(
@@ -2340,28 +2522,17 @@ class Cli:
                 IntegrationHarness.synthetic_all(home=home)
                 if provider == "all"
                 else (
-                    IntegrationHarness.synthetic(
-                        home=home,
-                        provider=provider,
-                    ),
+                    IntegrationHarness.synthetic(home=home, provider=provider),
                 )
             )
         if mode == "concurrent":
             return IntegrationHarness.concurrency_matrix(home=home)
         if mode == "real" and len(args[1:]) == 1:
-            return (
-                IntegrationHarness.real(
-                    home=home,
-                    provider=args[1],
-                ),
-            )
+            return (IntegrationHarness.real(home=home, provider=args[1]),)
         return None
 
     @staticmethod
-    def _report_results(
-        *,
-        results: tuple[IntegrationResult, ...],
-    ) -> int:
+    def _report_results(*, results: tuple[IntegrationResult, ...]) -> int:
         """Print per-provider results and summarize the exit status.
 
         Args:
@@ -2373,9 +2544,7 @@ class Cli:
         """
         for result in results:
             status: str = "PASS" if result.passed else "FAIL"
-            _ = stdout.write(
-                f"{status} {result.provider}: {result.detail}\n",
-            )
+            _ = stdout.write(f"{status} {result.provider}: {result.detail}\n")
         return 0 if all(result.passed for result in results) else 1
 
     @staticmethod
@@ -2390,10 +2559,7 @@ class Cli:
 
         """
         return (
-            fullmatch(
-                pattern=r"[0-9a-f]{6}",
-                string=value,
-            )
+            fullmatch(pattern=r"(?:district-)?[0-9a-f]{6}", string=value)
             is not None
         )
 
@@ -2408,8 +2574,15 @@ class Cli:
             The resulting value.
 
         """
-        target: str = f"district://copy?{urlencode(query={'id': entry.id})}"
-        return f"\033]8;;{target}\033\\{entry.command}\033]8;;\033\\"
+        target: str = (
+            f"district://copy?{urlencode(query={'id': entry.address})}"
+        )
+        command: str = (
+            f"district {entry.address}"
+            if entry.reconnectable or entry.backend == "hook"
+            else "-"
+        )
+        return f"\033]8;;{target}\033\\{command}\033]8;;\033\\"
 
     @staticmethod
     def _print_status(*, entry: SessionEntry) -> None:
@@ -2481,9 +2654,7 @@ class Cli:
         """
         url: str | None = dashboard.running_url()
         if url is None:
-            _ = stdout.write(
-                "\033[2m●\033[0m Web server: stopped\n",
-            )
+            _ = stdout.write("\033[2m●\033[0m Web server: stopped\n")
             return 1
         _ = stdout.write(
             "\033[32m●\033[0m Web server: running  "
@@ -2510,9 +2681,7 @@ class Cli:
         """
         normalized: StatusRow = {}
         for key, value in row.items():
-            supported: StatusValue | None = status_value(
-                value=value,
-            )
+            supported: StatusValue | None = status_value(value=value)
             if supported is not None:
                 normalized[key] = supported
         normalized["host"] = host.name
@@ -2529,19 +2698,14 @@ class Cli:
 
         """
         if args[0] == "--exec":
-            return self.exec(
-                args=args[1:],
-                session_id=None,
-            )
+            return self.exec(args=args[1:], session_id=None)
         if args[0] in ("--send", "--send-key"):
             return self.send(
                 args=args[1:],
                 session_id=None,
                 key_mode=args[0] == "--send-key",
             )
-        _ = stderr.write(
-            f"Unknown district option: {args[0]}\n",
-        )
+        _ = stderr.write(f"Unknown district option: {args[0]}\n")
         return 2
 
     def _observation_inspection(
@@ -2594,20 +2758,11 @@ class Cli:
 
         """
         if args[:1] == ("--history",):
-            return self.history(
-                home=home,
-                filters=args[1:],
-            )
+            return self.history(home=home, filters=args[1:])
         if args[:1] == ("--events",):
-            return self.events(
-                home=home,
-                filters=args[1:],
-            )
+            return self.events(home=home, filters=args[1:])
         if args[:1] == ("--subscribe",):
-            return self.subscribe(
-                home=home,
-                once="--once" in args[1:],
-            )
+            return self.subscribe(home=home, once="--once" in args[1:])
         if args[:1] == ("--purge",):
             return self.purge(home=home)
         return (
@@ -2629,10 +2784,7 @@ class Cli:
 
         """
         home: Path = Path.home()
-        dashboard: WebDashboard = WebDashboard(
-            service=self.service,
-            home=home,
-        )
+        dashboard: WebDashboard = WebDashboard(service=self.service, home=home)
         startup: WebStartup = WebStartup(home=home)
         special: int | None = self.web_special(
             args=args,
@@ -2642,8 +2794,23 @@ class Cli:
         if special is not None:
             return special
         qr: bool = "--qr" in args
+        short: bool = "--short" in args
+        qr_session: str = ""
+        if "--qr-session" in args:
+            position: int = args.index("--qr-session")
+            if position + 1 >= len(args):
+                _ = stderr.write("district --web: --qr-session needs an ID\n")
+                return 2
+            qr_session = args[position + 1]
+            qr = True
+        stripped: tuple[str, ...] = tuple(
+            value
+            for position, value in enumerate(iterable=args)
+            if value not in {"--qr", "--short", "--qr-session"}
+            and not (position > 0 and args[position - 1] == "--qr-session")
+        )
         options: tuple[str, int, bool, Exposure] | None = self.web_options(
-            args=tuple(value for value in args if value != "--qr"),
+            args=stripped,
         )
         if options is None:
             return 2
@@ -2654,7 +2821,7 @@ class Cli:
                 port=port,
                 browser=browser and not qr,
                 exposure=exposure,
-                lan=qr,
+                pairing=WebPairing(lan=qr, short=short, session_id=qr_session),
             )
         except (ExposureError, PairingUnavailableError) as error:
             _ = stderr.write(f"district --web: {error}\n")
@@ -2683,10 +2850,7 @@ class Cli:
                 The resulting value.
 
             """
-            entries: tuple[
-                SessionEntry,
-                ...,
-            ] = self.service.list_entries()
+            entries: tuple[SessionEntry, ...] = self.service.list_entries()
             if not filters:
                 return entries
             return tuple(
@@ -2695,7 +2859,14 @@ class Cli:
                 if entry.id in filters or entry.agent.lower() in filters
             )
 
-        dashboard: WatchTui = WatchTui(fetch=fetch)
+        dashboard: WatchTui = WatchTui(
+            fetch=fetch,
+            observer_database=self.service.repository.database,
+            kill=lambda session_id: self.service.kill(session_id=session_id),
+            observer_lease_seconds=IdlePolicy.load(
+                home=self.service.repository.home,
+            ).observer_lease_seconds,
+        )
         if "--once" in args or not stdout.isatty():
             _ = stdout.write(dashboard.once() + "\n")
             return 0
@@ -2710,9 +2881,7 @@ class Cli:
         """
         rows: list[StatusRow] = []
         for entry in self.service.list_entries():
-            snapshot: SessionSnapshot = Monitor.snapshot(
-                entry=entry,
-            )
+            snapshot: SessionSnapshot = Monitor.snapshot(entry=entry)
             rows.append(
                 {
                     "host": entry.hostname or "local",

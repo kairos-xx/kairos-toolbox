@@ -68,9 +68,9 @@ jobs:
             echo "tag=$tag"
           } >> "$GITHUB_OUTPUT"
       - name: Install
-        run: python -m pip install -e tools/bowman -e tools/district pytest pytest-cov httpx ruff==0.15.22
+        run: python -m pip install -e tools/hook_shipyard -e tools/mcp_shipyard -e tools/bowman -e tools/charter -e tools/maire -e tools/qrpen -e tools/district pytest pytest-cov httpx ruff==0.15.22
       - name: Lint
-        run: ruff check tools/district tests/tools/district tests/conftest.py
+        run: ruff check tools/district tools/district_lite tests/tools/district tests/conftest.py
       - name: Test
         run: python -m pytest tests/tools/district -q
 
@@ -105,7 +105,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install
-        run: python -m pip install -e tools/bowman -e tools/district
+        run: python -m pip install -e tools/hook_shipyard -e tools/mcp_shipyard -e tools/bowman -e tools/charter -e tools/maire -e tools/qrpen -e tools/district
       - name: Build native artifacts
         run: >
           python -m tools.stationer
@@ -136,13 +136,24 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install
-        run: python -m pip install -e tools/bowman -e tools/district
+        run: python -m pip install -e tools/hook_shipyard -e tools/mcp_shipyard -e tools/bowman -e tools/charter -e tools/maire -e tools/qrpen -e tools/district
       - name: Build the pyz matrix
         run: >
           python -m tools.stationer
           --project ${{ needs.verify.outputs.directory }}
           --manifest ${{ needs.verify.outputs.directory }}/templates/stationer.toml
           --output dist --format pyz
+      - name: Build dependency-free District lite
+        shell: bash
+        run: |
+          mkdir -p dist/lite
+          python -m zipapp tools/district_lite \
+            --output "dist/lite/district-lite-${{ needs.verify.outputs.version }}.pyz" \
+            --python "/usr/bin/env python3" \
+            --compress
+          cp \
+            "dist/lite/district-lite-${{ needs.verify.outputs.version }}.pyz" \
+            dist/lite/district-lite.pyz
       - name: Keep only the archives
         shell: bash
         run: rm -f dist/BUILD.md dist/SHA256SUMS dist/artifacts.json

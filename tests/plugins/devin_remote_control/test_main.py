@@ -35,14 +35,7 @@ def test_load_installer() -> None:
     expect(actual=module.__name__.endswith("_install"), expected=True)
 
 
-@pytest.mark.parametrize(
-    "arglist",
-    [
-        ("--list",),
-        ("list",),
-        ("run", "list"),
-    ],
-)
+@pytest.mark.parametrize("arglist", [("--list",), ("list",), ("run", "list")])
 def test_main_list_variants(arglist: tuple[str, ...]) -> None:
     """Normalize supported list forms and execute the installer.
 

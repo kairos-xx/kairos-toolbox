@@ -116,10 +116,7 @@ def test_the_configured_backend_is_used(
     running: Charter = present(
         value=open_charter(
             port=8765,
-            settings=Settings(
-                backend="tunnl",
-                url_timeout_seconds=0.5,
-            ),
+            settings=Settings(backend="tunnl", url_timeout_seconds=0.5),
         ),
     )
     expect(actual=running.public_url, expected="https://xyz.tunnl.gg")
@@ -129,11 +126,7 @@ def test_the_configured_backend_is_used(
 def test_direct_needs_no_charter() -> None:
     """The ``direct`` backend exposes nothing."""
     expect(
-        actual=open_charter(
-            backend="direct",
-            port=1,
-            settings=Settings(),
-        ),
+        actual=open_charter(backend="direct", port=1, settings=Settings()),
         expected=None,
     )
 
@@ -141,11 +134,7 @@ def test_direct_needs_no_charter() -> None:
 def test_unknown_backend_is_an_error() -> None:
     """Only the documented backends are accepted."""
     with pytest.raises(expected_exception=CharterError, match="Unknown"):
-        _ = open_charter(
-            backend="carrier-pigeon",
-            port=1,
-            settings=Settings(),
-        )
+        _ = open_charter(backend="carrier-pigeon", port=1, settings=Settings())
 
 
 @pytest.mark.parametrize(
@@ -174,11 +163,7 @@ def test_backends_require_their_tools(
     spawned: Spawned = Spawned()
     monkeypatch.setattr(target=backends, name="Popen", value=spawned)
     with pytest.raises(expected_exception=CharterError, match="requires"):
-        _ = open_charter(
-            backend=backend,
-            port=1,
-            settings=Settings(),
-        )
+        _ = open_charter(backend=backend, port=1, settings=Settings())
     expect(actual=spawned.commands, expected=[])
 
 
@@ -252,21 +237,11 @@ def test_ngrok_reads_the_https_endpoint_from_its_local_api(
         ],
     )
     monkeypatch.setattr(target=backends, name="Popen", value=spawned)
-    monkeypatch.setattr(
-        target=backends,
-        name="http_request",
-        value=answers,
-    )
+    monkeypatch.setattr(target=backends, name="http_request", value=answers)
     token: str = token_hex(nbytes=8)
-    charter: Charter = start_ngrok(
-        port=9000,
-        settings=_settings(token=token),
-    )
+    charter: Charter = start_ngrok(port=9000, settings=_settings(token=token))
     expect(actual=charter.public_url, expected="https://abc.ngrok.app")
-    expect(
-        actual=spawned.environments[0]["NGROK_AUTHTOKEN"],
-        expected=token,
-    )
+    expect(actual=spawned.environments[0]["NGROK_AUTHTOKEN"], expected=token)
     check(condition="9000" in spawned.commands[0], reason="port passed")
 
 
@@ -374,10 +349,7 @@ def test_ngrok_install_failures_are_reported(
         message: Text the error must contain.
 
     """
-    patch_tools(
-        monkeypatch=monkeypatch,
-        tools={"brew"} if has_brew else set(),
-    )
+    patch_tools(monkeypatch=monkeypatch, tools={"brew"} if has_brew else set())
     monkeypatch.setattr(
         target=backends,
         name="system",
@@ -441,21 +413,13 @@ def test_linux_ngrok_is_downloaded_for_the_architecture(
     """
     patch_tools(monkeypatch=monkeypatch, tools=set())
     answers: Answers = Answers(answers=[_tarball()])
-    monkeypatch.setattr(
-        target=backends,
-        name="system",
-        value=lambda: "Linux",
-    )
+    monkeypatch.setattr(target=backends, name="system", value=lambda: "Linux")
     monkeypatch.setattr(
         target=backends,
         name="machine",
         value=lambda: "aarch64",
     )
-    monkeypatch.setattr(
-        target=backends,
-        name="http_request",
-        value=answers,
-    )
+    monkeypatch.setattr(target=backends, name="http_request", value=answers)
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
     monkeypatch.setenv(name="USERPROFILE", value=str(object=tmp_path))
     installed: Path = install_ngrok(settings=Settings())
@@ -479,11 +443,7 @@ def test_linux_ngrok_rejects_unknown_architectures_and_bad_downloads(
 
     """
     patch_tools(monkeypatch=monkeypatch, tools=set())
-    monkeypatch.setattr(
-        target=backends,
-        name="system",
-        value=lambda: "Linux",
-    )
+    monkeypatch.setattr(target=backends, name="system", value=lambda: "Linux")
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
     monkeypatch.setenv(name="USERPROFILE", value=str(object=tmp_path))
     monkeypatch.setattr(
@@ -538,23 +498,12 @@ def test_ngrok_url_requires_a_charter_list(
             dumps(obj={"tunnels": {"bad": True}}).encode(),
             dumps(obj={"tunnels": ["not-a-dict"]}).encode(),
             dumps(
-                obj={
-                    "tunnels": [
-                        {"public_url": "https://good.ngrok.app"},
-                    ],
-                },
+                obj={"tunnels": [{"public_url": "https://good.ngrok.app"}]},
             ).encode(),
         ],
     )
-    monkeypatch.setattr(
-        target=backends,
-        name="http_request",
-        value=answers,
-    )
-    charter: Charter = start_ngrok(
-        port=1,
-        settings=_SettingsFactory.fast(),
-    )
+    monkeypatch.setattr(target=backends, name="http_request", value=answers)
+    charter: Charter = start_ngrok(port=1, settings=_SettingsFactory.fast())
     expect(actual=charter.public_url, expected="https://good.ngrok.app")
 
 
@@ -580,7 +529,5 @@ def test_backend_names_match_the_constants() -> None:
     """The public constants list every implemented backend."""
     expect(
         actual=CharterConstants.backends,
-        expected=frozenset(
-            {"direct", "ngrok", "pinggy", "tunnl", "runlocal"},
-        ),
+        expected=frozenset({"direct", "ngrok", "pinggy", "tunnl", "runlocal"}),
     )

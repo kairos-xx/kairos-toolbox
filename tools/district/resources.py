@@ -296,9 +296,7 @@ class ResourceCollector:
 
     """
 
-    socket_kinds: Final[frozenset[str]] = frozenset(
-        {"LISTEN", "ESTABLISHED"},
-    )
+    socket_kinds: Final[frozenset[str]] = frozenset({"LISTEN", "ESTABLISHED"})
 
     @classmethod
     def collect(cls, *, entry: SessionEntry) -> ResourceSnapshot:
@@ -362,11 +360,7 @@ class ResourceCollector:
         )
 
     @classmethod
-    def process_resource(
-        cls,
-        *,
-        process: ProcessProtocol,
-    ) -> ProcessResource:
+    def process_resource(cls, *, process: ProcessProtocol) -> ProcessResource:
         """Collect resource information for one process.
 
         Args:
@@ -402,12 +396,8 @@ class ResourceCollector:
             sockets: list[NetworkConnection] = process.net_connections(
                 kind="inet",
             )
-            connections: tuple[str, ...] = cls.connections(
-                sockets=sockets,
-            )
-            ports: tuple[int, ...] = cls.listening_ports(
-                sockets=sockets,
-            )
+            connections: tuple[str, ...] = cls.connections(sockets=sockets)
+            ports: tuple[int, ...] = cls.listening_ports(sockets=sockets)
             command_parts: list[str] = process.cmdline()
             return ProcessResource(
                 pid=process.pid,
@@ -522,7 +512,6 @@ class ResourceCollector:
                 ),
                 check=False,
                 capture_output=True,
-                text=True,
             )
         except OSError:
             return entry.pid

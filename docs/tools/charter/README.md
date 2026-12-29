@@ -7,7 +7,7 @@
 
 ### Files
 
-- [`DOCS.md`](DOCS.md) — `tools.charter` exposes a local TCP port through a managed public endpoint. It is a deliberately small, dependency-free package: five backends (`direct`, `ngrok`, `pinggy`, `tunnl`, `runlocal`), one layered settings system, one process lifecycle model, and one anonymous URL shortener — usable identically from the `charter` CLI and from Python.
+- [`DOCS.md`](DOCS.md) — `tools.charter` exposes a local TCP port through a managed public endpoint. The core is a deliberately small, dependency-free package: five backends (`direct`, `ngrok`, `pinggy`, `tunnl`, `runlocal`), one layered settings system, one process lifecycle model, and one anonymous URL shortener — usable identically from the `charter` CLI and from Python.
 
 ### Subdirectories
 

@@ -88,17 +88,13 @@ def test_executable_policy_authorizes_by_digest(tmp_path: Path) -> None:
     other.write_bytes(data=b"other")
     policy: ExecutablePolicy = ExecutablePolicy(
         allowed_paths=frozenset({other}),
-        allowed_sha256=frozenset(
-            {ExecutablePolicy.digest(path=executable)},
-        ),
+        allowed_sha256=frozenset({ExecutablePolicy.digest(path=executable)}),
     )
     policy.authorize(caller=CallerInfo(executable=str(object=executable)))
     forbidden: Path = tmp_path / "forbidden"
     forbidden.write_bytes(data=b"forbidden")
     with pytest.raises(expected_exception=AuthorizationError):
-        policy.authorize(
-            caller=CallerInfo(executable=str(object=forbidden)),
-        )
+        policy.authorize(caller=CallerInfo(executable=str(object=forbidden)))
 
 
 def test_keyring_load_from_environment() -> None:
@@ -128,10 +124,7 @@ def test_keyring_load_generates_and_reloads(tmp_path: Path) -> None:
         condition=key_path.is_file(),
         reason="missing key files must be generated",
     )
-    expect(
-        actual=len(key_path.read_text().strip()),
-        expected=key_text_length,
-    )
+    expect(actual=len(key_path.read_text().strip()), expected=key_text_length)
     second: KeyRing = KeyRing.load(path=key_path)
     first_key: SigningKey | None = first.get()
     second_key: SigningKey | None = second.get()
@@ -140,10 +133,7 @@ def test_keyring_load_generates_and_reloads(tmp_path: Path) -> None:
         reason="reloaded rings must have an active key",
     )
     if first_key is not None and second_key is not None:
-        expect(
-            actual=second_key.material,
-            expected=first_key.material,
-        )
+        expect(actual=second_key.material, expected=first_key.material)
 
 
 def test_keyring_sign_verify_and_revoke_edges() -> None:

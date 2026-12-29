@@ -36,15 +36,9 @@ def _result() -> CommandResult:
 
 def test_command_validation() -> None:
     """Reject an empty command remainder."""
-    with pytest.raises(
-        expected_exception=ValueError,
-        match="command",
-    ):
+    with pytest.raises(expected_exception=ValueError, match="command"):
         command_vector(values=["--"])
-    expect(
-        actual=command_vector(values=["--", "tool"]),
-        expected=("tool",),
-    )
+    expect(actual=command_vector(values=["--", "tool"]), expected=("tool",))
 
 
 def test_local_cli() -> None:
@@ -79,20 +73,12 @@ def test_docker_inventory_cli() -> None:
         inventory.images.return_value = (image,)
         inventory.containers.return_value = (container,)
         inventory.inspect.return_value = {"Id": "cid"}
+        expect(actual=main(arguments=("docker", "images")), expected=0)
         expect(
-            actual=main(arguments=("docker", "images")),
+            actual=main(arguments=("docker", "containers", "--running")),
             expected=0,
         )
-        expect(
-            actual=main(
-                arguments=("docker", "containers", "--running"),
-            ),
-            expected=0,
-        )
-        expect(
-            actual=main(arguments=("docker", "inspect", "cid")),
-            expected=0,
-        )
+        expect(actual=main(arguments=("docker", "inspect", "cid")), expected=0)
 
 
 def test_docker_run_exec_and_copy_cli(tmp_path: Path) -> None:
@@ -109,21 +95,12 @@ def test_docker_run_exec_and_copy_cli(tmp_path: Path) -> None:
         runner.run.return_value = _result()
         expect(
             actual=main(
-                arguments=(
-                    "docker",
-                    "run",
-                    "--image",
-                    "img",
-                    "--",
-                    "tool",
-                ),
+                arguments=("docker", "run", "--image", "img", "--", "tool"),
             ),
             expected=0,
         )
         expect(
-            actual=main(
-                arguments=("docker", "exec", "cid", "--", "tool"),
-            ),
+            actual=main(arguments=("docker", "exec", "cid", "--", "tool")),
             expected=0,
         )
         expect(
@@ -190,22 +167,14 @@ def test_qemu_inventory_attach_and_copy_cli(tmp_path: Path) -> None:
         inventory.processes.return_value = (process,)
         vm: MagicMock = vm_cls.return_value.__enter__.return_value
         vm.run.return_value = _result()
-        expect(
-            actual=main(arguments=("qemu", "images", ".")),
-            expected=0,
-        )
+        expect(actual=main(arguments=("qemu", "images", ".")), expected=0)
         expect(
             actual=main(arguments=("qemu", "image", "vm.qcow2")),
             expected=0,
         )
+        expect(actual=main(arguments=("qemu", "processes")), expected=0)
         expect(
-            actual=main(arguments=("qemu", "processes")),
-            expected=0,
-        )
-        expect(
-            actual=main(
-                arguments=("qemu", "attach", *ssh, "--", "tool"),
-            ),
+            actual=main(arguments=("qemu", "attach", *ssh, "--", "tool")),
             expected=0,
         )
         expect(
@@ -260,10 +229,7 @@ def test_registry_cli(tmp_path: Path) -> None:
     )
     expect(actual=main(arguments=register), expected=0)
     expect(actual=main(arguments=(*common, "list")), expected=0)
-    expect(
-        actual=main(arguments=(*common, "details", "vm")),
-        expected=0,
-    )
+    expect(actual=main(arguments=(*common, "details", "vm")), expected=0)
     with patch(target="tools.conjure.registry.QemuVm") as vm_cls:
         runner: MagicMock = vm_cls.return_value.__enter__.return_value
         runner.run.return_value = _result()
@@ -297,10 +263,7 @@ def test_registry_cli(tmp_path: Path) -> None:
             ),
             expected=0,
         )
-    expect(
-        actual=main(arguments=(*common, "remove", "vm")),
-        expected=0,
-    )
+    expect(actual=main(arguments=(*common, "remove", "vm")), expected=0)
 
 
 def test_cli_error_is_exit_one() -> None:
@@ -310,8 +273,6 @@ def test_cli_error_is_exit_one() -> None:
         side_effect=ValueError("bad"),
     ):
         expect(
-            actual=main(
-                arguments=("--json", "local", "run", "--", "tool"),
-            ),
+            actual=main(arguments=("--json", "local", "run", "--", "tool")),
             expected=1,
         )

@@ -1,6 +1,7 @@
 [build-system]
 requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+build-backend = "build_backend"
+backend-path = ["."]
 
 [project]
 name = "district"
@@ -11,10 +12,17 @@ requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Joao Lopes" }]
 dependencies = [
+    "mcp-shipyard>=0.2.0.dev0",
+    "hook-shipyard>=0.1.0",
     "bowman>=0.1",
+    "charter>=0.1",
+    "local-access>=0.1",
     "fastapi>=0.115",
+    "maire>=0.1",
     "psutil>=7.0",
+    "qrpen>=1.0",
     "uvicorn>=0.34",
+    "webauthn>=2.2,<3",
     "websockets>=13",
 ]
 
@@ -22,27 +30,59 @@ dependencies = [
 district = "district.cli:main"
 bowm = "district.url_handler:main"
 
+[project.optional-dependencies]
+mcp-host = ["mcp-shipyard>=0.1.0"]
+
 [tool.setuptools]
-package-dir = {"district" = "."}
-packages = ["district"]
+package-dir = {"district" = ".", "hook" = "../../hook", "mcp" = "../../mcp"}
+packages = ["district", "hook", "hook.tools", "hook.tools.district", "mcp", "mcp.tools", "mcp.tools.district"]
 include-package-data = true
 
 [tool.distutils.bdist_wheel]
-bdist-dir = "../../.build-cache/district/bdist"
+bdist-dir = "../../artifacts/hook/tools/district/bdist"
+
+[tool.distutils.build]
+build-base = "../../artifacts/hook/tools/district/build"
 
 [tool.setuptools.dynamic]
 version = { attr = "district.__version__" }
 
 [tool.setuptools.package-data]
-district = ["web/*", "web/js/*", "web/css/*"]
+"mcp.tools.district" = ["templates/*.tmd"]
+"hook.tools.district" = ["templates/*.tmd", "templates/*.toml"]
+district = [
+    "templates/*",
+    "web/*",
+    "web/css/*",
+    "web/fonts/*",
+    "web/js/*",
+    "web/js/activity/*",
+    "web/monitor/*",
+    "web/monitor/css/*",
+    "web/monitor/fonts/*",
+    "web/monitor/resources/*",
+    "web/monitor/js/*",
+    "web/monitor/js/mcp/*",
+    "web/monitor/js/hooks/*",
+    "web/monitor/js/workbench/*",
+]
 
 # Optional public exposure of `district --web` through a tools.charter backend.
-# Backend mechanics (executables, timeouts, shortener) live in [tool.charter].
+# Backend mechanics (executables, timeouts, shortener) and these exposure
+# keys live together in [tool.charter].
 # The same keys are accepted on the CLI as --expose, --charter-authtoken,
 # --charter-alias and --charter-short, and through the Python API as the
 # district.exposure.Exposure dataclass.
-[tool.district.charter]
+[tool.charter]
 # backend = "direct"          # direct | ngrok | pinggy | tunnl | runlocal
-# ngrok_authtoken = "…"       # or set NGROK_AUTHTOKEN / [tool.charter]
+# ngrok_authtoken = "…"       # or set NGROK_AUTHTOKEN
 # shorten = false             # shorten the public URL
 # alias = "district"              # requested short-link alias
+
+# Close unattended sessions after a continuous period with no command/output
+# activity, no process-tree changes, and no human observer lease. CLI settings
+# written by --idle-close/--no-idle-close override these project defaults.
+[tool.district.lifecycle]
+enabled = true
+timeout_hours = 12
+observer_lease_seconds = 15

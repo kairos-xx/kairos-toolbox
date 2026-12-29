@@ -287,3 +287,16 @@ npm run package
 `tools/check.mjs` syntax-checks owned JavaScript and enforces project structural
 web rules. `AGENTS.md` contains the complete canonical engineering standard used
 for final review.
+
+## Package selection and freshness
+
+`python3 install.py --package-only` builds without installing. Archives live in
+`artifacts/plugins/devin_remote_control/` at repository root. Installation
+automatically selects an existing VSIX there; use `--package /path/file.vsix`
+to select one explicitly. When source is available, the installer compares
+content hashes, builder identity and packaged runtime bytes. Automatically
+selected stale packages are rebuilt; an explicitly selected stale package is
+refused. Without source, freshness is reported as unverified. Installing a
+VSIX requires the selected editor CLI. Source-directory installation remains
+available when no package exists. Package building requires Python 3.13+.
+

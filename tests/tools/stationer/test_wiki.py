@@ -47,12 +47,7 @@ class GitRunner:
         self.dirty: Final[bool] = dirty
         self.checkout_files: tuple[str, ...] = ()
 
-    def run(
-        self,
-        *,
-        command: tuple[str, ...],
-        cwd: Path,
-    ) -> CommandResult:
+    def run(self, *, command: tuple[str, ...], cwd: Path) -> CommandResult:
         """Record the command and fabricate clone/status output.
 
         Args:
@@ -76,9 +71,7 @@ class GitRunner:
             stale.mkdir()
             _ = (stale / "x.md").write_text(data="x\n", encoding="utf-8")
         if command[1:] == ("status", "--porcelain"):
-            self.checkout_files = tuple(
-                sorted(p.name for p in cwd.iterdir()),
-            )
+            self.checkout_files = tuple(sorted(p.name for p in cwd.iterdir()))
         dirty: bool = self.dirty and command[1:] == ("status", "--porcelain")
         return CommandResult(
             command=command,
@@ -180,10 +173,7 @@ def test_publish_commits_and_pushes_changes(tmp_path: Path) -> None:
         ],
     )
     clone: tuple[str, ...] = runner.commands[0]
-    expect(
-        actual=clone[2],
-        expected="https://github.com/octo/demo.wiki.git",
-    )
+    expect(actual=clone[2], expected="https://github.com/octo/demo.wiki.git")
     commit: tuple[str, ...] = runner.commands[5]
     check(
         condition="docs: update GitHub Wiki" in commit,
@@ -225,10 +215,7 @@ def test_publish_dry_run_never_commits(tmp_path: Path) -> None:
     ).publish()
     expect(actual=changed, expected=True)
     kinds: list[str] = [command[1] for command in runner.commands]
-    expect(
-        actual=kinds,
-        expected=["clone", "status", "status", "diff"],
-    )
+    expect(actual=kinds, expected=["clone", "status", "status", "diff"])
 
 
 def test_publish_requires_the_wiki_directory(tmp_path: Path) -> None:
@@ -282,11 +269,7 @@ def test_command_failures_become_wiki_errors(tmp_path: Path) -> None:
         """Fail every command like a real runner would."""
 
         @staticmethod
-        def run(
-            *,
-            command: tuple[str, ...],
-            cwd: Path,
-        ) -> CommandResult:
+        def run(*, command: tuple[str, ...], cwd: Path) -> CommandResult:
             """Raise like ``SubprocessRunner`` does on failure.
 
             Args:
@@ -304,10 +287,7 @@ def test_command_failures_become_wiki_errors(tmp_path: Path) -> None:
             msg: str = "Command failed (128): git clone"
             raise RuntimeError(msg)
 
-    with pytest.raises(
-        expected_exception=WikiPublishError,
-        match="git clone",
-    ):
+    with pytest.raises(expected_exception=WikiPublishError, match="git clone"):
         _ = WikiPublisher(
             repository="octo/demo",
             wiki_directory=_wiki(root=tmp_path),
@@ -330,17 +310,9 @@ def test_main_reports_failures_as_exit_one(
     """
     stream: StringIO = StringIO()
     module: ModuleType = import_module(name="tools.stationer.wiki")
-    monkeypatch.setattr(
-        target=module,
-        name="sys_stderr",
-        value=stream,
-    )
+    monkeypatch.setattr(target=module, name="sys_stderr", value=stream)
     status: int = main(
-        arguments=(
-            "octo/demo",
-            "--wiki",
-            str(object=tmp_path / "missing"),
-        ),
+        arguments=("octo/demo", "--wiki", str(object=tmp_path / "missing")),
     )
     expect(actual=status, expected=1)
     check(

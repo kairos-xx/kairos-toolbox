@@ -125,8 +125,7 @@ class StaticOAuthValidator:
         if validated is None or not validated.valid:
             msg: str = "Invalid or expired OAuth token."
             raise AuthenticationError(msg)
-        missing: frozenset[str] = required_scopes - validated.scopes
-        if missing:
+        if missing := required_scopes - validated.scopes:
             raise AuthorizationError(
                 "Missing OAuth scopes: " + ", ".join(sorted(missing)),
             )
@@ -173,8 +172,7 @@ class AuthorizationPolicy:
                 "Missing capabilities: "
                 + ", ".join(sorted(missing_capabilities)),
             )
-        missing_scopes: frozenset[str] = self.scopes - security.scopes
-        if missing_scopes:
+        if missing_scopes := self.scopes - security.scopes:
             raise AuthorizationError(
                 "Missing scopes: " + ", ".join(sorted(missing_scopes)),
             )

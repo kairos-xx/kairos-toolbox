@@ -44,7 +44,7 @@ class CharterConstants:
         "arm64": "arm64",
     }
     shortener: Final[str] = "https://shrtr.top/api/v1/shorten"
-    url_timeout: Final[float] = 20.0
+    url_timeout: Final[float] = 45.0
     ngrok_timeout: Final[float] = 15.0
     stop_timeout: Final[float] = 5.0
 

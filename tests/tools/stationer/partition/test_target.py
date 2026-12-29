@@ -4,11 +4,7 @@
 from __future__ import annotations
 
 import pytest
-from stationer.partition.target import (
-    Platform,
-    host_platform,
-    release_tag,
-)
+from stationer.partition.target import Platform, host_platform, release_tag
 
 from tests.tools.stationer.helpers import expect
 

@@ -5,68 +5,72 @@
 | | |
 | --- | --- |
 | Project | district 1.0.1 |
-| Commit | `97c8797` |
-| Generated | 2026-10-25T00:05:28Z |
+| Commit | `95c9984` |
+| Generated | 2026-10-25T00:42:01Z |
 | Generated on | macOS-26.3.2-arm64-arm-64bit-Mach-O · Python 3.13.9 |
 
 ## Executables and installers
 
 | Platform | Architecture | ABI | Executable | Installer | Built | Duration |
 | --- | --- | --- | --- | --- | --- | --- |
-| linux | amd64 | glibc | `linux/amd64/glibc/district/pyinstaller/district-1.0.1-linux-amd64` | `linux/amd64/glibc/district/installer/district_1.0.1_amd64.deb` | 2026-10-25T00:00:11Z | 58.0 s |
-| linux | amd64 | musl | `linux/amd64/musl/district/pyinstaller/district-1.0.1-linux-amd64-musl` | `linux/amd64/musl/district/installer/district-1.0.1-linux-amd64-musl.apk` | 2026-10-25T00:00:11Z | 46.7 s |
-| linux | arm64 | glibc | `linux/arm64/glibc/district/pyinstaller/district-1.0.1-linux-arm64` | `linux/arm64/glibc/district/installer/district_1.0.1_arm64.deb` | 2026-10-25T00:00:11Z | 38.7 s |
-| linux | arm64 | musl | `linux/arm64/musl/district/pyinstaller/district-1.0.1-linux-arm64-musl` | `linux/arm64/musl/district/installer/district-1.0.1-linux-arm64-musl.apk` | 2026-10-25T00:00:11Z | 33.0 s |
-| macos | amd64 | native | `macos/amd64/native/district/pyinstaller/district-1.0.1-macos-amd64` | `macos/amd64/native/district/installer/district-1.0.1-macos-amd64.pkg` | 2026-10-25T00:00:11Z | 27.2 s |
-| macos | arm64 | native | `macos/arm64/native/district/pyinstaller/district-1.0.1-macos-arm64` | `macos/arm64/native/district/installer/district-1.0.1-macos-arm64.pkg` | 2026-10-25T00:00:11Z | 22.2 s |
-| windows | arm64 | native | `windows/arm64/native/district/pyinstaller/district-1.0.1-windows-arm64.exe` | `windows/arm64/native/district/installer/district-1.0.1-windows-arm64-setup.exe` | 2026-10-25T00:05:28Z | 273.6 s |
+| linux | amd64 | glibc | `bin/linux/amd64/glibc/tools/district/pyinstaller/district-1.0.1-linux-amd64` | `bin/linux/amd64/glibc/tools/district/installer/district_1.0.1_amd64.deb` | 2026-10-25T00:22:11Z | 63.6 s |
+| linux | amd64 | musl | `bin/linux/amd64/musl/tools/district/pyinstaller/district-1.0.1-linux-amd64-musl` | `bin/linux/amd64/musl/tools/district/installer/district-1.0.1-linux-amd64-musl.apk` | 2026-10-25T00:22:11Z | 49.7 s |
+| linux | arm64 | glibc | `bin/linux/arm64/glibc/tools/district/pyinstaller/district-1.0.1-linux-arm64` | `bin/linux/arm64/glibc/tools/district/installer/district_1.0.1_arm64.deb` | 2026-10-25T00:22:11Z | 99.4 s |
+| linux | arm64 | musl | `bin/linux/arm64/musl/tools/district/pyinstaller/district-1.0.1-linux-arm64-musl` | `bin/linux/arm64/musl/tools/district/installer/district-1.0.1-linux-arm64-musl.apk` | 2026-10-25T00:22:11Z | 35.3 s |
+| macos | amd64 | native | `bin/macos/amd64/native/tools/district/pyinstaller/district-1.0.1-macos-amd64` | `bin/macos/amd64/native/tools/district/installer/district-1.0.1-macos-amd64.pkg` | 2026-10-25T00:22:11Z | 26.7 s |
+| macos | arm64 | native | `bin/macos/arm64/native/tools/district/pyinstaller/district-1.0.1-macos-arm64` | `bin/macos/arm64/native/tools/district/installer/district-1.0.1-macos-arm64.pkg` | 2026-10-25T00:22:11Z | 25.2 s |
+| windows | amd64 | native | `bin/windows/amd64/native/tools/district/pyinstaller/district-1.0.1-windows-amd64.exe` | `bin/windows/amd64/native/tools/district/installer/district-1.0.1-windows-amd64-setup.exe` | 2026-10-25T00:42:01Z | 380.7 s |
+| windows | arm64 | native | `bin/windows/arm64/native/tools/district/pyinstaller/district-1.0.1-windows-arm64.exe` | `bin/windows/arm64/native/tools/district/installer/district-1.0.1-windows-arm64-setup.exe` | 2026-10-25T00:27:16Z | 257.0 s |
 
 ## Archives (`.pyz`)
 
 | File | Size | Built |
 | --- | ---: | --- |
-| `linux/amd64/glibc/district/pyz/district-1.0.1-linux-amd64-glibc.pyz` | 4145436 bytes | 2026-10-25T00:00:36Z |
-| `linux/amd64/musl/district/pyz/district-1.0.1-linux-amd64-musl.pyz` | 4446620 bytes | 2026-10-25T00:00:40Z |
-| `linux/arm64/glibc/district/pyz/district-1.0.1-linux-arm64-glibc.pyz` | 4011410 bytes | 2026-10-25T00:00:27Z |
-| `linux/arm64/musl/district/pyz/district-1.0.1-linux-arm64-musl.pyz` | 4232038 bytes | 2026-10-25T00:00:31Z |
-| `macos/amd64/native/district/pyz/district-1.0.1-macos-amd64.pyz` | 4178240 bytes | 2026-10-25T00:00:22Z |
-| `macos/arm64/native/district/pyz/district-1.0.1-macos-arm64.pyz` | 3952789 bytes | 2026-10-25T00:00:16Z |
-| `windows/amd64/native/district/pyz/district-1.0.1-windows-amd64.pyz` | 4108666 bytes | 2026-10-25T00:00:50Z |
-| `windows/arm64/native/district/pyz/district-1.0.1-windows-arm64.pyz` | 4086181 bytes | 2026-10-25T00:05:19Z |
+| `bin/linux/amd64/glibc/tools/district/pyz/district-1.0.1-linux-amd64-glibc.pyz` | 4145433 bytes | 2026-10-25T00:22:38Z |
+| `bin/linux/amd64/musl/tools/district/pyz/district-1.0.1-linux-amd64-musl.pyz` | 4446623 bytes | 2026-10-25T00:22:43Z |
+| `bin/linux/arm64/glibc/tools/district/pyz/district-1.0.1-linux-arm64-glibc.pyz` | 4011407 bytes | 2026-10-25T00:22:28Z |
+| `bin/linux/arm64/musl/tools/district/pyz/district-1.0.1-linux-arm64-musl.pyz` | 4232043 bytes | 2026-10-25T00:22:33Z |
+| `bin/macos/amd64/native/tools/district/pyz/district-1.0.1-macos-amd64.pyz` | 4178233 bytes | 2026-10-25T00:22:23Z |
+| `bin/macos/arm64/native/tools/district/pyz/district-1.0.1-macos-arm64.pyz` | 3952794 bytes | 2026-10-25T00:22:16Z |
+| `bin/windows/amd64/native/tools/district/pyz/district-1.0.1-windows-amd64.pyz` | 4108597 bytes | 2026-10-25T00:41:50Z |
+| `bin/windows/arm64/native/tools/district/pyz/district-1.0.1-windows-arm64.pyz` | 4086181 bytes | 2026-10-25T00:27:05Z |
 
 ## SHA-256
 
 Run from this directory: `shasum -a 256 -c SHA256SUMS`.
 
 ```text
-d04ac9b9937c07425bc24a01287fb8a62a31b38cd96d83aa58bca3a6f96f519a  linux/amd64/glibc/district/pyinstaller/district-1.0.1-linux-amd64
-5820747217f2325e0b3b3dbf8592b912399ba04f00b99cf56245438c257487fc  linux/amd64/glibc/district/installer/district_1.0.1_amd64.deb
-874f541a2332f308e4de4d6d6822d828347d3e4380a122339544e75fa81dd5c2  linux/amd64/musl/district/pyinstaller/district-1.0.1-linux-amd64-musl
-6d15ad55ab8af3c6b96f599667a369d93497abdf0513a0a0cfc1460cb2fbb5a0  linux/amd64/musl/district/installer/district-1.0.1-linux-amd64-musl.apk
-8739378036d4b1e3c1c55427018dcfba5dece84f4c243e05a55c8bf5793c973f  linux/arm64/glibc/district/pyinstaller/district-1.0.1-linux-arm64
-96bec7863de6377527fda5f2614bd834427e49afa5ca58e33fb7ada0951cf8b3  linux/arm64/glibc/district/installer/district_1.0.1_arm64.deb
-1859a5fbafb3a9a90d0ea1866cebb665fa752da763263bf1eec531065faac64d  linux/arm64/musl/district/pyinstaller/district-1.0.1-linux-arm64-musl
-f50d4fe7b73f96b1d83c2ef346caa6a344b33204d38067e5f87c9f3dbb6190b2  linux/arm64/musl/district/installer/district-1.0.1-linux-arm64-musl.apk
-539bbd46e36c325f926429e1be426b3d7ab476cc361432708e47a4ef604043f1  macos/amd64/native/district/pyinstaller/district-1.0.1-macos-amd64
-725f4722fd4875881bbfaead65b870f287c51c24b043a9cefb4c1949b6259ef5  macos/amd64/native/district/installer/district-1.0.1-macos-amd64.pkg
-14c6bd082cdf15a52d93d3f63931c76063a59f8ac4033ed1195e9403c9ff96f2  macos/arm64/native/district/pyinstaller/district-1.0.1-macos-arm64
-2ebde0b3555de78f04e2f1c979c23753d75742f3dc3e707015e1e7781776d4c2  macos/arm64/native/district/installer/district-1.0.1-macos-arm64.pkg
-cc92a3dc35efa15909f4bc89b41611e744c83c625b6ba40a3a740a3ed93f9acf  windows/arm64/native/district/pyinstaller/district-1.0.1-windows-arm64.exe
-1055e40210161e81cdfad09fea2e828e8eabb58114854ffb351aae1d69944eaa  windows/arm64/native/district/installer/district-1.0.1-windows-arm64-setup.exe
-84bd0d3c4585bd75e2727c5a86c7492d0adb5cead5a8f32f7f0fab86f37fc6b3  linux/amd64/glibc/district/pyz/district-1.0.1-linux-amd64-glibc.pyz
-05c8b13ca8cdfa7a08ff2f7e44beb73d64a285e66b91ac4d78b8aae339ccc2e6  linux/amd64/musl/district/pyz/district-1.0.1-linux-amd64-musl.pyz
-ac72b5ffe1a73a7e2cd8d67038bd43674395527231a25c459bbb64cbd02d9424  linux/arm64/glibc/district/pyz/district-1.0.1-linux-arm64-glibc.pyz
-af431de197b51e7be2d05a56cd5af2f6c0121d57a1f1fc9841a81354ea8d19a2  linux/arm64/musl/district/pyz/district-1.0.1-linux-arm64-musl.pyz
-3f4d55abf186f627137479a71aca2ba9bfbe1c6448a01e777d9c2d26ed6f2c88  macos/amd64/native/district/pyz/district-1.0.1-macos-amd64.pyz
-1b99f312b9a2b715d53c507338dd3451eec046419dbcd0d5bd8e32772b155d62  macos/arm64/native/district/pyz/district-1.0.1-macos-arm64.pyz
-02fce8a67d393fbc54820daaaffc54f07f13d57772fce6922449eec94f2632e6  windows/amd64/native/district/pyz/district-1.0.1-windows-amd64.pyz
-a2369921c6de4fb35ea782f22e0cf520c647617efbccd8cbeba40765354c727e  windows/arm64/native/district/pyz/district-1.0.1-windows-arm64.pyz
+e8930645d7bb5558555dc39a14950db04cc4d9e03b0e33c9c507821cac9939ae  bin/linux/amd64/glibc/tools/district/pyinstaller/district-1.0.1-linux-amd64
+441b20ca474740d55ec938c2fd59f831bb2fabb2e0f65f17c2307af5fa2cedee  bin/linux/amd64/glibc/tools/district/installer/district_1.0.1_amd64.deb
+2baf41babc1a6b996319fad539ca1ddb05c8bb9bf52c2c13a8142258dc5c9bb2  bin/linux/amd64/musl/tools/district/pyinstaller/district-1.0.1-linux-amd64-musl
+6d15ad55ab8af3c6b96f599667a369d93497abdf0513a0a0cfc1460cb2fbb5a0  bin/linux/amd64/musl/tools/district/installer/district-1.0.1-linux-amd64-musl.apk
+e32b12838c1025c6fbc0b0979fa927827f5d9eb55826b762fb9df222f3fc4a29  bin/linux/arm64/glibc/tools/district/pyinstaller/district-1.0.1-linux-arm64
+336a079d982b25274707e6c08e0b2b1220579be1a1e5af1f69712685b658fc68  bin/linux/arm64/glibc/tools/district/installer/district_1.0.1_arm64.deb
+51e7e9f605975b95f7908406e68cbacc5fb21005a1435b46e4ee7eccafae3e93  bin/linux/arm64/musl/tools/district/pyinstaller/district-1.0.1-linux-arm64-musl
+f50d4fe7b73f96b1d83c2ef346caa6a344b33204d38067e5f87c9f3dbb6190b2  bin/linux/arm64/musl/tools/district/installer/district-1.0.1-linux-arm64-musl.apk
+f747fa455105a83ebdb2992e89257dd4a90087c6df9844ee38ec2c488210ae16  bin/macos/amd64/native/tools/district/pyinstaller/district-1.0.1-macos-amd64
+5b1717e195e23d2fb257ccd992dbe1b9d2260137ea128e9cf9f99f4af21df0cb  bin/macos/amd64/native/tools/district/installer/district-1.0.1-macos-amd64.pkg
+6bdccc388c0a168b9aab94190b088608a9046849571023eab06bb90b6b4e0a66  bin/macos/arm64/native/tools/district/pyinstaller/district-1.0.1-macos-arm64
+da8b8e232b36a11daca5b222c4d05c6501fe604f9e68849b8b116408185f3d49  bin/macos/arm64/native/tools/district/installer/district-1.0.1-macos-arm64.pkg
+c788bf42f727294ead8ab8a9354a5043a3a7f766c288350690ab1e543ce25d39  bin/windows/amd64/native/tools/district/pyinstaller/district-1.0.1-windows-amd64.exe
+f91264a777269882e2cc77630a53c4fbafb1cac8c83302908c280f5975d45f3f  bin/windows/amd64/native/tools/district/installer/district-1.0.1-windows-amd64-setup.exe
+a8f04363dd3fd32a511f3528ec9115d5d55c06e8fc6c263ae00661d4fb79c320  bin/windows/arm64/native/tools/district/pyinstaller/district-1.0.1-windows-arm64.exe
+1dfac6438467eecf2213bf7d17bd002197d6bee3c3d52a2eaf4acb66b8f5c5aa  bin/windows/arm64/native/tools/district/installer/district-1.0.1-windows-arm64-setup.exe
+94dc495d15994e15a0032cd4ce853dea2541b662f3e87d3d51f185653c7fc5ec  bin/linux/amd64/glibc/tools/district/pyz/district-1.0.1-linux-amd64-glibc.pyz
+dfda307e38b6b0ea6779f3772ebef8da6ef6f2435dd6b5fdef4926dbd4cf2963  bin/linux/amd64/musl/tools/district/pyz/district-1.0.1-linux-amd64-musl.pyz
+47db28ab7b3dd3a87fa4fcbe609e8f7a517d5dd2f7adcda99a7ae940f61474b1  bin/linux/arm64/glibc/tools/district/pyz/district-1.0.1-linux-arm64-glibc.pyz
+5e98ebecbfaa9b178402a3063fd9ae04b07e4668c1d62ab0e4fd308694724cd7  bin/linux/arm64/musl/tools/district/pyz/district-1.0.1-linux-arm64-musl.pyz
+083d870388cafc8cae4071470649222748f5fa0522eb3aeaa20bfa321549ff16  bin/macos/amd64/native/tools/district/pyz/district-1.0.1-macos-amd64.pyz
+39995eb3fe1a9dd902f223ed4e01529f990a1cbbc22402d33858ef2da450dbdf  bin/macos/arm64/native/tools/district/pyz/district-1.0.1-macos-arm64.pyz
+21cefa85dcdb8b24b5216f5fb5407dc6ece15a5abef0453c1e6af0fb76918273  bin/windows/amd64/native/tools/district/pyz/district-1.0.1-windows-amd64.pyz
+39fa1d1e9b0f213163f1f56fa371e60d4a6bb4db4d5b9682746e7cd1c972a259  bin/windows/arm64/native/tools/district/pyz/district-1.0.1-windows-arm64.pyz
 ```
 
 ## Rebuild
 
 ```bash
-python -m tools.stationer --project /Users/joaolopes/kairos-toolbox/tools/district --manifest /Users/joaolopes/kairos-toolbox/tools/district/templates/stationer.toml --output build --platform linux
-python -m tools.stationer --project /Users/joaolopes/kairos-toolbox/tools/district --manifest /Users/joaolopes/kairos-toolbox/tools/district/templates/stationer.toml --output build --platform macos
-python -m tools.stationer --project /Users/joaolopes/kairos-toolbox/tools/district --manifest /Users/joaolopes/kairos-toolbox/tools/district/templates/stationer.toml --remote windows --vm utm:Windows 2 --arch arm64 --output build
+python -m tools.stationer --project ~/kairos-toolbox/tools/district --manifest ~/kairos-toolbox/tools/district/templates/stationer.toml --output build --platform linux
+python -m tools.stationer --project ~/kairos-toolbox/tools/district --manifest ~/kairos-toolbox/tools/district/templates/stationer.toml --output build --platform macos
+python -m tools.stationer --project ~/kairos-toolbox/tools/district --manifest ~/kairos-toolbox/tools/district/templates/stationer.toml --remote windows --vm utm:Windows 2 --arch arm64 --output build
+python -m tools.stationer --project tools/district --manifest tools/district/templates/stationer.toml --remote windows --vm utm:Windows 2 --arch amd64 --output build
 ```

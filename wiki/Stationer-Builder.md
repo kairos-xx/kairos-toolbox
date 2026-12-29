@@ -76,8 +76,8 @@ staged copies — and the whole directory uploads in one command:
 ```bash
 python -m tools.stationer --project tools/district \
   --manifest tools/district/templates/stationer.toml \
-  --format pypi --output build/pypi
-python -m tools.stationer.upload build/pypi
+  --format pypi --output build
+python -m tools.stationer.upload build/bin/pypi
 ```
 
 ## Model

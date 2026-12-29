@@ -21,6 +21,7 @@ if [ -f "$ROOT/catalog.json" ]; then
 else
     @@PYTHON@@ -m zipfile -e "$ROOT/source.zip" "$SRC"
 fi
+@@INIT_HOOK@@
 @@PYTHON@@ -m venv "$ROOT/venv"
 "$ROOT/venv/bin/python" -m pip install \
   --disable-pip-version-check --upgrade pip
@@ -41,3 +42,4 @@ pkgbuild --root "$ROOT/pkg-root" @@PKG_SCRIPTS@@\
   --install-location / @@SIGN@@\
   "$ROOT/out/installer"
 @@MINIMUM@@ > "$ROOT/out/minimum"
+@@END_HOOK@@

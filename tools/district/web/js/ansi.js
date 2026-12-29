@@ -87,10 +87,9 @@ class AnsiTerminal {
 			} else if (command === "K") {
 				ensure();
 				const line = lines[row];
-				if (line !== undefined) {
+				if (line !== undefined)
 					if (first === 2) line.splice(0);
 					else line.splice(column);
-				}
 			} else if (command === "s") {
 				savedRow = row;
 				savedColumn = column;
@@ -109,7 +108,26 @@ class AnsiTerminal {
 		 * @param {string} text Literal text.
 		 * @returns {void}
 		 */
-		const literal = text => [...text].forEach(write);
+		const literal = text => {
+			if (link !== "") {
+				[...text].forEach(write);
+				return;
+			}
+			const automatic = /(?:district:\/\/|https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]))[^\s<>"'`]+/giu;
+			let offset = 0;
+			for (const found of text.matchAll(automatic)) {
+				const start = found.index ?? 0;
+				const raw = found[0];
+				const address = raw.replace(/[),.;!?]+$/u, "");
+				[...text.slice(offset, start)].forEach(write);
+				link = address;
+				[...address].forEach(write);
+				link = "";
+				[...raw.slice(address.length)].forEach(write);
+				offset = start + raw.length;
+			}
+			[...text.slice(offset)].forEach(write);
+		};
 		while ((match = pattern.exec(input)) !== null) {
 			literal(input.slice(index, match.index));
 			index = pattern.lastIndex;
@@ -155,6 +173,9 @@ class AnsiTerminal {
 		/** @type {Node[]} */
 		const nodes = [];
 		lines.forEach((line, row) => {
+			const lineNode = document.createElement("span");
+			lineNode.className = "terminal-line";
+			lineNode.setAttribute("data-terminal-line", String(row));
 			/** @type {{key:string,node:HTMLElement,text:string}|null} */
 			let run = null;
 			const flush = () => {
@@ -174,9 +195,11 @@ class AnsiTerminal {
 					node.href = cell.link;
 					node.rel = "noreferrer";
 					node.target = "_blank";
+					if (cell.link.startsWith("district://")) node.classList.add("terminal-uri");
+					else if (/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])/iu.test(cell.link)) node.classList.add("terminal-local-link");
 				}
-				node.className = cell.classes.join(" ");
-				nodes.push(node);
+				node.classList.add(...cell.classes);
+				lineNode.append(node);
 				run = {
 					key,
 					node,
@@ -184,6 +207,7 @@ class AnsiTerminal {
 				};
 			});
 			flush();
+			nodes.push(lineNode);
 			if (row < lines.length - 1) nodes.push(document.createTextNode("\n"));
 		});
 		return nodes;

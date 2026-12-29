@@ -90,16 +90,11 @@ class IpcEndpoint:
         key_path: Path = directory / "ipc_key"
         if key_path.is_file():
             key: bytes = bytes.fromhex(
-                key_path.read_text(
-                    encoding="ascii",
-                ).strip(),
+                key_path.read_text(encoding="ascii").strip(),
             )
         else:
             key = token_bytes(nbytes=32)
-            _ = key_path.write_text(
-                data=key.hex() + "\n",
-                encoding="ascii",
-            )
+            _ = key_path.write_text(data=key.hex() + "\n", encoding="ascii")
         secure_private_file(path=key_path)
         if os_name == "nt":
             resolved: str = str(object=directory.resolve())
@@ -126,9 +121,7 @@ class EventPublisher:
             home: Home.
 
         """
-        self._endpoint: IpcEndpoint = IpcEndpoint.for_home(
-            home=home,
-        )
+        self._endpoint: IpcEndpoint = IpcEndpoint.for_home(home=home)
 
     def publish(self, *, payload: str) -> bool:
         """Publish one event when a daemon is listening.
@@ -147,10 +140,7 @@ class EventPublisher:
                 authkey=self._endpoint.authkey,
             )
             try:
-                request: IpcPayload = {
-                    "op": "publish",
-                    "payload": payload,
-                }
+                request: IpcPayload = {"op": "publish", "payload": payload}
                 connection.send(obj=request)
                 response: IpcMessage = connection.recv()
                 return response == "OK"
@@ -199,9 +189,7 @@ class EventSubscriber:
         """
         if not self._connection.poll(timeout=timeout):
             return None
-        return self._text(
-            value=self._connection.recv(),
-        )
+        return self._text(value=self._connection.recv())
 
     def close(self) -> None:
         """Close the subscription connection."""
@@ -221,10 +209,7 @@ class EventSubscriber:
         if value is None:
             return ""
         if isinstance(value, bytes):
-            return value.decode(
-                encoding="utf-8",
-                errors="replace",
-            )
+            return value.decode(encoding="utf-8", errors="replace")
         return str(object=value)
 
 
@@ -253,9 +238,7 @@ class EventServer:
             handler: Handler.
 
         """
-        self._endpoint: IpcEndpoint = IpcEndpoint.for_home(
-            home=home,
-        )
+        self._endpoint: IpcEndpoint = IpcEndpoint.for_home(home=home)
         self.on_publish: Callable[[str], None] | None = on_publish
         self.handler: Callable[[IpcRequest], str | None] | None = handler
         self._subscribers: list[IpcConnection] = []
@@ -293,18 +276,14 @@ class EventServer:
             if values is not None:
                 request.update(values)
             connection.send(obj=request)
-            return cls._response_text(
-                value=connection.recv(),
-            )
+            return cls._response_text(value=connection.recv())
         finally:
             connection.close()
 
     def serve(self) -> None:
         """Accept clients until a stop request is received."""
         if self._endpoint.family == "AF_UNIX":
-            Path(self._endpoint.address).unlink(
-                missing_ok=True,
-            )
+            Path(self._endpoint.address).unlink(missing_ok=True)
         listener: Listener = Listener(
             address=self._endpoint.address,
             family=self._endpoint.family,
@@ -328,9 +307,7 @@ class EventServer:
         finally:
             listener.close()
             if self._endpoint.family == "AF_UNIX":
-                Path(self._endpoint.address).unlink(
-                    missing_ok=True,
-                )
+                Path(self._endpoint.address).unlink(missing_ok=True)
 
     def handle(self, *, connection: IpcConnection) -> None:
         """Handle one client request.
@@ -341,9 +318,7 @@ class EventServer:
         """
         subscribed: bool = False
         try:
-            request: IpcRequest | None = self._request(
-                value=connection.recv(),
-            )
+            request: IpcRequest | None = self._request(value=connection.recv())
             if request is None:
                 connection.send(obj="INVALID")
                 return
@@ -396,9 +371,7 @@ class EventServer:
             return None
         request: IpcRequest = {}
         for key, item in value.items():
-            request[key] = cls._response_text(
-                value=item,
-            )
+            request[key] = cls._response_text(value=item)
         return request
 
     @staticmethod
@@ -415,10 +388,7 @@ class EventServer:
         if value is None:
             return ""
         if isinstance(value, bytes):
-            return value.decode(
-                encoding="utf-8",
-                errors="replace",
-            )
+            return value.decode(encoding="utf-8", errors="replace")
         return str(object=value)
 
     def _subscribe(self, *, connection: IpcConnection) -> None:
@@ -448,10 +418,7 @@ class EventServer:
 
         """
         if operation == "publish":
-            self._publish(
-                connection=connection,
-                request=request,
-            )
+            self._publish(connection=connection, request=request)
             return
         if operation == "ping":
             connection.send(obj="PONG")
@@ -461,10 +428,7 @@ class EventServer:
             self._stop.set()
             self._wake_listener()
             return
-        self._custom(
-            connection=connection,
-            request=request,
-        )
+        self._custom(connection=connection, request=request)
 
     def _wake_listener(self) -> None:
         """Wake a blocking listener after a stop request."""
@@ -514,6 +478,4 @@ class EventServer:
             connection.send(obj="UNKNOWN")
             return
         response: str | None = self.handler(request)
-        connection.send(
-            obj=response if response is not None else "UNKNOWN",
-        )
+        connection.send(obj=response if response is not None else "UNKNOWN")

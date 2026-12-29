@@ -18,10 +18,7 @@ def test_expect_failure_raises() -> None:
 
 def test_check_failure_raises() -> None:
     """A false condition produces the provided reason."""
-    with pytest.raises(
-        expected_exception=AssertionError,
-        match="must hold",
-    ):
+    with pytest.raises(expected_exception=AssertionError, match="must hold"):
         check(condition=False, reason="must hold")
 
 

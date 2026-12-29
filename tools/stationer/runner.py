@@ -4,11 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from tools.conjure import (
-    LocalConfig,
-    LocalRunner,
-    RemoteCommandError,
-)
+from tools.conjure import LocalConfig, LocalRunner, RemoteCommandError
 
 if TYPE_CHECKING:
     from pathlib import Path

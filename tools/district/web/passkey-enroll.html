@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <title>Keep District access</title>
+    <link rel="stylesheet" href="/assets/css/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar"><strong>District</strong></header>
+      <main>
+        <header class="view-head">
+          <p class="crumb">Device access</p>
+          <h1>Open District next time</h1>
+          <p class="view-sub">
+            Save a passkey for access away from this network.
+          </p>
+        </header>
+        <section class="empty-state">
+          <button id="enroll" type="button">Save passkey</button>
+          <p id="status" role="status" aria-live="polite">
+            Optional. Biometric data stays on your device.
+          </p>
+          <a id="skip" href="/">Not now — open shell</a>
+        </section>
+      </main>
+    </div>
+    <template id="passkey-registration">__PASSKEY_REGISTRATION__</template>
+    <template id="passkey-destination">__PASSKEY_DESTINATION__</template>
+    <script type="module" src="/assets/js/pages/passkey-enroll.js"></script>
+  </body>
+</html>

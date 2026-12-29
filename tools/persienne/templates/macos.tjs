@@ -1,0 +1,26 @@
+ObjC.import('Cocoa');
+const e=$.NSProcessInfo.processInfo.environment;
+const g=k=>ObjC.unwrap(e.objectForKey(k));
+const app=$.NSApplication.sharedApplication;
+app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+const W=Number(g('POP_WIDTH')),Q=Number(g('POP_QR_SIZE')),H=Q+230,M=Number(g('POP_MARGIN'));
+const f=$.NSScreen.mainScreen.visibleFrame,c=g('POP_CORNER');
+const x=c.endsWith('right')?f.origin.x+f.size.width-W-M:f.origin.x+M;
+const y=c.startsWith('top')?f.origin.y+f.size.height-H-M:f.origin.y+M;
+const mask=g('POP_BORDERLESS')==='1'?$.NSWindowStyleMaskBorderless:($.NSWindowStyleMaskTitled|$.NSWindowStyleMaskClosable);
+const w=$.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer($.NSMakeRect(x,y,W,H),mask,$.NSBackingStoreBuffered,false);
+w.level=g('POP_TOPMOST')==='1'?$.NSFloatingWindowLevel:$.NSNormalWindowLevel;w.releasedWhenClosed=false;
+const v=w.contentView;
+function text(t,r,z,b){const x=$.NSTextField.alloc.initWithFrame(r);x.stringValue=t;x.editable=false;x.bezeled=false;x.drawsBackground=false;x.alignment=$.NSTextAlignmentCenter;x.font=b?$.NSFont.boldSystemFontOfSize(z):$.NSFont.systemFontOfSize(z);v.addSubview(x)}
+text(g('POP_TITLE'),$.NSMakeRect(18,H-40,W-36,22),13,true);
+const d=$.NSData.alloc.initWithBase64EncodedStringOptions(g('POP_QR'),$.NSDataBase64DecodingIgnoreUnknownCharacters),im=$.NSImage.alloc.initWithData(d);
+if(!im)throw Error('AppKit could not decode QR image');
+const iv=$.NSImageView.alloc.initWithFrame($.NSMakeRect((W-Q)/2,H-Q-50,Q,Q));iv.image=im;iv.imageScaling=$.NSImageScaleProportionallyUpOrDown;v.addSubview(iv);
+text(g('POP_MESSAGE'),$.NSMakeRect(18,108,W-36,42),12,false);
+const delegateName='QrPopupDelegate'+String($.getpid);ObjC.registerSubclass({name:delegateName,methods:{'open:':{types:['void',['id']],implementation:s=>$.NSWorkspace.sharedWorkspace.openURL($.NSURL.URLWithString(ObjC.unwrap(s.identifier)))},'close:':{types:['void',['id']],implementation:s=>app.terminate(null)}}});
+const target=$.NSClassFromString(delegateName).alloc.init;
+function button(t,u,y,close){const b=$.NSButton.alloc.initWithFrame($.NSMakeRect(18,y,W-36,28));b.title=t;b.bezelStyle=$.NSBezelStyleRounded;b.target=target;b.identifier=u;b.setAction(close?'close:':'open:');v.addSubview(b)}
+button(g('POP_LINK1_LABEL'),g('POP_LINK1'),76,false);button(g('POP_LINK2_LABEL'),g('POP_LINK2'),44,false);button('Close','',10,true);
+w.makeKeyAndOrderFront(null);app.activateIgnoringOtherApps(true);
+const timeout=Number(g('POP_TIMEOUT'));if(timeout>0)$.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(timeout,target,'close:',null,false);
+app.run;

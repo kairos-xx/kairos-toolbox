@@ -3,17 +3,9 @@
 
 from __future__ import annotations
 
-from ast import (
-    Import,
-    ImportFrom,
-    Module,
-)
-from ast import (
-    parse as ast_parse,
-)
-from ast import (
-    walk as ast_walk,
-)
+from ast import Import, ImportFrom, Module
+from ast import parse as ast_parse
+from ast import walk as ast_walk
 from pathlib import Path
 from re import finditer as re_finditer
 from tomllib import loads as tomllib_loads
@@ -74,9 +66,7 @@ def _allowlist() -> dict[str, set[str]]:
         path.read_text(encoding="utf-8"),
     )
     return {
-        entry["file"]: set(
-            entry.get("patterns") or [entry["pattern"]],
-        )
+        entry["file"]: set(entry.get("patterns") or [entry["pattern"]])
         for entry in data["offenders"]
     }
 
@@ -95,9 +85,7 @@ def _allowed_imports() -> dict[str, set[str]]:
         path.read_text(encoding="utf-8"),
     )
     return {
-        entry["file"]: set(
-            entry.get("modules") or [entry["module"]],
-        )
+        entry["file"]: set(entry.get("modules") or [entry["module"]])
         for entry in data.get("imports", [])
     }
 
@@ -146,13 +134,7 @@ def test_partition_layer_imports_nothing_heavy() -> None:
 def test_stationer_does_not_import_sibling_products() -> None:
     """Stationer modules never reach other product packages."""
     siblings: frozenset[str] = frozenset(
-        {
-            "district",
-            "bowman",
-            "charter",
-            "maire",
-            "evocator",
-        },
+        {"district", "bowman", "charter", "maire"},
     )
     allowed: dict[str, set[str]] = _allowed_imports()
     for path in _stationer_sources():

@@ -1,0 +1,19 @@
+{
+  "schema": "lorybird-vm1-plan/v1",
+  "state": "not-ready-until-guest-verified",
+  "target": "macos-arm64",
+  "lineage": {"parent": "VM0 immutable os-base snapshot", "parent_snapshot_id": null, "new_machine_identity_required": true, "network_default": false, "shared_folders_default": [], "personal_apple_id": false, "credential_reuse": false},
+  "profile": "browser",
+  "required_tools": [
+    {"name": "macOS", "source": "existing owner-selected local IPSW", "guest_observed_version": null, "verification": ["sw_vers", "uname -m"]},
+    {"name": "Python", "required_series": "3.13", "host_observed_version": "3.13.14", "guest_observed_version": null, "artifact_sha256": null, "verification": ["python3.13 --version", "isolated venv", "import psutil and required Exactus CLI dependencies"]},
+    {"name": "Exactus CLI", "required_version": "0.9.4", "host_observed_version": "0.9.4", "host_artifact_sha256": "f5dce01df691f69e4f73d3efa0285c3a2cd3946fda7905f67f2dbf897063ad37", "guest_artifact_sha256": null, "guest_observed_version": null, "portability_state": "not-proven; host binary cannot be assumed self-contained; guest isolated Python 3.13 and exact pinned dependencies required", "source": "owner local Exactus source/artifact; MIT", "required_dependency_versions_from_local_project": {"coverage": "7.18.0", "defusedxml": "0.7.1", "execnet": "2.1.2", "jinja2": "3.1.6", "pillow": "13.0.0", "playwright": "1.66.1", "psutil": "7.2.2", "pytest": "9.2.0", "pytest-cov": "7.1.0", "pytest-xdist": "3.8.0", "pyyaml": "6.0.5", "rumps": "0.4.0", "typing-extensions": "4.16.0"}, "verification": ["exactus --version", "exactus --help", "install and verify its own CLI completion", "actual local test fixture/lints/docs/kwargs/coverage in guest", "no MCP server or District integration" ]},
+    {"name": "uv", "host_observed_version": "0.11.3", "guest_observed_version": null, "artifact_sha256": null, "verification": ["uv --version", "offline lock installation"]},
+    {"name": "Node and npm", "host_observed_node": "25.9.0", "required_distribution": "guest-compatible official ARM64 stable LTS pin; host Homebrew installation is not an approved portable artifact", "guest_observed_version": null, "artifact_sha256": null, "verification": ["node --version", "npm --version", "local JavaScript smoke test"]},
+    {"name": "Git and CLT", "host_observed_git": "2.50.1 Apple Git-155", "guest_observed_version": null, "artifact_sha256": null, "verification": ["git --version", "xcode-select -p", "clang --version", "local Git init and test compile"]},
+    {"name": "Chromium and Playwright", "local_cache_candidate": "chromium-1259", "guest_observed_revision": null, "artifact_sha256": null, "verification": ["matching Playwright pin/revision", "headless local HTML render", "no network required"]},
+    {"name": "Google Chrome", "host_observed_version": "159.0.8154.113", "host_observed_team_id": "EQHXZ8M8AV", "guest_observed_version": null, "artifact_sha256": null, "verification": ["vendor signature and exact version in guest", "offline local HTML smoke", "no host profile or credentials transferred"]}
+  ],
+  "artifact_policy": "No dummy pins. Use local verified official artifacts first. Acquire missing exact vendor artifacts only with owner-approved purpose; guest network remains off by default. Populate manifest.example.json browser-profile exact keys and full hashed wheel closure after review. Do not feed this planning file to provision.py.",
+  "acceptance": {"vm0_snapshot_verified": false, "vm1_guest_bootstrap_verified": false, "provision_browser_verify_receipt": null, "exactus_cli_guest_receipt": null, "credentials_rotated": false, "owner_sanitized_attestation": false, "vm1_offline_snapshot_verified": false, "isolated_agent_fork_verified": false}
+}

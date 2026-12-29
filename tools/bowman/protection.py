@@ -101,11 +101,7 @@ class Redactor:
     )
     replacement: str = "[REDACTED]"
 
-    def mapping(
-        self,
-        *,
-        values: Mapping[str, str],
-    ) -> dict[str, str]:
+    def mapping(self, *, values: Mapping[str, str]) -> dict[str, str]:
         """Return a redacted copy of a string mapping.
 
         Args:

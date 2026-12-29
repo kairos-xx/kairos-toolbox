@@ -2,12 +2,7 @@
 
 from __future__ import annotations
 
-from argparse import (
-    REMAINDER,
-    SUPPRESS,
-    ArgumentParser,
-    Namespace,
-)
+from argparse import REMAINDER, SUPPRESS, ArgumentParser, Namespace
 from dataclasses import asdict
 from json import dumps
 from pathlib import Path
@@ -87,11 +82,7 @@ def _emit_result(*, result: CommandResult, settings: Settings) -> None:
         sys_stderr.write(result.stderr)
 
 
-def _emit_rows(
-    *,
-    rows: Sequence[Row],
-    settings: Settings,
-) -> None:
+def _emit_rows(*, rows: Sequence[Row], settings: Settings) -> None:
     """Print inventory rows in text or JSON mode.
 
     Args:
@@ -129,11 +120,7 @@ def _require_str(*, value: str | None, option: str) -> str:
     return value
 
 
-def _ssh_config(
-    *,
-    args: Namespace,
-    settings: Settings,
-) -> SshConfig:
+def _ssh_config(*, args: Namespace, settings: Settings) -> SshConfig:
     """Build SSH configuration from arguments and settings.
 
     Args:
@@ -329,15 +316,9 @@ def _docker_copy(*, args: Namespace, settings: Settings) -> None:
         owns_container=False,
     )
     if args.direction == "upload":
-        runner.upload(
-            source=Path(args.source),
-            destination=args.destination,
-        )
+        runner.upload(source=Path(args.source), destination=args.destination)
     else:
-        runner.download(
-            source=args.source,
-            destination=Path(args.destination),
-        )
+        runner.download(source=args.source, destination=Path(args.destination))
 
 
 def _qemu_inventory(*, settings: Settings) -> QemuInventory:
@@ -372,9 +353,7 @@ def _qemu_images(*, args: Namespace, settings: Settings) -> None:
     _emit_rows(
         rows=tuple(
             asdict(obj=image)
-            for image in _qemu_inventory(settings=settings).images(
-                roots=roots,
-            )
+            for image in _qemu_inventory(settings=settings).images(roots=roots)
         ),
         settings=settings,
     )
@@ -437,15 +416,9 @@ def _qemu_copy(*, args: Namespace, settings: Settings) -> None:
     """
     with AttachedVm(ssh=_ssh_config(args=args, settings=settings)) as vm:
         if args.direction == "upload":
-            vm.upload(
-                source=Path(args.source),
-                destination=args.destination,
-            )
+            vm.upload(source=Path(args.source), destination=args.destination)
         else:
-            vm.download(
-                source=args.source,
-                destination=Path(args.destination),
-            )
+            vm.download(source=args.source, destination=Path(args.destination))
 
 
 def _registry(*, args: Namespace, settings: Settings) -> VmRegistry:
@@ -596,15 +569,9 @@ def _registry_copy(*, args: Namespace, settings: Settings) -> None:
     registry: VmRegistry = _registry(args=args, settings=settings)
     with registry.use(name=args.name) as vm:
         if args.direction == "upload":
-            vm.upload(
-                source=Path(args.source),
-                destination=args.destination,
-            )
+            vm.upload(source=Path(args.source), destination=args.destination)
         else:
-            vm.download(
-                source=args.source,
-                destination=Path(args.destination),
-            )
+            vm.download(source=args.source, destination=Path(args.destination))
 
 
 def _add_ssh_options(*, parser: ArgumentParser) -> None:
@@ -670,9 +637,7 @@ def _docker_group(*, docker: ArgumentParser) -> None:
         dest="command_name",
         required=True,
     ).add_parser
-    add_subparser("images").set_defaults(
-        handler=_docker_images,
-    )
+    add_subparser("images").set_defaults(handler=_docker_images)
     docker_ps: ArgumentParser = add_subparser("containers")
     docker_ps.add_argument("--running", action="store_true")
     docker_ps.set_defaults(handler=_docker_containers)
@@ -734,9 +699,7 @@ def _qemu_group(*, qemu: ArgumentParser) -> None:
     qemu_image: ArgumentParser = add_subparser("image")
     qemu_image.add_argument("path")
     qemu_image.set_defaults(handler=_qemu_image)
-    add_subparser("processes").set_defaults(
-        handler=_qemu_processes,
-    )
+    add_subparser("processes").set_defaults(handler=_qemu_processes)
     qemu_attach: ArgumentParser = add_subparser("attach")
     _add_ssh_options(parser=qemu_attach)
     _add_command(parser=qemu_attach)
@@ -772,9 +735,7 @@ def _registry_group(*, registry: ArgumentParser) -> None:
     register.add_argument("--replace", action="store_true")
     _add_ssh_options(parser=register)
     register.set_defaults(handler=_registry_register)
-    add_subparser("list").set_defaults(
-        handler=_registry_list,
-    )
+    add_subparser("list").set_defaults(handler=_registry_list)
     details: ArgumentParser = add_subparser("details")
     details.add_argument("name")
     details.set_defaults(handler=_registry_details)
@@ -847,9 +808,7 @@ def main(*, arguments: tuple[str, ...] | None = None) -> int:
     try:
         settings: Settings = SettingsLoader.load(
             pyproject=args.pyproject,
-            overrides={
-                "json_output": args.json_output,
-            },
+            overrides={"json_output": args.json_output},
         )
         args.handler(args=args, settings=settings)
     except (OSError, RuntimeError, ValueError, TypeError, KeyError) as error:

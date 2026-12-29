@@ -5,16 +5,12 @@ from __future__ import annotations
 
 from pathlib import Path
 from sys import executable
+from textwrap import dedent
 from zipfile import ZipFile
 
 import pytest
 
-from tools.stationer import (
-    BuildError,
-    Cli,
-    ProjectConfig,
-    pyz_builder,
-)
+from tools.stationer import BuildError, Cli, ProjectConfig, pyz_builder
 from tools.stationer.builder import ArtifactUtilities
 from tools.stationer.pyz_builder import (
     PyzBuilder,
@@ -68,10 +64,7 @@ def handler(*, arguments: tuple[str, ...]) -> str:
     if "pip" in arguments:
         target: Path = Path(arguments[arguments.index("--target") + 1])
         (target / "demo").mkdir()
-        (target / "demo" / "__init__.py").write_text(
-            data="",
-            encoding="utf-8",
-        )
+        (target / "demo" / "__init__.py").write_text(data="", encoding="utf-8")
         (target / "bin").mkdir()
         (target / "bin" / "demo").write_text(data="#!", encoding="utf-8")
         return ""
@@ -178,10 +171,7 @@ def test_build_stages_a_copy_and_writes_the_archive(tmp_path: Path) -> None:
         config=config,
         output=tmp_path / "out",
     )
-    expect(
-        actual=built.name,
-        expected=f"demo-app-1.2.3-{platform_tag()}.pyz",
-    )
+    expect(actual=built.name, expected=f"demo-app-1.2.3-{platform_tag()}.pyz")
     expect(
         actual=sorted(p.name for p in built.parent.iterdir()),
         expected=[built.name],
@@ -242,10 +232,7 @@ def test_smoke_failure_is_a_build_error(tmp_path: Path) -> None:
     with pytest.raises(expected_exception=BuildError, match="version"):
         _ = PyzBuilder(open_host=runner).build(
             project=project,
-            config=PyzConfig(
-                name="demo",
-                bootstrap=project.root / "boot.py",
-            ),
+            config=PyzConfig(name="demo", bootstrap=project.root / "boot.py"),
             output=tmp_path / "out",
         )
 
@@ -266,9 +253,17 @@ def test_cli_pyz_format_skips_native_platforms(
     manifest: Path = tmp_path / "m.toml"
     manifest.write_text(
         data=(
-            '[project]\nname = "demo"\nversion = "1.2.3"\n'
-            'entrypoint = "app.py"\n'
-            '[pyz]\nname = "demo-app"\nbootstrap = "boot.py"\n'
+            dedent(
+                text="""\
+    [project]
+    name = "demo"
+    version = "1.2.3"
+    entrypoint = "app.py"
+    [pyz]
+    name = "demo-app"
+    bootstrap = "boot.py"
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -299,11 +294,7 @@ def test_cli_pyz_format_skips_native_platforms(
         seen.append((config.name, output))
         return output / f"{project.name}.pyz"
 
-    monkeypatch.setattr(
-        target=PyzBuilder,
-        name="build",
-        value=fake_build,
-    )
+    monkeypatch.setattr(target=PyzBuilder, name="build", value=fake_build)
     status: int = Cli.main(
         arguments=(
             "--project",
@@ -356,12 +347,7 @@ def test_cells_cover_the_full_matrix() -> None:
     )
     expect(
         actual=filtered,
-        expected=(
-            PyzTarget(
-                platform_name="windows",
-                architecture="amd64",
-            ),
-        ),
+        expected=(PyzTarget(platform_name="windows", architecture="amd64"),),
     )
 
 
@@ -424,10 +410,7 @@ def test_tag_wheel_platforms_and_host(monkeypatch: pytest.MonkeyPatch) -> None:
         value=lambda: "arm64",
     )
     check(
-        condition=PyzTarget(
-            platform_name="macos",
-            architecture="arm64",
-        ).host,
+        condition=PyzTarget(platform_name="macos", architecture="arm64").host,
         reason="the host cell detects itself",
     )
     check(
@@ -464,9 +447,7 @@ def test_cross_build_resolves_target_wheels_without_smoke(
 
         """
         if "wheel" in arguments:
-            wheels: Path = Path(
-                arguments[arguments.index("--wheel-dir") + 1],
-            )
+            wheels: Path = Path(arguments[arguments.index("--wheel-dir") + 1])
             (wheels / "demo-1.2.3-py3-none-any.whl").write_bytes(data=b"whl")
         if "--target" in arguments:
             stage: Path = Path(arguments[arguments.index("--target") + 1])
@@ -481,10 +462,7 @@ def test_cross_build_resolves_target_wheels_without_smoke(
     runner: Hosts = Hosts(handler=cross_handler)
     built: Path = PyzBuilder(open_host=runner).build(
         project=project,
-        config=PyzConfig(
-            name="demo-app",
-            bootstrap=project.root / "boot.py",
-        ),
+        config=PyzConfig(name="demo-app", bootstrap=project.root / "boot.py"),
         output=tmp_path / "out",
         target=PyzTarget(platform_name="windows", architecture="amd64"),
     )
@@ -492,10 +470,7 @@ def test_cross_build_resolves_target_wheels_without_smoke(
     install: tuple[str, ...] = runner.commands[-1]
     check(condition="--platform" in install, reason=str(object=install))
     check(condition="win_amd64" in install, reason=str(object=install))
-    check(
-        condition="--python-version" in install,
-        reason=str(object=install),
-    )
+    check(condition="--python-version" in install, reason=str(object=install))
     check(
         condition=not any("-c" in command for command in runner.commands),
         reason="foreign archives are not smoke-tested",
@@ -519,10 +494,7 @@ def test_cross_build_without_wheels_fails(tmp_path: Path) -> None:
     with pytest.raises(expected_exception=BuildError, match="wheel platform"):
         _ = PyzBuilder(open_host=runner).build(
             project=project,
-            config=PyzConfig(
-                name="demo",
-                bootstrap=project.root / "boot.py",
-            ),
+            config=PyzConfig(name="demo", bootstrap=project.root / "boot.py"),
             output=tmp_path / "out",
             target=PyzTarget(platform_name="amiga", architecture="m68k"),
         )

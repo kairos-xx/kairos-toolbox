@@ -17,10 +17,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from tools.stationer.builder import (
-    DockerSteps,
-    LinuxDockerBuilder,
-)
+from tools.stationer.builder import DockerSteps, LinuxDockerBuilder
 from tools.stationer.conjure import (
     Credentials,
     Payload,

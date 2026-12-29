@@ -1,0 +1,1 @@
+Run `$command`$where with district_exec. Report the exit status exactly as returned. If it is non-zero, say so plainly and show the relevant output; never describe a failed command as successful.

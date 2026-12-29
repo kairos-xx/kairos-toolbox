@@ -44,7 +44,7 @@ class Widgets {
 	 * @returns {HTMLElement|null} Its element, or null for a type this page does not know.
 	 */
 	static widget = (widget, now) => {
-		if (widget.type === "metrics") return Widgets.metrics(/** @type {MetricItem[]} */ (widget.items ?? []));
+		if (widget.type === "metrics") return Widgets.metrics( /** @type {MetricItem[]} */ (widget.items ?? []));
 		if (widget.type === "facts") return Widgets.facts(widget.title ?? "", /** @type {FactItem[]} */ (widget.items ?? []));
 		if (widget.type === "table") return Widgets.table(widget, now);
 		if (widget.type === "checks") return Widgets.checks(widget.title ?? "", /** @type {CheckItem[]} */ (widget.items ?? []));

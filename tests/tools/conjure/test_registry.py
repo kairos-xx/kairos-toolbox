@@ -37,13 +37,8 @@ def _definition(*, name: str = "linux-arm64") -> VmDefinition:
             executable=Path("qemu-system-aarch64"),
             arguments=("-machine", "virt", "-m", "8G"),
         ),
-        ssh=SshConfig(
-            username="builder",
-            identity_file=Path("keys/builder"),
-        ),
-        guest=GuestConfig(
-            shutdown_command=("sudo", "shutdown", "-h", "now"),
-        ),
+        ssh=SshConfig(username="builder", identity_file=Path("keys/builder")),
+        guest=GuestConfig(shutdown_command=("sudo", "shutdown", "-h", "now")),
     )
 
 
@@ -58,10 +53,7 @@ def test_register_list_details_and_use(tmp_path: Path) -> None:
     definition: VmDefinition = _definition()
     registry.register(definition=definition)
     expect(actual=registry.list(), expected=(definition,))
-    expect(
-        actual=registry.details(name="linux-arm64"),
-        expected=definition,
-    )
+    expect(actual=registry.details(name="linux-arm64"), expected=definition)
     vm: QemuVm = registry.use(name="linux-arm64")
     check(
         condition=not vm.is_running,
@@ -87,10 +79,7 @@ def test_baseline_snapshot_settings_round_trip(tmp_path: Path) -> None:
             baseline_snapshot="original",
             qemu_img=Path("/opt/qemu/bin/qemu-img"),
         ),
-        ssh=SshConfig(
-            username="builder",
-            identity_file=Path("keys/builder"),
-        ),
+        ssh=SshConfig(username="builder", identity_file=Path("keys/builder")),
     )
     registry.register(definition=definition)
     loaded: VmDefinition = registry.details(name="baseline-vm")
@@ -134,17 +123,11 @@ def test_duplicate_requires_replace(tmp_path: Path) -> None:
     """
     registry: VmRegistry = VmRegistry(path=tmp_path / "vms.json")
     registry.register(definition=_definition())
-    with pytest.raises(
-        expected_exception=ValueError,
-        match="already exists",
-    ):
+    with pytest.raises(expected_exception=ValueError, match="already exists"):
         registry.register(definition=_definition())
     replacement: VmDefinition = _definition(name="linux-arm64")
     registry.register(definition=replacement, replace=True)
-    expect(
-        actual=registry.details(name="linux-arm64"),
-        expected=replacement,
-    )
+    expect(actual=registry.details(name="linux-arm64"), expected=replacement)
 
 
 def test_remove_definition(tmp_path: Path) -> None:
@@ -157,10 +140,7 @@ def test_remove_definition(tmp_path: Path) -> None:
     registry: VmRegistry = VmRegistry(path=tmp_path / "vms.json")
     definition: VmDefinition = _definition()
     registry.register(definition=definition)
-    expect(
-        actual=registry.remove(name=definition.name),
-        expected=definition,
-    )
+    expect(actual=registry.remove(name=definition.name), expected=definition)
     expect(actual=registry.list(), expected=())
 
 
@@ -233,11 +213,7 @@ def _encode(*, definition: VmDefinition) -> dict[str, object]:
     }
 
 
-def _write(
-    *,
-    path: Path,
-    payload: dict[str, object] | list[object],
-) -> None:
+def _write(*, path: Path, payload: dict[str, object] | list[object]) -> None:
     """Write a raw registry document.
 
     Args:
@@ -245,10 +221,7 @@ def _write(
         payload: JSON document to persist.
 
     """
-    path.write_text(
-        data=dumps(obj=payload),
-        encoding="utf-8",
-    )
+    path.write_text(data=dumps(obj=payload), encoding="utf-8")
 
 
 def _malformed(
@@ -269,9 +242,7 @@ def _malformed(
         TypeError: when the fixture mutation path is not a mapping.
 
     """
-    record: dict[str, object] = _encode(
-        definition=definition or _definition(),
-    )
+    record: dict[str, object] = _encode(definition=definition or _definition())
     for dotted, value in mutate.items():
         parts: list[str] = dotted.split(sep=".")
         cursor: dict[str, object] = record
@@ -291,11 +262,7 @@ def test_empty_definition_name_is_rejected() -> None:
         expected_exception=ValueError,
         match="must not be empty",
     ):
-        VmDefinition(
-            name="  ",
-            qemu=_definition().qemu,
-            ssh=_definition().ssh,
-        )
+        VmDefinition(name="  ", qemu=_definition().qemu, ssh=_definition().ssh)
 
 
 def test_registry_path_property(tmp_path: Path) -> None:
@@ -402,10 +369,7 @@ def test_registry_rejects_non_string_description(tmp_path: Path) -> None:
 
     """
     target: Path = tmp_path / "vms.json"
-    _write(
-        path=target,
-        payload=_malformed(mutate={"description": 1}),
-    )
+    _write(path=target, payload=_malformed(mutate={"description": 1}))
     with pytest.raises(
         expected_exception=TypeError,
         match="description must be a string",
@@ -449,8 +413,5 @@ def test_registry_rejects_bad_field_types(tmp_path: Path) -> None:
     for index, (dotted, value, match) in enumerate(iterable=cases):
         target: Path = tmp_path / f"vms{index}.json"
         _write(path=target, payload=_malformed(mutate={dotted: value}))
-        with pytest.raises(
-            expected_exception=TypeError,
-            match=match,
-        ):
+        with pytest.raises(expected_exception=TypeError, match=match):
             VmRegistry(path=target).list()

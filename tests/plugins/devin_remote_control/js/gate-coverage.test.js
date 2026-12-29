@@ -17,9 +17,8 @@ loader._load = (
 	parent,
 	/** @type {boolean} */
 	isMain, ) => {
-	for (const [suffix, stub] of stubs) {
+	for (const [suffix, stub] of stubs)
 		if (request === suffix || request.endsWith(suffix)) return stub;
-	}
 	return original.call(loader, request, parent, isMain);
 };
 /**

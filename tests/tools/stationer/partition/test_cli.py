@@ -108,11 +108,7 @@ def test_update_writes_only_new_packs(tmp_path: Path) -> None:
 
     """
     source: Path = tmp_path / "src"
-    core: Path = _component(
-        root=source,
-        name="core",
-        payload=b"v1" * 1024,
-    )
+    core: Path = _component(root=source, name="core", payload=b"v1" * 1024)
     baseline_out: Path = tmp_path / "v1"
     _build(source=source, out=baseline_out)
     _ = (core / "data.txt").write_bytes(data=b"v2" * 1024)
@@ -191,10 +187,7 @@ def test_gc_removes_unreachable_packs_only(tmp_path: Path) -> None:
         for path in (store / "packs").glob(pattern="*/*.zst")
         if path != stale_pack
     ]
-    expect(
-        actual=main(arguments=("gc", str(object=store))),
-        expected=0,
-    )
+    expect(actual=main(arguments=("gc", str(object=store))), expected=0)
     check(
         condition=not stale_pack.exists(),
         reason="Stale pack survived collection.",

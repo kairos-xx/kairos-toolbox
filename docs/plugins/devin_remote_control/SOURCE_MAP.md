@@ -39,7 +39,7 @@ are relative to `plugins/devin_remote_control/src/`.
 | --- | --- |
 | `test_original/*.test.mjs` | Service unit tests and real-loopback gateway integration tests. |
 | `tools/check.mjs` | JavaScript syntax checks and structural web rules (manifest, assets, CSP, no runtime dependencies). |
-| `tools/package.mjs` | Deterministic source ZIP + VSIX assembly into `../vsix/`. |
+| `tools/package.mjs` | Deterministic source ZIP + VSIX assembly into `artifacts/plugins/devin_remote_control/`. |
 | `AGENTS.md` | Canonical engineering policy embedded with the source. |
 | `VALIDATION.md` | Release validation record and manual checklist. |
 

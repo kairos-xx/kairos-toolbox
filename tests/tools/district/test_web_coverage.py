@@ -4,63 +4,22 @@
 from __future__ import annotations
 
 from json import loads
-from typing import TYPE_CHECKING, Final, Protocol, cast
+from typing import TYPE_CHECKING, Final, cast
 
-from district.core import (
-    District,
-    ExecResult,
-    SessionRepository,
-)
-from district.events import (
-    DistrictEvent,
-)
+from district.core import District, ExecResult, SessionRepository
+from district.events import DistrictEvent
 from district.identity import ProcessIdentity
 from district.models import SessionEntry
 from district.web import WebDashboard
 from fastapi.testclient import TestClient
 
-from .helpers import check, expect
+from .helpers import Response, check, expect
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     import pytest
-type JsonScalar = str | int | float | bool | None
-type JsonValue = JsonScalar | list[JsonValue] | dict[str, JsonValue]
 tokens: Final[dict[str, str]] = {"token": "tok" + "en", "other": "ot" + "her"}
-
-
-class HttpResponse(Protocol):
-    """Define the HTTP response interface required by tests."""
-
-    @property
-    def status_code(self) -> int:
-        """Return the HTTP status code.
-
-        Returns:
-            HTTP status code.
-
-        """
-        ...
-
-    @property
-    def text(self) -> str:
-        """Return the response body as text.
-
-        Returns:
-            Response body as text.
-
-        """
-        ...
-
-    def json(self) -> JsonValue:
-        """Return the decoded JSON response.
-
-        Returns:
-            Decoded JSON value.
-
-        """
-        ...
 
 
 class _WebService:
@@ -99,12 +58,7 @@ class _WebService:
         self.killed.append(session_id)
         return 0
 
-    def execute(
-        self,
-        *,
-        session_id: str,
-        command: str,
-    ) -> ExecResult:
+    def execute(self, *, session_id: str, command: str) -> ExecResult:
         """Return a deterministic execution result.
 
         Args:
@@ -115,10 +69,7 @@ class _WebService:
             Fake captured result.
 
         """
-        return ExecResult(
-            output=f"{session_id}:{command}",
-            exit_status=0,
-        )
+        return ExecResult(output=f"{session_id}:{command}", exit_status=0)
 
     def send(
         self,
@@ -158,9 +109,7 @@ def test_web_dashboard_public_surface(*, tmp_path: Path) -> None:
         tmp_path: Temporary home directory.
 
     """
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     expect(
         actual=WebDashboard.port(
@@ -222,28 +171,20 @@ def test_web_dashboard_http_surface(*, tmp_path: Path) -> None:
         tmp_path: Temporary home directory.
 
     """
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     with TestClient(app=dashboard.application()) as client:
-        health: HttpResponse = client.get(url="/health")
+        health: Response = client.get(url="/health")
         expect(actual=health.status_code, expected=200)
-        health_payload: dict[str, object] = cast(
-            typ="dict[str, object]",
-            val=health.json(),
-        )
+        health_payload: dict[str, object] = health.json()
         expect(actual=health_payload.get("status"), expected="ok")
         expect(actual=health_payload.get("mode"), expected="IDLE")
         expect(actual=health_payload.get("consumers"), expected=0)
-        index: HttpResponse = client.get(url="/")
+        index: Response = client.get(url="/")
         expect(actual=index.status_code, expected=200)
-        missing: HttpResponse = client.post(url="/api/sessions/missing/kill")
+        missing: Response = client.post(url="/api/sessions/missing/kill")
         expect(actual=missing.status_code, expected=404)
-        expect(
-            actual=cast(typ="dict[str, object]", val=missing.json()),
-            expected={"detail": "Unknown session"},
-        )
+        expect(actual=missing.json(), expected={"detail": "Unknown session"})
 
 
 def test_web_dashboard_session_actions(*, tmp_path: Path) -> None:
@@ -276,20 +217,15 @@ def test_web_dashboard_session_actions(*, tmp_path: Path) -> None:
             ("view", "district --view abc123"),
             ("history", "district --history abc123"),
         ):
-            response: HttpResponse = client.post(
+            response: Response = client.post(
                 url=f"/api/sessions/abc123/{action}",
             )
             expect(actual=response.status_code, expected=200)
-            payload: dict[str, object] = cast(
-                typ="dict[str, object]",
-                val=response.json(),
-            )
+            payload: dict[str, object] = response.json()
             expect(actual=payload.get("command"), expected=expected_command)
-        conflict: HttpResponse = client.post(
-            url="/api/sessions/def456/attach",
-        )
+        conflict: Response = client.post(url="/api/sessions/def456/attach")
         expect(actual=conflict.status_code, expected=409)
-        unsupported: HttpResponse = client.post(
+        unsupported: Response = client.post(
             url="/api/sessions/abc123/unsupported",
         )
         expect(actual=unsupported.status_code, expected=400)
@@ -307,9 +243,7 @@ def test_web_dashboard_registered_server_validation(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     dashboard.database.set_web_server(
         pid=123,
@@ -354,10 +288,7 @@ def test_web_dashboard_registered_server_validation(
         name="health_check",
         value=staticmethod(fake_health_check),
     )
-    expect(
-        actual=dashboard.running_url(),
-        expected="http://127.0.0.1:8123/",
-    )
+    expect(actual=dashboard.running_url(), expected="http://127.0.0.1:8123/")
 
     def stale_capture(*, pid: int) -> ProcessIdentity:
         """Return a stale process identity.
@@ -390,33 +321,32 @@ def test_web_dashboard_exec_action(*, tmp_path: Path) -> None:
         id="abc123",
         command="shell",
         session="shared-abc123",
+        backend="hook",
+        agent_state="EXECUTING",
     )
     fake_service: _WebService = _WebService(entries=(entry,))
     service: District = cast(typ="District", val=fake_service)
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     with TestClient(app=dashboard.application()) as client:
-        response: HttpResponse = client.post(
+        response: Response = client.post(
             url="/api/sessions/abc123/exec",
             json={"command": "echo hi"},
         )
         expect(actual=response.status_code, expected=200)
-        payload: dict[str, object] = cast(
-            typ="dict[str, object]",
-            val=response.json(),
-        )
+        payload: dict[str, object] = response.json()
         expect(actual=payload.get("output"), expected="abc123:echo hi")
         expect(actual=payload.get("exitStatus"), expected=0)
-        missing: HttpResponse = client.post(
+        missing: Response = client.post(
             url="/api/sessions/abc123/exec",
             json={"command": "   "},
         )
         expect(actual=missing.status_code, expected=400)
-        non_object: HttpResponse = client.post(
+        non_object: Response = client.post(
             url="/api/sessions/abc123/exec",
             json=["not", "an", "object"],
         )
         expect(actual=non_object.status_code, expected=400)
-        unknown: HttpResponse = client.post(
+        unknown: Response = client.post(
             url="/api/sessions/zzz999/exec",
             json={"command": "echo hi"},
         )
@@ -446,12 +376,7 @@ def test_web_dashboard_exec_error_paths(*, tmp_path: Path) -> None:
 
         error: Exception = TimeoutError()
 
-        def execute(
-            self,
-            *,
-            session_id: str,
-            command: str,
-        ) -> ExecResult:
+        def execute(self, *, session_id: str, command: str) -> ExecResult:
             """Raise the configured error.
 
             Args:
@@ -472,13 +397,13 @@ def test_web_dashboard_exec_error_paths(*, tmp_path: Path) -> None:
     service: District = cast(typ="District", val=fake_service)
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     with TestClient(app=dashboard.application()) as client:
-        timeout: HttpResponse = client.post(
+        timeout: Response = client.post(
             url="/api/sessions/abc123/exec",
             json={"command": "sleep"},
         )
         expect(actual=timeout.status_code, expected=504)
         fake_service.error = KeyError("gone")
-        lost: HttpResponse = client.post(
+        lost: Response = client.post(
             url="/api/sessions/abc123/exec",
             json={"command": "echo hi"},
         )
@@ -501,44 +426,41 @@ def test_web_dashboard_send_action(*, tmp_path: Path) -> None:
     service: District = cast(typ="District", val=fake_service)
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     with TestClient(app=dashboard.application()) as client:
-        response: HttpResponse = client.post(
+        response: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"text": "y"},
         )
         expect(actual=response.status_code, expected=200)
-        key_only: HttpResponse = client.post(
+        key_only: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"key": "C-c"},
         )
         expect(actual=key_only.status_code, expected=200)
         expect(
             actual=fake_service.sent,
-            expected=[
-                ("abc123", "y", ("Enter",)),
-                ("abc123", "", ("C-c",)),
-            ],
+            expected=[("abc123", "y", ("Enter",)), ("abc123", "", ("C-c",))],
         )
-        empty: HttpResponse = client.post(
+        empty: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"enter": False},
         )
         expect(actual=empty.status_code, expected=400)
-        bad_key: HttpResponse = client.post(
+        bad_key: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"key": 5},
         )
         expect(actual=bad_key.status_code, expected=400)
-        bad_enter: HttpResponse = client.post(
+        bad_enter: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"text": "y", "enter": "yes"},
         )
         expect(actual=bad_enter.status_code, expected=400)
-        non_object: HttpResponse = client.post(
+        non_object: Response = client.post(
             url="/api/sessions/abc123/send",
             json=["not", "an", "object"],
         )
         expect(actual=non_object.status_code, expected=400)
-        unknown: HttpResponse = client.post(
+        unknown: Response = client.post(
             url="/api/sessions/zzz999/send",
             json={"text": "y"},
         )
@@ -596,19 +518,19 @@ def test_web_dashboard_send_error_paths(*, tmp_path: Path) -> None:
     service: District = cast(typ="District", val=fake_service)
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
     with TestClient(app=dashboard.application()) as client:
-        invalid: HttpResponse = client.post(
+        invalid: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"key": "rm"},
         )
         expect(actual=invalid.status_code, expected=400)
         fake_service.error = KeyError("gone")
-        lost: HttpResponse = client.post(
+        lost: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"key": "Enter"},
         )
         expect(actual=lost.status_code, expected=404)
         fake_service.error = RuntimeError("no backend")
-        rejected: HttpResponse = client.post(
+        rejected: Response = client.post(
             url="/api/sessions/abc123/send",
             json={"key": "Enter"},
         )
@@ -629,6 +551,8 @@ def test_web_dashboard_metric_history_and_activity_feed(
         id="abc123",
         command="shell",
         session="shared-abc123",
+        backend="hook",
+        agent_state="EXECUTING",
     )
     fake_service: _WebService = _WebService(entries=(entry,))
     service: District = cast(typ="District", val=fake_service)
@@ -676,10 +600,7 @@ def test_web_dashboard_metric_history_and_activity_feed(
         val=first.get("rssHistory"),
     )
     expect(actual=len(rss_history), expected=2)
-    events: list[object] = cast(
-        typ="list[object]",
-        val=payload.get("events"),
-    )
+    events: list[object] = cast(typ="list[object]", val=payload.get("events"))
     expect(actual=len(events), expected=1)
     commands: list[object] = cast(
         typ="list[object]",

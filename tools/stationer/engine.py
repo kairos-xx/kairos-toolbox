@@ -80,11 +80,7 @@ class ReleaseEngine:
         )
         git: Git = Git(root=self.config.root, open_host=self.open_host)
         for item in plan.projects:
-            self._check_tags(
-                git=git,
-                item=item,
-                explicit=version is not None,
-            )
+            self._check_tags(git=git, item=item, explicit=version is not None)
         return plan
 
     def release_exists(self, *, project: str) -> bool:
@@ -243,10 +239,7 @@ class ReleaseEngine:
                 if action.path is None or action.content is None:
                     msg: str = "Invalid write action"
                     raise RuntimeError(msg)
-                action.path.write_text(
-                    data=action.content,
-                    encoding="utf-8",
-                )
+                action.path.write_text(data=action.content, encoding="utf-8")
             else:
                 run_checked(
                     open_host=self.open_host,

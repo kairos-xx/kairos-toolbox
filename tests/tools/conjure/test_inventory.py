@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from subprocess import CompletedProcess
+from textwrap import dedent
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -32,8 +33,11 @@ def test_docker_lists_images() -> None:
             args=(),
             returncode=0,
             stdout=(
-                "sha256:abc\tpython\t3.13\t"
-                "2026-01-01 00:00:00 +0000 UTC\t1GB\n"
+                dedent(
+                    text="""\
+    sha256:abc	python	3.13	2026-01-01 00:00:00 +0000 UTC	1GB
+    """,
+                )
             ),
             stderr="",
         ),
@@ -101,16 +105,12 @@ def test_qemu_lists_running_processes() -> None:
     ):
         processes: tuple[QemuProcessInfo, ...] = QemuInventory().processes()
     expect(
-        actual=present(
-            value=processes[0] if processes else None,
-        ).process_id,
+        actual=present(value=processes[0] if processes else None).process_id,
         expected=123,
     )
 
 
-def test_qemu_images_discovers_supported_suffixes(
-    tmp_path: Path,
-) -> None:
+def test_qemu_images_discovers_supported_suffixes(tmp_path: Path) -> None:
     """Find only QEMU disk-image files below existing roots.
 
     Args:
@@ -154,10 +154,7 @@ def test_qemu_image_details_normalizes_failures() -> None:
                 stderr="bad image",
             ),
         ),
-        pytest.raises(
-            expected_exception=QemuRunnerError,
-            match="bad image",
-        ),
+        pytest.raises(expected_exception=QemuRunnerError, match="bad image"),
     ):
         QemuInventory().image_details(path=Path("x.qcow2"))
 
@@ -194,10 +191,7 @@ def test_qemu_processes_normalizes_failures() -> None:
                 stderr="ps failed",
             ),
         ),
-        pytest.raises(
-            expected_exception=QemuRunnerError,
-            match="ps failed",
-        ),
+        pytest.raises(expected_exception=QemuRunnerError, match="ps failed"),
     ):
         QemuInventory().processes()
 

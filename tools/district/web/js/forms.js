@@ -46,8 +46,7 @@ class Forms {
 	static control = (param, lakes) => {
 		if (param.kind === "choice") return Forms.select(param, param.choices.map(choice => [choice, choice]));
 		if (param.kind === "session") return Forms.select(param, [
-			["", "Choose a district"],
-			...lakes.map(district => [district.id, `${district.id} · ${district.agent === "" ? "your own" : district.agent} · ${district.cwd}`])
+			["", "Choose a district"], ...lakes.map(district => [district.id, `${district.id} · ${district.agent === "" ? "your own" : district.agent} · ${district.cwd}`])
 		]);
 		const input = /** @type {HTMLInputElement} */ (Kit.el("input", "f-input"));
 		input.setAttribute("name", param.name);

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 from importlib import import_module
-from os import getpid
+from os import environ, getpid
 from pathlib import Path
 from shutil import rmtree
 from sys import argv, path
@@ -89,6 +89,28 @@ def main() -> int:
         )
     path.insert(0, str(object=unpacked))
     args: tuple[str, ...] = tuple(argv[1:])
+    approval: str | None = next(
+        (
+            argument.removeprefix("--pair-approve=")
+            for argument in args
+            if argument.startswith("--pair-approve=")
+        ),
+        None,
+    )
+    if approval is not None:
+        approve: Callable[..., int] = cast(
+            typ="Callable[..., int]",
+            val=import_module(
+                name="district.remote_pairing_qt",
+            ).run_approval_window,
+        )
+        return approve(home=Path.home(), request_id=approval)
+    if environ.get("STATIONER_INSTALLER_MODE") == "1":
+        installer: Callable[..., int] = cast(
+            typ="Callable[..., int]",
+            val=import_module(name="district.portable_installer").main,
+        )
+        return installer(arguments=args)
     if args[:1] == ("run",):
         install: Callable[..., int] = cast(
             typ="Callable[..., int]",

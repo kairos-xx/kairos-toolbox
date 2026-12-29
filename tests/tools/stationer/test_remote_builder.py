@@ -10,6 +10,7 @@ from re import Match, search
 from socket import AF_INET, SOCK_STREAM, socket
 from subprocess import run
 from sys import platform as sys_platform
+from textwrap import dedent
 from threading import Thread
 from time import monotonic, sleep
 from typing import TYPE_CHECKING, Final, NoReturn, cast, final
@@ -114,10 +115,19 @@ def test_settings_are_read_from_the_remote_table(tmp_path: Path) -> None:
         manifest=manifest(
             tmp_path=tmp_path,
             body=(
-                '[remote]\nbind = "192.0.2.1"\nport = 9000\nworker_host = '
-                '"192.0.2.5"\nexpose = "tunnl"\nshort = "my-alias"\npython'
-                '_version = "3.12.4"\npython_bootstrap = false\ntimeout'
-                "_seconds = 60\n"
+                dedent(
+                    text="""\
+    [remote]
+    bind = "192.0.2.1"
+    port = 9000
+    worker_host = "192.0.2.5"
+    expose = "tunnl"
+    short = "my-alias"
+    python_version = "3.12.4"
+    python_bootstrap = false
+    timeout_seconds = 60
+    """,
+                )
             ),
         ),
     )
@@ -741,10 +751,7 @@ def test_packaging_steps_cover_every_target(tmp_path: Path) -> None:
         reason="macos produces a pkg",
     )
     expect(
-        actual=remote_builder.packaging_steps(
-            project=demo,
-            target="amiga",
-        ),
+        actual=remote_builder.packaging_steps(project=demo, target="amiga"),
         expected=(),
     )
 

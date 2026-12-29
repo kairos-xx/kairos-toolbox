@@ -3,6 +3,7 @@
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
+from textwrap import dedent
 from typing import TYPE_CHECKING
 
 import pytest
@@ -92,8 +93,16 @@ def _engine(*, root: Path, runner: GhRunner) -> ReleaseEngine:
     )
     (root / "release.toml").write_text(
         data=(
-            '[repository]\nowner="o"\nname="r"\n'
-            '[projects.demo]\npath="p"\nversion_files=["p/product.py"]\n'
+            dedent(
+                text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.demo]
+    path="p"
+    version_files=["p/product.py"]
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -236,9 +245,16 @@ def test_cli_publish_update_with_several_paths(
         )
         (root / "release.toml").write_text(
             data=(
-                '[repository]\nowner="o"\nname="r"\n'
-                '[projects.demo]\npath="p"\n'
-                'version_files=["p/product.py"]\n'
+                dedent(
+                    text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.demo]
+    path="p"
+    version_files=["p/product.py"]
+    """,
+                )
             ),
             encoding="utf-8",
         )
@@ -266,9 +282,6 @@ def test_cli_publish_update_with_several_paths(
         )
     output: str = capsys.readouterr().out
     expect(actual=code, expected=0)
-    check(
-        condition="gh release upload demo/v1.0.0" in output,
-        reason=output,
-    )
+    check(condition="gh release upload demo/v1.0.0" in output, reason=output)
     check(condition="--clobber" in output, reason=output)
     check(condition="a.bin" in output and "b.bin" in output, reason=output)

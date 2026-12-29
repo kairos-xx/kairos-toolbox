@@ -284,10 +284,7 @@ def _materialize(*, args: Namespace) -> int:
             store=objects,
         )
     components: dict[str, Recipe] = catalog["components"]
-    name: str = args.component or next(
-        iter(components),
-        "",
-    )
+    name: str = args.component or next(iter(components), "")
     if name not in components:
         msg: str = f"Unknown component {name!r}."
         raise ValueError(msg)

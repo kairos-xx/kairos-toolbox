@@ -30,16 +30,8 @@ from district.update import (
 
 from tests.conftest import sibling_tree
 from tools.conjure import CommandResult
-from tools.stationer import (
-    BuildConfiguration,
-    ManifestLoader,
-    pyz_builder,
-)
-from tools.stationer.pyz_builder import (
-    PyzBuilder,
-    PyzConfig,
-    archive_name,
-)
+from tools.stationer import BuildConfiguration, ManifestLoader, pyz_builder
+from tools.stationer.pyz_builder import PyzBuilder, PyzConfig, archive_name
 from tools.stationer.sessions import JobSession, open_host
 
 from .helpers import check, expect, section
@@ -121,10 +113,7 @@ def test_extract_is_idempotent_and_prunes(tmp_path: Path) -> None:
         tmp_path: Pytest temporary directory.
 
     """
-    archive: Path = make_archive(
-        path=tmp_path / "district.pyz",
-        marker="one",
-    )
+    archive: Path = make_archive(path=tmp_path / "district.pyz", marker="one")
     root: Path = tmp_path / "cache"
     first: Path = pyz_main.extract(archive=archive, root=root)
     expect(actual=(first / "pkg" / "value.txt").read_text(), expected="one")
@@ -174,16 +163,24 @@ def test_running_archive_uses_argv_when_extracted(
 class PackageSession:
     """Run real host commands, but stage the package instead of calling pip."""
 
-    def __init__(self, *, inner: JobSession, project: Path) -> None:
+    def __init__(
+        self,
+        *,
+        inner: JobSession,
+        project: Path,
+        dependencies: tuple[Path, ...],
+    ) -> None:
         """Wrap a real host session.
 
         Args:
             inner: The real session every other command runs in.
             project: Project whose ``district`` package is staged.
+            dependencies: Local packages staged beside District.
 
         """
         self._inner: Final[JobSession] = inner
         self._project: Final[Path] = project
+        self._dependencies: Final[tuple[Path, ...]] = dependencies
 
     def start(self) -> None:
         """Start the wrapped session."""
@@ -219,6 +216,19 @@ class PackageSession:
                     "__pycache__",
                 ),
             )
+            for dependency in self._dependencies:
+                _ = copytree(
+                    src=dependency,
+                    dst=(target / "tools" / "hook_shipyard")
+                    if dependency.name == "hook_shipyard"
+                    else target / dependency.name,
+                    ignore=ignore_patterns(
+                        "build",
+                        "dist",
+                        "*.egg-info",
+                        "__pycache__",
+                    ),
+                )
             return CommandResult(
                 command=command,
                 return_code=0,
@@ -282,14 +292,21 @@ class PackageSession:
 class PackageHost:
     """Open host sessions that stage the package instead of calling pip."""
 
-    def __init__(self, *, project: Path) -> None:
+    def __init__(
+        self,
+        *,
+        project: Path,
+        dependencies: tuple[Path, ...],
+    ) -> None:
         """Remember the project to stage.
 
         Args:
             project: Project directory.
+            dependencies: Local packages installed with the project.
 
         """
         self._project: Final[Path] = project
+        self._dependencies: Final[tuple[Path, ...]] = dependencies
 
     def __call__(self, *, cwd: Path | None = None) -> JobSession:
         """Open a real host session wrapped for package staging.
@@ -301,7 +318,11 @@ class PackageHost:
             The wrapped session.
 
         """
-        return PackageSession(inner=open_host(cwd=cwd), project=self._project)
+        return PackageSession(
+            inner=open_host(cwd=cwd),
+            project=self._project,
+            dependencies=self._dependencies,
+        )
 
 
 def test_archive_names_match_what_the_updater_selects() -> None:
@@ -390,7 +411,10 @@ def test_built_archive_runs_and_propagates_exit_codes(tmp_path: Path) -> None:
         platforms=("linux",),
     )
     built: Path = PyzBuilder(
-        open_host=PackageHost(project=Constants.project),
+        open_host=PackageHost(
+            project=Constants.project,
+            dependencies=configuration.project.local_dependencies,
+        ),
     ).build(
         project=configuration.project,
         config=PyzConfig.load(
@@ -427,10 +451,7 @@ def test_built_archive_runs_and_propagates_exit_codes(tmp_path: Path) -> None:
         env=env,
     )
     expect(actual=version.returncode, expected=0)
-    expect(
-        actual=version.stdout,
-        expected=f"district {Product.version}\n",
-    )
+    expect(actual=version.stdout, expected=f"district {Product.version}\n")
     cached: list[Path] = list(
         (tmp_path / "home" / ".district" / "pyz-cache").iterdir(),
     )
@@ -734,35 +755,61 @@ def _project_table(*, path: Path) -> dict[str, object]:
     return section(value=document["project"])
 
 
-def test_bowman_is_a_declared_dependency_installed_with_district() -> None:
-    """District imports ``bowman``, so it must be declared and installable."""
+def test_sibling_dependencies_are_installed_with_district() -> None:
+    """Every imported sibling must be declared and installed with District."""
     district: dict[str, object] = _project_table(
         path=Constants.project / "pyproject.toml",
     )
-    bowman: dict[str, object] = _project_table(
-        path=Constants.project.parent / "bowman" / "pyproject.toml",
-    )
-    name: str = str(object=bowman["name"])
-    dependencies: list[str] = cast(
-        typ="list[str]",
-        val=district["dependencies"],
-    )
-    check(
-        condition=any(
-            dependency.startswith(name) for dependency in dependencies
-        ),
-        reason=f"{name} missing from district dependencies",
-    )
+    for sibling in (
+        "hook_shipyard",
+        "bowman",
+        "charter",
+        "local_access",
+        "maire",
+        "qrpen",
+    ):
+        table: dict[str, object] = _project_table(
+            path=Constants.project.parent / sibling / "pyproject.toml",
+        )
+        name: str = str(object=table["name"])
+        dependencies: list[str] = cast(
+            typ="list[str]",
+            val=district["dependencies"],
+        )
+        check(
+            condition=any(
+                dependency.startswith(name) for dependency in dependencies
+            ),
+            reason=f"{name} missing from district dependencies",
+        )
     manifest: dict[str, object] = _project_table(
         path=Constants.project / "templates" / "stationer.toml",
     )
-    expect(actual=manifest["local_dependencies"], expected=["../bowman"])
+    expect(
+        actual=manifest["local_dependencies"],
+        expected=[
+            "../mcp_shipyard",
+            "../hook_shipyard",
+            "../bowman",
+            "../charter",
+            "../local_access",
+            "../maire",
+            "../qrpen",
+        ],
+    )
     root: Path = Constants.project.parent.parent
     for workflow in ("ci.yml", "district-release.yml"):
         text: str = (root / ".github" / "workflows" / workflow).read_text(
             encoding="utf-8",
         )
         check(
-            condition="-e tools/bowman -e tools/district" in text,
-            reason=f"{workflow} must install Bowman with District Terminal",
+            condition=(
+                "-e tools/bowman -e tools/charter -e tools/maire "
+                "-e tools/qrpen -e tools/district"
+            )
+            in text,
+            reason=(
+                f"{workflow} must install Bowman and Qrpen"
+                " with District Terminal"
+            ),
         )

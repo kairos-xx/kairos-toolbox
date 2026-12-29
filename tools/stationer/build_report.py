@@ -42,7 +42,12 @@ class ReportConstants:
     invocation: Final[str] = (
         "python -m tools.stationer --project <project> --manifest <manifest>"
     )
-    key_fields: Final[tuple[str, ...]] = ("platform", "architecture", "abi")
+    key_fields: Final[tuple[str, ...]] = (
+        "platform",
+        "architecture",
+        "abi",
+        "backend",
+    )
     intermediates: Final[frozenset[str]] = frozenset(
         {"work", "spec", "pkg-root", "venv", ".work"},
     )
@@ -122,14 +127,12 @@ class BuildReport:
             for result in results
         ]
         replaced: set[tuple[str | float | None, ...]] = {
-            tuple(entry.get(key) for key in ReportConstants.key_fields)
-            for entry in fresh
+            cls._key(entry=entry) for entry in fresh
         }
         kept: list[Entry] = [
             entry
             for entry in cls._previous(output=output)
-            if tuple(entry.get(key) for key in ReportConstants.key_fields)
-            not in replaced
+            if cls._key(entry=entry) not in replaced
             and (output / str(object=entry.get("executable", ""))).is_file()
             and (
                 "installer" not in entry
@@ -278,12 +281,13 @@ class BuildReport:
         ]
         if entries:
             lines += [
-                "| Platform | Architecture | ABI | Executable | Installer "
-                "| Built | Duration |",
-                "| --- | --- | --- | --- | --- | --- | --- |",
+                "| Platform | Architecture | ABI | Backend | Executable | "
+                "Installer | Built | Duration |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |",
                 *(
                     f"| {e['platform']} | {e['architecture']} "
                     f"| {e.get('abi', '')} "
+                    f"| {e.get('backend', 'local')} "
                     f"| `{e['executable']}` "
                     f"| {cls._installer(entry=e)} "
                     f"| {e.get('built_at', '')} "
@@ -333,14 +337,7 @@ class BuildReport:
             },
         )
         if commands:
-            lines += [
-                "",
-                "## Rebuild",
-                "",
-                "```bash",
-                *commands,
-                "```",
-            ]
+            lines += ["", "## Rebuild", "", "```bash", *commands, "```"]
         return "\n".join(lines) + "\n"
 
     @classmethod
@@ -367,6 +364,7 @@ class BuildReport:
         entry: Entry = {
             "platform": result.platform,
             "architecture": result.architecture,
+            "backend": result.backend,
             "executable": cls._relative(path=result.executable, output=output),
             "executable_sha256": result.executable_sha256,
             "duration_seconds": round(
@@ -395,6 +393,22 @@ class BuildReport:
             )
             entry["installer_sha256"] = result.installer_sha256
         return entry
+
+    @staticmethod
+    def _key(*, entry: Entry) -> tuple[str | float | None, ...]:
+        """Return a backward-compatible manifest identity.
+
+        Args:
+            entry: Build manifest entry.
+
+        Returns:
+            Platform, architecture, ABI and backend tuple.
+
+        """
+        return tuple(
+            entry.get(key, "local" if key == "backend" else None)
+            for key in ReportConstants.key_fields
+        )
 
     @staticmethod
     def _checksums(

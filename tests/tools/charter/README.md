@@ -21,6 +21,6 @@ Tests for the charter package.
 
 ### Subdirectories
 
-No subdirectories.
+- [`multitunnel/`](multitunnel/README.md) — Integration and unit tests for the tunnel manager.
 
 <!-- exactus:inventory:end -->

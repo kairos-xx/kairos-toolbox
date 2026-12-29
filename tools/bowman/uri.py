@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from hmac import compare_digest, new
@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Final, cast, final
 from urllib.parse import SplitResult, urlsplit
 
 from .errors import AuthorizationError, SessionError
+from .shortener import UriShortener
 from .validity import ValidityPolicy, ValidityResult, ValidityWindow
 
 if TYPE_CHECKING:
@@ -70,6 +71,7 @@ class SignedURIManager:
         key: HMAC signing key.
         nonces: Replay-protection store.
         default_ttl: Default URI lifetime.
+        shortener: In-memory short-code registry for ``short=True``.
 
     """
 
@@ -78,6 +80,7 @@ class SignedURIManager:
     audience: str
     key: bytes
     nonces: NonceStore
+    shortener: UriShortener = field(default_factory=UriShortener)
     default_ttl: timedelta = timedelta(minutes=2)
 
     def create(
@@ -132,7 +135,26 @@ class SignedURIManager:
             msg=body,
             digestmod=sha256,
         ).digest()
-        return f"{self.scheme}://request/v1/{self._encode(value=body)}.{self._encode(value=signature)}"
+        return (
+            f"{self.scheme}"
+            f"://request/v1/"
+            f"{self._encode(value=body)}"
+            f"."
+            f"{self._encode(value=signature)}"
+        )
+
+    def shorten(self, *, uri: str) -> str:
+        """Wrap a signed URI in a ``<scheme>://s/<code>`` short link.
+
+        Args:
+            uri: Full signed URI to register with the shortener.
+
+        Returns:
+            The short link pointing at ``uri``.
+
+        """
+        code: str = self.shortener.create(uri=uri)
+        return f"{self.scheme}://s/{code}"
 
     def validate(self, *, uri: str, consume: bool = True) -> SignedURIRequest:
         """Validate a signed request and optionally consume its nonce.
@@ -149,7 +171,7 @@ class SignedURIManager:
                 replayed, or bound to another target.
 
         """
-        parsed: SplitResult = urlsplit(url=uri)
+        parsed: SplitResult = self._unshorten(uri=uri)
         if parsed.scheme != self.scheme or parsed.netloc != "request":
             msg: str = "Signed URI target is invalid."
             raise AuthorizationError(msg)
@@ -320,3 +342,20 @@ class SignedURIManager:
         except ValueError as error:
             msg: str = "Signed URI encoding is invalid."
             raise AuthorizationError(msg) from error
+
+    def _unshorten(self, *, uri: str) -> SplitResult:
+        """Return the parsed URI, expanding a ``://s/`` short link first.
+
+        Args:
+            uri: Signed request URI, or a short link.
+
+        Returns:
+            The parsed full URI.
+
+        """
+        parsed: SplitResult = urlsplit(url=uri)
+        if parsed.scheme == self.scheme and parsed.netloc == "s":
+            code: str = parsed.path.lstrip("/")
+            expanded: str = self.shortener.unshorten(code=code)
+            parsed = urlsplit(url=expanded)
+        return parsed

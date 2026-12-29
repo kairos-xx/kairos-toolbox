@@ -1,0 +1,26 @@
+[
+  {
+    "agent": "codex",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@14.15.0/icons/openai.svg",
+    "license": "CC0-1.0",
+    "sha256": "2b4a04ddc2395b20d168694d3850ce2050a702c4a0cdeb4d8b31b9a970481a8c"
+  },
+  {
+    "agent": "claude-code",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/claudecode.svg",
+    "license": "CC0-1.0",
+    "sha256": "f7691bedae6d71e39e41436f39e453430c1ee21f6305a596984c70a5786abbda"
+  },
+  {
+    "agent": "cursor",
+    "source": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/cursor.svg",
+    "license": "CC0-1.0",
+    "sha256": "71572a9be192cc069ec22b48d785e61d754eeed7edb7d082d615f6d5620f70ec"
+  },
+  {
+    "agent": "devin",
+    "source": "user-supplied SVG",
+    "license": "Supplied Devin/Cognition mark; trademark retained",
+    "sha256": "4a0b34dbf26800556cf42e2631227075a717dbea8905b3a54eee21f77a6e9881"
+  }
+]

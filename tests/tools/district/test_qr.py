@@ -8,23 +8,13 @@ from typing import TYPE_CHECKING, Final, final
 
 from cv2 import BORDER_CONSTANT, QRCodeDetector, copyMakeBorder
 from district.qr import (
-    BitBuffer,
     ErrorCorrection,
-    Galois,
     PairingBanner,
     QrCode,
     QrConstants,
     QrRenderer,
 )
-from numpy import (
-    asarray,
-    dtype,
-    ndarray,
-    pad,
-    repeat,
-    uint8,
-    where,
-)
+from numpy import asarray, dtype, ndarray, pad, repeat, uint8, where
 
 from .helpers import check, expect
 
@@ -57,9 +47,7 @@ class Constants:
     finder: Final[int] = 7
     light_ring: Final[int] = 2
     centre: Final[int] = 3
-    plain_glyphs: Final[frozenset[str]] = frozenset(
-        {"█", "▄", "▀", " "},
-    )
+    plain_glyphs: Final[frozenset[str]] = frozenset({"█", "▄", "▀", " "})
 
 
 def test_the_symbol_is_square_with_a_quiet_zone() -> None:
@@ -136,14 +124,10 @@ def test_coloured_drawing_forces_black_on_white() -> None:
         )
         expect(actual=line.count("▀"), expected=width)
     first: str = lines[0]
-    white: str = (
-        f"\x1b[38;5;{QrConstants.white}m\x1b[48;5;{QrConstants.white}m"
-    )
+    white: str = "\x1b[38;2;255;255;255m\x1b[48;2;255;255;255m"
     check(condition=white in first, reason="the quiet zone is white")
     check(
-        condition=any(
-            f"\x1b[38;5;{QrConstants.black}m" in line for line in lines
-        ),
+        condition=any("\x1b[38;2;0;0;0m" in line for line in lines),
         reason="dark modules are black",
     )
 
@@ -204,7 +188,7 @@ def test_a_medium_terminal_wraps_the_link_and_repeats_it_whole() -> None:
     )
 
 
-def test_a_nbowman_terminal_stacks_the_text_under_the_code() -> None:
+def test_a_narrow_terminal_stacks_the_text_under_the_code() -> None:
     """With no room beside the code, everything is printed below it."""
     banner: str = PairingBanner.render(
         url=Constants.url,
@@ -231,117 +215,53 @@ def test_a_long_headline_that_would_outgrow_the_code_is_stacked() -> None:
     expect(actual=banner.splitlines()[-1], expected=f"Link: {Constants.url}")
 
 
-def test_every_supported_matrix_decodes_with_opencv() -> None:
-    """Decode every EC/version/mask combination with a real QR decoder."""
+def test_every_error_correction_matrix_decodes_with_opencv() -> None:
+    """Decode every EC level with a real QR decoder at several scales."""
     text: str = "QR"
     detector: QRCodeDetector = QRCodeDetector()
     for error_correction in ErrorCorrection:
-        for version in range(1, 11):
-            for mask in range(8):
-                symbol: QrCode = QrCode(
-                    data=text.encode(encoding="utf-8"),
-                    error_correction=error_correction,
-                    version=version,
-                    mask=mask,
-                )
-                modules: ndarray[
-                    tuple[int, int],
-                    dtype[uint8],
-                ] = asarray(a=symbol.modules, dtype=uint8)
-                quiet: ndarray[
-                    tuple[int, int],
-                    dtype[uint8],
-                ] = pad(array=modules, pad_width=4, constant_values=0)
-                pixels: ndarray[
-                    tuple[int, int],
-                    dtype[uint8],
-                ] = where(quiet != 0, 0, 255).astype(dtype=uint8)
-                decoded: str = ""
-                for scale in (3, 4, 5, 6, 8):
-                    decoded, _, _ = detector.detectAndDecode(
-                        image := repeat(
-                            a=repeat(a=pixels, repeats=scale, axis=0),
-                            repeats=scale,
-                            axis=1,
-                        ),
-                    )
-                    if decoded == text:
-                        break
-                    framed: MatLike = copyMakeBorder(
-                        image,
-                        1,
-                        2,
-                        3,
-                        4,
-                        BORDER_CONSTANT,
-                        value=255,
-                    )
-                    decoded, _, _ = detector.detectAndDecode(framed)
-                    if decoded == text:
-                        break
-                expect(actual=decoded, expected=text)
-
-
-def test_encoder_rejects_invalid_forced_parameters() -> None:
-    """Forced versions and masks are validated before matrix generation."""
-    for version in (0, 11):
-        try:
-            QrCode(data=b"QR", version=version)
-        except ValueError:
-            pass
-        else:
-            check(condition=False, reason="invalid version must fail")
-    for mask in (-1, 8):
-        try:
-            QrCode(data=b"QR", mask=mask)
-        except ValueError:
-            pass
-        else:
-            check(condition=False, reason="invalid mask must fail")
-    try:
-        QrCode(
-            data=b"payload too large for version one high correction",
-            error_correction=ErrorCorrection.high,
-            version=1,
+        symbol: QrCode = QrCode(
+            data=text.encode(encoding="utf-8"),
+            error_correction=error_correction,
         )
-    except ValueError:
-        pass
-    else:
-        check(condition=False, reason="oversized forced version must fail")
-
-
-def test_dependency_free_encoder_support_utilities_and_renderers() -> None:
-    """Exercise encoder utilities and every terminal rendering path."""
-    buffer: BitBuffer = BitBuffer()
-    buffer.append_bits(bits=(1, 0, 1, 0, 0, 1, 0, 1))
-    expect(actual=buffer.bits, expected=(1, 0, 1, 0, 0, 1, 0, 1))
-    expect(actual=buffer.to_bytes(), expected=[0xA5])
-    unaligned: BitBuffer = BitBuffer()
-    unaligned.append(value=1, length=1)
-    try:
-        unaligned.to_bytes()
-    except ValueError:
-        pass
-    else:
-        check(condition=False, reason="unaligned bits must fail")
-    expect(actual=Galois.multiply(left=0, right=17), expected=0)
-    symbol: QrCode = QrCode(data=b"render")
-    expect(actual=symbol.version >= 1, expected=True)
-    for ansi in (False, True):
-        for compact in (False, True):
-            rendered: str = symbol.render_terminal(
-                border=1,
-                compact=compact,
-                invert=True,
-                ansi=ansi,
+        modules: ndarray[tuple[int, int], dtype[uint8]] = asarray(
+            a=symbol.modules,
+            dtype=uint8,
+        )
+        quiet: ndarray[tuple[int, int], dtype[uint8]] = pad(
+            array=modules,
+            pad_width=4,
+            constant_values=0,
+        )
+        pixels: ndarray[tuple[int, int], dtype[uint8]] = where(
+            quiet != 0,
+            0,
+            255,
+        ).astype(dtype=uint8)
+        decoded: str = ""
+        for scale in (3, 4, 5, 6, 8):
+            decoded, _, _ = detector.detectAndDecode(
+                image := repeat(
+                    a=repeat(a=pixels, repeats=scale, axis=0),
+                    repeats=scale,
+                    axis=1,
+                ),
             )
-            check(condition=bool(rendered), reason="renderer returned text")
-    try:
-        symbol.render_terminal(border=-1)
-    except ValueError:
-        pass
-    else:
-        check(condition=False, reason="negative border must fail")
+            if decoded == text:
+                break
+            framed: MatLike = copyMakeBorder(
+                image,
+                1,
+                2,
+                3,
+                4,
+                BORDER_CONSTANT,
+                value=255,
+            )
+            decoded, _, _ = detector.detectAndDecode(framed)
+            if decoded == text:
+                break
+        expect(actual=decoded, expected=text)
 
 
 def test_automatic_version_rejects_payload_beyond_version_ten() -> None:

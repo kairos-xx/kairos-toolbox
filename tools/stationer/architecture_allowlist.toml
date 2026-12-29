@@ -44,3 +44,21 @@ file = "tools/stationer/partition/launcher.py"
 patterns = ["from subprocess import"]
 reason = "Launcher dispatches local tool commands (python module, probe, JS, binary); these run on the local host, not remotes."
 retires = "none — local dispatch is the launcher's purpose"
+
+[[offenders]]
+file = "tools/stationer/portable/builder.py"
+patterns = ["from subprocess import"]
+reason = "Native launcher builds shell out to compilers through toolchains."
+retires = "Plan phase: native compilation routed through tools.conjure sessions"
+
+[[offenders]]
+file = "tools/stationer/portable/icons.py"
+patterns = ["from subprocess import"]
+reason = "ICNS generation shells out to macOS iconutil."
+retires = "Plan phase: icon tooling routed through tools.conjure sessions"
+
+[[offenders]]
+file = "tools/stationer/portable/signing.py"
+patterns = ["from subprocess import"]
+reason = "Post-build signing shells out to codesign and osslsigncode."
+retires = "Plan phase: signing routed through tools.conjure sessions"

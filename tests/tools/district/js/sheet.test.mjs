@@ -18,8 +18,8 @@ const {
 const press = async button => {
 	button?.dispatchEvent(new Event("click"));
 	await new Promise(resolve => {
-	setTimeout(resolve, 0);
-});
+		setTimeout(resolve, 0);
+	});
 };
 /**
  * Open a sheet with one action.
@@ -29,11 +29,11 @@ const press = async button => {
 const opened = run => {
 	/** @type {string[]} */
 	const closed = [];
-	const sheet = new Sheet(/** @type {HTMLElement} */ (/** @type {unknown} */ (document.createElement("div"))));
+	const sheet = new Sheet( /** @type {HTMLElement} */ ( /** @type {unknown} */ (document.createElement("div"))));
 	sheet.open({
 		title: "Stop a district",
 		summary: "End a district and everything running in it.",
-		body: /** @type {HTMLElement} */ (/** @type {unknown} */ (document.createElement("div"))),
+		body: /** @type {HTMLElement} */ ( /** @type {unknown} */ (document.createElement("div"))),
 		actions: [{
 			label: "Cancel",
 			tone: "quiet",
@@ -134,7 +134,7 @@ test("buttons are disabled while an action is under way so it cannot run twice",
 	assert.equal(sheet.dialog.getAttribute("aria-busy"), "true");
 	finish();
 	await new Promise(resolve => {
-	setTimeout(resolve, 0);
-});
+		setTimeout(resolve, 0);
+	});
 	assert.equal(sheet.dialog.getAttribute("aria-busy"), null);
 });

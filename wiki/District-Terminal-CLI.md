@@ -36,7 +36,7 @@ district --web [--host HOST] [--port PORT] [--no-browser]
                               Start/reuse the live WebSocket dashboard.
                               `--expose` (ngrok|pinggy|tunnl|runlocal)
                               publishes it through tools.charter; defaults
-                              come from [tool.district.charter].
+                              come from [tool.charter].
 district --web --qr [--expose BACKEND]
                               Print a QR code (with its link beside it) that
                               pairs a phone on the same Wi-Fi/LAN and opens

@@ -23,6 +23,7 @@ if [ -f "$ROOT/catalog.json" ]; then
 else
     @@PYTHON@@ -m zipfile -e "$ROOT/source.zip" "$SRC"
 fi
+@@INIT_HOOK@@
 @@PYTHON@@ -m venv "$ROOT/venv"
 "$ROOT/venv/bin/python" -m pip install \
   --disable-pip-version-check --upgrade pip
@@ -58,3 +59,4 @@ else
   echo "linux guest needs apk or dpkg-deb to package the installer" >&2
   exit 1
 fi
+@@END_HOOK@@

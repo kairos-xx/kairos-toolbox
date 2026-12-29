@@ -12,7 +12,7 @@ import {
 /** Parse and serialize dashboard locations stored in the URL hash. */
 class Route {
 	/** Screens, in tab-bar order, then the two that are about one thing. */
-	static views = ["overview", "sessions", "activity", "commands", "agent", "session"];
+	static views = ["overview", "sessions", "hooks", "shares", "devices", "settings", "more", "activity", "commands", "agent", "session"];
 	/** Screens that are about one agent or one session and so need an id. */
 	static subjects = ["agent", "session"];
 	/**

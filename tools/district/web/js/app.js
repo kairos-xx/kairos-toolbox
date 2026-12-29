@@ -5,11 +5,26 @@ import {
 	AnsiTerminal
 } from "./ansi.js";
 import {
+	Api
+} from "./api.js";
+import {
 	Filters
 } from "./filters.js";
 import {
+	Fonts
+} from "./fonts.js";
+import {
+	Kit
+} from "./kit.js";
+import {
+	Palette
+} from "./palette.js";
+import {
 	Route
 } from "./route.js";
+import {
+	UriScreen
+} from "./uris.js";
 /**
  * @typedef {{pid:number,parentPid:number,name:string,command:string,cpuPercent:number,rssBytes:number,readBytes:number,writeBytes:number,ports:number[]}} ProcessSnapshot
  */
@@ -34,7 +49,7 @@ import {
 /**
    * @typedef {{card:HTMLElement,terminal:AnsiTerminal}} SessionView
 
-   * @typedef {{level?:string,kind?:string,state?:string,exit?:string,connected?:string}} CardData
+   * @typedef {{level?:string,kind?:string,state?:string,exit?:string,connected?:string,ownerTone?:string}} CardData
 
    * @typedef {(a:SessionSnapshot,b:SessionSnapshot)=>number} RankFn
    */
@@ -91,37 +106,193 @@ class Format {
 	 * @returns {string} MiB display value.
 	 */
 	static mib = value => (value / 1048576).toFixed(1);
+	/**
+	 * Keep the newest useful terminal lines for a compact mobile shell preview.
+	 * @param {string} output Raw pane output, possibly containing ANSI controls.
+	 * @returns {string} At most three visible lines.
+	 */
+	static preview = output => output.split("\u001b[").map((part, index) => index === 0 ? part : part.replace(/^[0-?]*[ -/]*[@-~]/u, "")).join("").split("\n").map(line => line.trimEnd()).filter(line => line.trim() !== "").slice(-3).join("\n");
+}
+/** Browser-local preferences for the control plane and terminal. */
+class Preferences {
+	static terminalMode = "district.console.mode";
+	static consoleTarget = "district.dashboard.console-target";
+	static previews = "district.dashboard.previews";
+	static density = "district.dashboard.density";
+	static contrast = "district.dashboard.contrast";
+	static uriTtl = "district.uri.ttl";
+	static uriResult = "district.uri.result";
+	/**
+	 * Initialize the settings screen when its controls exist.
+	 * @param {(message:string) => void} notify Report a settings change to the user.
+	 */
+	constructor(notify) {
+		this.notify = notify;
+		this.bind("#setting-terminal-mode", Preferences.terminalMode, "fit");
+		this.bind("#setting-console-target", Preferences.consoleTarget, "window");
+		this.bind("#setting-previews", Preferences.previews, "shown");
+		this.bind("#setting-density", Preferences.density, "comfortable");
+		this.bind("#setting-contrast", Preferences.contrast, "standard");
+		this.bind("#setting-uri-ttl", Preferences.uriTtl, "600");
+		this.bind("#setting-uri-result", Preferences.uriResult, "uri");
+		const reset = document.querySelector("#settings-reset");
+		reset?.addEventListener("click", () => this.reset());
+		Preferences.apply();
+	}
+	/**
+	 * Bind one setting selector.
+	 * @param {string} selector Control selector.
+	 * @param {string} key Storage key.
+	 * @param {string} fallback Default value.
+	 * @returns {void}
+	 */
+	bind(selector, key, fallback) {
+		const control = /** @type {HTMLSelectElement|null} */ (document.querySelector(selector));
+		if (control === null) return;
+		control.value = Preferences.read(key, fallback);
+		control.addEventListener("change", () => {
+			Preferences.write(key, control.value);
+			Preferences.apply();
+			this.notify("Setting saved");
+		});
+	}
+	/** Apply stored preferences to the live document. @returns {void} */
+	static apply = () => {
+		document.documentElement.setAttribute("data-previews", Preferences.read(Preferences.previews, "shown"));
+		document.documentElement.setAttribute("data-density", Preferences.read(Preferences.density, "comfortable"));
+		document.documentElement.setAttribute("data-contrast", Preferences.read(Preferences.contrast, "standard"));
+		const target = Preferences.target();
+		document.querySelectorAll(".console-link, .row-open").forEach(link => {
+			if (link instanceof HTMLAnchorElement) link.target = target;
+		});
+	};
+	/** Restore safe defaults. @returns {void} */
+	reset() {
+		[Preferences.terminalMode, Preferences.consoleTarget, Preferences.previews, Preferences.density, Preferences.contrast, Preferences.uriTtl, Preferences.uriResult].forEach(key => {
+			try {
+				localStorage.removeItem(key);
+			} catch {
+				// Storage is optional; the live page can still use defaults.
+			}
+		});
+		Preferences.bindValue("#setting-terminal-mode", "fit");
+		Preferences.bindValue("#setting-console-target", "window");
+		Preferences.bindValue("#setting-previews", "shown");
+		Preferences.bindValue("#setting-density", "comfortable");
+		Preferences.bindValue("#setting-contrast", "standard");
+		Preferences.bindValue("#setting-uri-ttl", "600");
+		Preferences.bindValue("#setting-uri-result", "uri");
+		Preferences.apply();
+		this.notify("Browser settings reset");
+	}
+	/**
+	 * Reset one settings control to its default value.
+	 * @param {string} selector Control selector.
+	 * @param {string} value Default value to select.
+	 * @returns {void}
+	 */
+	static bindValue = (selector, value) => {
+		const control = /** @type {HTMLSelectElement|null} */ (document.querySelector(selector));
+		if (control !== null) control.value = value;
+	};
+	/** @returns {string} Browser target for console links. */
+	static target = () => Preferences.read(Preferences.consoleTarget, "window") === "same" ? "_self" : "district-console";
+	/** @param {string} key Storage key. @param {string} fallback Default. @returns {string} Stored value. */
+	static read = (key, fallback) => {
+		try {
+			return localStorage.getItem(key) ?? fallback;
+		} catch {
+			return fallback;
+		}
+	};
+	/** @param {string} key Storage key. @param {string} value Value. @returns {void} */
+	static write = (key, value) => {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+			// Private browsing can reject storage; keep the current UI working.
+		}
+	};
 }
 /**
  * Represent Sparkline.
  */
 class Sparkline {
 	/**
-	 * Render sampled values as leveled bar spans.
+	 * Render sampled values as a smooth SVG line.
 	 * @param {HTMLElement} element Container.
 	 * @param {number[]} values Samples.
-	 * @param {number} [bars] Maximum bars.
+	 * @param {number} [samplesLimit] Maximum samples.
 	 * @returns {void}
 	 */
-	static render = (element, values, bars = 24) => {
-		const levels = "▁▂▃▄▅▆▇█";
-		const samples = values.slice(-bars);
+	static render = (element, values, samplesLimit = 24) => {
+		const samples = values.slice(-samplesLimit);
+		if (samples.length === 0) {
+			element.replaceChildren();
+			return;
+		}
+		const width = 120;
+		const height = 28;
+		const inset = 2;
 		const peak = Math.max(1e-9, ...samples);
-		element.textContent = samples.map(value => levels[Math.min(levels.length - 1, Math.round(value / peak * (levels.length - 1)))]).join("");
+		const span = width - inset * 2;
+		const rise = height - inset * 2;
+		const points = samples.map((value, index) => ({
+			x: samples.length === 1 ? width / 2 : inset + index * span / (samples.length - 1),
+			y: height - inset - value / peak * rise
+		}));
+		const first = points[0];
+		if (first === undefined) return;
+		let data = `M ${Sparkline.number(first.x)} ${Sparkline.number(first.y)}`;
+		points.slice(1).forEach((point, index) => {
+			const previous = points[index];
+			if (previous === undefined) return;
+			const middle = (previous.x + point.x) / 2;
+			data += ` C ${Sparkline.number(middle)} ${Sparkline.number(previous.y)}, ${Sparkline.number(middle)} ${Sparkline.number(point.y)}, ${Sparkline.number(point.x)} ${Sparkline.number(point.y)}`;
+		});
+		const namespace = "http://www.w3.org/2000/svg";
+		const svg = document.createElementNS(namespace, "svg");
+		svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+		svg.setAttribute("preserveAspectRatio", "none");
+		svg.setAttribute("aria-hidden", "true");
+		const path = document.createElementNS(namespace, "path");
+		path.setAttribute("class", "sparkline-path");
+		path.setAttribute("d", data);
+		const last = points.at(-1) ?? first;
+		const endpoint = document.createElementNS(namespace, "path");
+		endpoint.setAttribute("class", "sparkline-end");
+		endpoint.setAttribute("d", `M ${Sparkline.number(last.x)} ${Sparkline.number(last.y)} h 0.01`);
+		svg.append(path, endpoint);
+		element.replaceChildren(svg);
 	};
+	/** @param {number} value Coordinate. @returns {string} Compact coordinate. */
+	static number = value => value.toFixed(2).replace(/\.00$/u, "");
 }
 /**
  * Represent Dashboard.
  */
 class Dashboard {
+	/** Shared hook inspector loaded only when its host is present. @type {Promise<import("../../../../frontend/monitor/web/js/hooks/panel.js").HookPanel>|null} */
+	static hookPanel = null;
+	/** Shared agent workbench adapter, loaded only when needed. @type {Promise<import("../../../../frontend/monitor/web/js/agent-panel.js").AgentPanel>|null} */
+	static agentPanel = null;
 	/**
 	 * Initialize dashboard state.
 	 */
 	constructor() {
+		this.api = new Api();
+		this.shares = new UriScreen(Dom.one("#shares-root"), this.api, () => Date.now(), text => Kit.copy(text));
+		this.palette = new Palette(Dom.one("#command-palette"), this.api, () => Date.now());
+		this.palette.load().catch(() => undefined);
+		this.preferences = new Preferences(message => Dashboard.toast(message));
 		/** @type {Map<string,SessionView>} */
 		this.cards = new Map();
 		/** @type {SessionSnapshot[]} */
 		this.sessions = [];
+		/** @type {string|null} */
+		this.selectedSessionId = null;
+		/** @type {string|null} */
+		this.uriAutoOpened = null;
 		/** @type {WebSocket|null} */
 		this.socket = null;
 		/** Whether a socket has ever opened, which proves this browser is paired. */
@@ -133,6 +304,9 @@ class Dashboard {
 		this.payload = null;
 		this.connect();
 		this.controls();
+		this.shellControls();
+		Dashboard.inspectorControls();
+		this.uriControls();
 		this.syncControls();
 		window.addEventListener("hashchange", () => this.navigate());
 		setInterval(() => Dashboard.freshness(this.receivedAt), 1000);
@@ -166,6 +340,111 @@ class Dashboard {
 		["#filter", "#agent-filter", "#state-filter", "#sort"].forEach(selector => {
 			Dom.one(selector).addEventListener("input", () => this.choose());
 		});
+	}
+	/**
+	 * Switch the selected shell's operational inspector without leaving the list.
+	 * @returns {void}
+	 */
+	static inspectorControls = () => {
+		const tabs = [...document.querySelectorAll("[data-inspector-tab]")];
+		/** @param {HTMLElement} chosen Tab to select. @returns {void} */
+		const select = chosen => {
+			const name = chosen.getAttribute("data-inspector-tab") ?? "terminal";
+			tabs.forEach(tab => {
+				const button = /** @type {HTMLElement} */ (tab);
+				const active = button === chosen;
+				button.setAttribute("aria-selected", String(active));
+				button.setAttribute("tabindex", active ? "0" : "-1");
+			});
+			document.querySelectorAll("[data-inspector-pane]").forEach(pane => {
+				const panel = /** @type {HTMLElement} */ (pane);
+				panel.hidden = panel.getAttribute("data-inspector-pane") !== name;
+			});
+		};
+		tabs.forEach((tab, index) => {
+			const button = /** @type {HTMLElement} */ (tab);
+			button.addEventListener("click", () => select(button));
+			button.addEventListener("keydown", event => {
+				if (!(event instanceof KeyboardEvent) || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+				event.preventDefault();
+				const shift = event.key === "ArrowRight" ? 1 : -1;
+				const next = /** @type {HTMLElement|undefined} */ (tabs[(index + shift + tabs.length) % tabs.length]);
+				if (next === undefined) return;
+				select(next);
+				next.focus();
+			});
+		});
+	};
+	/**
+	 * Keep issuing and receiving signed URIs one click away on every screen.
+	 * @returns {void}
+	 */
+	uriControls() {
+		Dom.one("#global-uri-new").addEventListener("click", () => {
+			this.shares.create().catch(() => undefined);
+		});
+		Dom.one("#global-uri-open").addEventListener("click", () => this.shares.paste());
+	}
+	/**
+	 * Wire the local shell creator shared by Home and the shells screen.
+	 * @returns {void}
+	 * @throws {Error} When the new-shell sheet or form is missing from the page.
+	 */
+	shellControls() {
+		const sheet = Dom.one("#new-shell-sheet");
+		const form = Dom.one("#new-shell-form");
+		const cancel = Dom.one("#new-shell-cancel");
+		if (!(sheet instanceof HTMLDialogElement) || !(form instanceof HTMLFormElement)) throw new Error("Invalid new shell sheet");
+		document.querySelectorAll(".new-shell-trigger").forEach(trigger => {
+			trigger.addEventListener("click", () => {
+				/** @type {HTMLElement} */
+				(Dom.one("#new-shell-error")).hidden = true;
+				sheet.showModal();
+				/** @type {HTMLInputElement} */
+				(Dom.one("#new-shell-cwd")).focus();
+			});
+		});
+		cancel.addEventListener("click", () => sheet.close());
+		form.addEventListener("submit", event => {
+			event.preventDefault();
+			this.createShell(sheet).catch(() => undefined);
+		});
+		if (new URLSearchParams(location.search).get("create") === "shell") sheet.showModal();
+	}
+	/**
+	 * Create a person-, tool-, or agent-owned persistent shell.
+	 * @param {HTMLDialogElement} sheet Creator sheet.
+	 * @returns {Promise<void>} Settles when the request is shown or opened.
+	 */
+	async createShell(sheet) {
+		const cwd = /** @type {HTMLInputElement} */ (Dom.one("#new-shell-cwd"));
+		const command = /** @type {HTMLInputElement} */ (Dom.one("#new-shell-command"));
+		const create = /** @type {HTMLButtonElement} */ (Dom.one("#new-shell-create"));
+		const error = /** @type {HTMLElement} */ (Dom.one("#new-shell-error"));
+		create.disabled = true;
+		error.hidden = true;
+		try {
+			const result =
+				/** @type {{widgets?:Array<{type?:string,items?:Array<{label?:string,href?:string}>}>}} */
+				(await this.api.post("/api/commands/new", {
+					values: {
+						cwd: cwd.value.trim(),
+						command: command.value.trim()
+					},
+					confirmed: false
+				}));
+			const destination = result.widgets?.flatMap(widget => widget.items ?? []).find(item => item.label === "District")?.href ?? "#/sessions";
+			const form = sheet.querySelector("form");
+			if (form instanceof HTMLFormElement) form.reset();
+			sheet.close();
+			location.hash = destination;
+			Dashboard.toast("Shell created");
+		} catch (failure) {
+			error.textContent = failure instanceof Error ? failure.message : "Could not create the shell.";
+			error.hidden = false;
+		} finally {
+			create.disabled = false;
+		}
 	}
 	/**
 	 * Adopt the controls' values as this screen's filters and keep the address in step.
@@ -234,6 +513,7 @@ class Dashboard {
 		const place = this.place;
 		const scope = Route.effective(place);
 		this.sessions = payload.sessions;
+		this.shares.lakes = payload.sessions;
 		const sessions = payload.sessions.filter(session => Filters.session(session, scope));
 		const events = payload.events.filter(event => Filters.record(event, scope)).reverse();
 		const commands = payload.commands.filter(record => Filters.record(record, scope)).reverse();
@@ -242,12 +522,29 @@ class Dashboard {
 		this.syncControls();
 		Dashboard.frame(place, sessions.length, payload.sessions.length);
 		Dashboard.renderScope(place);
-		if (place.view === "overview") Dashboard.renderOverview(payload, events, commands);
-		else if (place.view === "sessions") this.renderSessionList(sessions);
+		if (place.view === "overview") {
+			Dashboard.renderStats(Filters.totals(payload.sessions), place.scope);
+			Dashboard.renderOverview(payload, events, commands);
+		} else if (["sessions", "hooks"].includes(place.view)) {
+			const visible = place.view === "hooks" ? sessions.filter(session => session.backend === "hook") : sessions;
+			Dashboard.renderStats(Filters.totals(visible), place.scope);
+			this.renderSessionList(visible);
+		}
 		else if (place.view === "agent") this.renderAgent(sessions, events, commands);
 		else if (place.view === "session") this.renderSession(payload, events, commands);
 		else if (place.view === "activity") Dashboard.renderEvents("#activity-feed", events);
-		else Dashboard.renderCommands("#command-feed", commands);
+		else if (place.view === "commands") {
+			this.palette.show("", sessions);
+			Dashboard.renderCommands("#command-feed", commands);
+		} else if (place.view === "shares") {
+			this.shares.show().catch(() => undefined);
+			const preferred = place.scope.session ?? "";
+			if (preferred !== "" && this.uriAutoOpened !== preferred) {
+				this.uriAutoOpened = preferred;
+				this.shares.create(preferred).catch(() => undefined);
+			}
+		}
+		if (place.view !== "shares") this.uriAutoOpened = null;
 	}
 	/**
 	 * The chrome around a screen: which screen shows, its title and breadcrumb,
@@ -261,42 +558,51 @@ class Dashboard {
 		const view = place.view;
 		document.querySelectorAll(".view").forEach(section => {
 			const holder = /** @type {HTMLElement & {dataset:{view?:string}}} */ (section);
-			holder.hidden = holder.dataset.view !== view;
+			holder.hidden = holder.dataset.view !== (view === "hooks" ? "sessions" : view);
 		});
 		/** @param {string} selector Selector. @param {boolean} hidden Hidden state. @returns {void} */
 		const hide = (selector, hidden) => {
 			/** @type {HTMLElement} */
 			(Dom.one(selector)).hidden = hidden;
 		};
-		hide("#stats", view !== "overview" && view !== "agent");
-		hide("#filters", !["sessions", "activity", "commands"].includes(view));
-		hide("#state-filter", view !== "sessions");
-		hide("#sort", view !== "sessions");
+		hide("#stats", !["overview", "sessions", "hooks"].includes(view));
+		Dom.one("#stats").setAttribute("data-mode", ["sessions", "hooks"].includes(view) ? "workbench" : "overview");
+		hide("#filters", !["sessions", "hooks", "activity"].includes(view));
+		hide("#state-filter", !["sessions", "hooks"].includes(view));
+		hide("#sort", !["sessions", "hooks"].includes(view));
 		const titles = /** @type {Record<string,string>} */ ({
-			overview: "Overview",
-			sessions: "Sessions",
-			activity: "Activity",
+			overview: "Home",
+			sessions: "Shells",
+			hooks: "Hooks",
+			shares: "Shares",
+			devices: "Devices",
+			settings: "Settings",
+			more: "More",
+			activity: "History",
 			commands: "Commands",
 			agent: place.id,
 			session: place.id
 		});
-		const title = titles[view] ?? "Overview";
+		const title = titles[view] ?? "Home";
 		Dom.one("#view-title").textContent = title; /** @type {HTMLElement} */
 		(Dom.one("#view-title")).hidden = view === "session";
-		const sub = view === "sessions" ? (shown === total ? `${total} in total` : `${shown} of ${total}`) : view === "agent" ? `${shown} ${shown === 1 ? "session" : "sessions"}` : "";
+		const sub = view === "sessions" ? (shown === total ? `${total} in total` : `${shown} of ${total}`) : view === "agent" ? `${shown} ${shown === 1 ? "shell" : "shells"}` : "";
 		Dom.one("#view-sub").textContent = sub; /** @type {HTMLElement} */
 		(Dom.one("#view-sub")).hidden = sub === "";
 		const crumb = Dom.one("#crumb");
 		/** @type {HTMLElement} */
 		(crumb).hidden = view !== "agent" && view !== "session";
-		if (view === "agent") crumb.replaceChildren(Dashboard.anchor("Overview", Route.href("overview"), "crumb-link"));
-		if (view === "session") crumb.replaceChildren(Dashboard.anchor("Overview", Route.href("overview"), "crumb-link"), document.createTextNode(" › "), Dashboard.anchor(Dashboard.agentOf(place.id), Route.href("agent", Dashboard.agentOf(place.id)), "crumb-link"));
+		if (view === "agent") crumb.replaceChildren(Dashboard.anchor("Home", Route.href("overview"), "crumb-link"));
+		if (view === "session") crumb.replaceChildren(Dashboard.anchor("Home", Route.href("overview"), "crumb-link"), document.createTextNode(" › "), Dashboard.anchor(Dashboard.agentOf(place.id), Route.href("agent", Dashboard.agentOf(place.id)), "crumb-link"));
 		document.title = view === "overview" ? "District Terminal" : `${title} · District Terminal`;
 		const current = view === "agent" || view === "session" ? "sessions" : view;
 		document.querySelectorAll(".tab-link").forEach(tab => {
 			const link = /** @type {HTMLAnchorElement & {dataset:{tab?:string}}} */ (tab);
-			link.ariaCurrent = link.dataset.tab === current ? "page" : null;
+			const mobileMore = link.dataset.tab === "more" && ["commands", "activity", "devices", "settings"].includes(view);
+			link.ariaCurrent = link.dataset.tab === current || mobileMore ? "page" : null;
 		});
+		const filter = /** @type {HTMLInputElement} */ (Dom.one("#filter"));
+		filter.placeholder = view === "activity" ? "Search history, commands, folders" : "Search shells, folders, commands";
 	};
 	/**
 	 * The agent a session belongs to, for breadcrumbs.
@@ -335,6 +641,17 @@ class Dashboard {
 		node.className = className;
 		node.textContent = text;
 		return node;
+	};
+	/**
+	 * A compact row used when one inspector sample has no data.
+	 * @param {string} text Explanation.
+	 * @returns {HTMLLIElement} Empty row.
+	 */
+	static inspectorEmpty = text => {
+		const row = document.createElement("li");
+		row.className = "shell-inspector-empty";
+		row.textContent = text;
+		return row;
 	};
 	/**
 	 * Set text only when it differs, so an unchanged value never touches the DOM.
@@ -390,6 +707,26 @@ class Dashboard {
 		const ordered = [...sessions];
 		Dashboard.sort(ordered, this.place.scope.sort ?? Filters.defaultSort);
 		Dashboard.renderSessionRows("#session-list", ordered);
+		if (!ordered.some(session => session.id === this.selectedSessionId)) this.selectedSessionId = ordered[0]?.id ?? null;
+		const list = Dom.one("#session-list");
+		[...list.children].forEach(child => {
+			const item = /** @type {HTMLElement & {dataset:{key?:string,selectionBound?:string}}} */ (child);
+			item.setAttribute("data-selected", String(item.dataset.key === this.selectedSessionId));
+			if (item.dataset.selectionBound === "true") return;
+			item.dataset.selectionBound = "true";
+			item.addEventListener("click", event => {
+				if (!(event.target instanceof Element) || event.target.closest(".row-open") !== null) return;
+				if (typeof matchMedia !== "function" || !matchMedia("(min-width: 900px)").matches) return;
+				event.preventDefault();
+				this.selectedSessionId = item.dataset.key ?? null;
+				this.renderSessionInspector(ordered);
+				[...list.children].forEach(row => {
+					const selectable = /** @type {HTMLElement & {dataset:{key?:string}}} */ (row);
+					selectable.setAttribute("data-selected", String(selectable.dataset.key === this.selectedSessionId));
+				});
+			});
+		});
+		this.renderSessionInspector(ordered);
 		const none = ordered.length === 0;
 		const any = this.sessions.length > 0;
 		/** @type {HTMLElement} */
@@ -398,6 +735,103 @@ class Dashboard {
 		/** @type {HTMLElement} */
 		(Dom.one("#empty-clear")).hidden = !any;
 	}
+	/**
+	 * Keep one calm, stable desktop work area instead of repeating every detail in every row.
+	 * @param {SessionSnapshot[]} sessions Sessions visible in the rail.
+	 * @returns {void}
+	 */
+	renderSessionInspector(sessions) {
+		const inspector = /** @type {HTMLElement} */ (Dom.one("#shell-inspector"));
+		const session = sessions.find(item => item.id === this.selectedSessionId);
+		inspector.hidden = session === undefined;
+		if (session === undefined) return;
+		Dashboard.put(Dom.one("#shell-inspector-title"), Filters.agent(session));
+		Dashboard.put(Dom.one("#shell-inspector-id"), session.id);
+		Dashboard.put(Dom.one("#shell-inspector-state"), session.state.toLowerCase());
+		Dashboard.put(Dom.one("#shell-inspector-command"), session.command || "Interactive shell");
+		Dashboard.put(Dom.one("#shell-inspector-preview"), Format.preview(session.output) || `$ ${session.command || "Waiting for input"}`);
+		Dashboard.put(Dom.one("#shell-inspector-cpu"), `${session.cpuPercent.toFixed(1)}%`);
+		Dashboard.put(Dom.one("#shell-inspector-memory"), `${Format.mib(session.rssBytes)} MiB`);
+		Dashboard.put(Dom.one("#shell-inspector-processes"), String(session.processCount));
+		Dashboard.put(Dom.one("#shell-inspector-clients"), String(session.clients));
+		Dashboard.put(Dom.one("#shell-inspector-meta"), `${session.surface || "cli"} · ${session.backend} · ${session.cwd || "—"} · ${Format.age(session.ageSeconds)}`);
+		Sparkline.render(Dom.one("#shell-inspector-cpu-trend"), session.cpuHistory);
+		Sparkline.render(Dom.one("#shell-inspector-memory-trend"), session.rssHistory);
+		const context = document.getElementById("shell-context-host");
+		if (context) {
+			context.hidden = session.backend !== "hook";
+			const tab = document.getElementById("shell-tab-context");
+			if (tab) {
+				tab.hidden = session.backend !== "hook";
+				if (tab.hidden && tab.getAttribute("aria-selected") === "true") document.getElementById("shell-tab-terminal")?.click();
+			}
+			if (session.backend === "hook") {
+				Dashboard.monitorHooks([session], this.payload?.commands ?? []).catch(() => undefined);
+				const actions = document.getElementById("shell-hook-actions");
+				const controls = Dashboard.hookRow(session).querySelector(".hook-actions");
+				if (actions && controls) actions.replaceChildren(controls);
+			}
+		}
+		Dashboard.renderInspectorProcesses(session);
+		Dashboard.renderInspectorPorts(session);
+		const open = /** @type {HTMLAnchorElement} */ (Dom.one("#shell-inspector-open"));
+		open.href = `/console?session=${encodeURIComponent(session.id)}`;
+		open.target = Preferences.target();
+		const details = /** @type {HTMLAnchorElement} */ (Dom.one("#shell-inspector-details"));
+		details.href = Route.href("session", session.id);
+		const createUri = /** @type {HTMLAnchorElement} */ (Dom.one("#shell-uri-create"));
+		createUri.href = Route.href("shares", "", {
+			session: session.id
+		});
+		const manageUris = /** @type {HTMLAnchorElement} */ (Dom.one("#shell-uri-manage"));
+		manageUris.href = Route.href("shares");
+		/** @type {CardData} */
+		(inspector.dataset).state = session.state;
+	}
+	/**
+	 * Draw the selected shell's real process sample, ordered by CPU pressure.
+	 * @param {SessionSnapshot} session Selected shell.
+	 * @returns {void}
+	 */
+	static renderInspectorProcesses = session => {
+		const processes = [...session.processes].sort((left, right) => right.cpuPercent - left.cpuPercent);
+		Dashboard.put(Dom.one("#shell-process-count"), `${session.processCount} running`);
+		const rows = processes.map(process => {
+			const row = document.createElement("li");
+			row.className = "shell-process-row";
+			const identity = Dashboard.span("shell-process-identity");
+			identity.append(Dashboard.span("shell-process-name", process.name), Dashboard.span("shell-process-pid", `PID ${process.pid} · PPID ${process.parentPid}`));
+			const cpu = Dashboard.span("shell-process-cpu", `${process.cpuPercent.toFixed(1)}% CPU`);
+			const memory = Dashboard.span("shell-process-memory", `${Format.mib(process.rssBytes)} MiB`);
+			const command = Dashboard.span("shell-process-command", process.command || process.name);
+			row.append(identity, cpu, memory, command);
+			return row;
+		});
+		Dom.one("#shell-process-list").replaceChildren(...(rows.length === 0 ? [Dashboard.inspectorEmpty("No process sample available.")] : rows));
+	};
+	/**
+	 * Draw listening ports and current connections for the selected shell.
+	 * @param {SessionSnapshot} session Selected shell.
+	 * @returns {void}
+	 */
+	static renderInspectorPorts = session => {
+		const ports = [...new Set(session.ports)].sort((left, right) => left - right);
+		Dashboard.put(Dom.one("#shell-port-count"), `${ports.length} listening`);
+		const portRows = ports.map(port => {
+			const row = document.createElement("li");
+			row.className = "shell-port-row";
+			row.append(Dashboard.span("shell-port-number", `:${port}`), Dashboard.span("shell-port-state", "LISTEN"), Dashboard.span("shell-port-owner", `${Filters.agent(session)} · ${session.backend}`));
+			return row;
+		});
+		Dom.one("#shell-port-list").replaceChildren(...(portRows.length === 0 ? [Dashboard.inspectorEmpty("No listening ports.")] : portRows));
+		const connectionRows = session.connections.map(connection => {
+			const row = document.createElement("li");
+			row.className = "shell-connection-row";
+			row.textContent = connection;
+			return row;
+		});
+		Dom.one("#shell-connection-list").replaceChildren(...(connectionRows.length === 0 ? [Dashboard.inspectorEmpty("No active connections.")] : connectionRows));
+	};
 	/**
 	 * @param {string} selector The `ol` to fill.
 	 * @param {SessionSnapshot[]} sessions Sessions, in display order.
@@ -409,26 +843,166 @@ class Dashboard {
 		});
 		Dashboard.reconcile(Dom.one(selector), sessions, session => session.id, () => {
 			const item = document.createElement("li");
-			const link = Dashboard.anchor("", "#", "row");
-			const title = Dashboard.span("row-title");
+			const row = document.createElement("div");
+			row.className = "row shell-row";
+			const title = Dashboard.anchor("", "#", "row-title");
 			title.append(Dashboard.span("row-agent"), Dashboard.span("row-id"));
-			link.append(Dashboard.span("row-dot"), title, Dashboard.span("row-state"), Dashboard.span("row-command"), Dashboard.span("row-stats"));
-			item.append(link);
+			const open = Dashboard.anchor("Open", "#", "row-open");
+			const trends = document.createElement("details");
+			trends.className = "row-trends";
+			const summary = document.createElement("summary");
+			summary.textContent = "Performance";
+			const trendBody = Dashboard.span("row-trend-body");
+			trendBody.append(Dashboard.span("row-cpu-trend"), Dashboard.span("row-rss-trend"));
+			trends.append(summary, trendBody);
+			row.append(Dashboard.span("row-dot"), title, Dashboard.span("row-state"), Dashboard.span("row-command"), Dashboard.span("row-stats"), Dashboard.span("row-preview"), trends, open);
+			item.append(row);
 			return item;
 		}, (item, session) => {
-			const link = /** @type {HTMLAnchorElement} */ (item.children[0]);
-			if (link === undefined) return;
-			const [dot, title, state, command, stats] = /** @type {HTMLElement[]} */ ([...link.children]);
-			if (dot === undefined || title === undefined || state === undefined || command === undefined || stats === undefined) return;
-			link.href = Route.href("session", session.id);
+			const row = /** @type {HTMLElement} */ (item.children[0]);
+			if (row === undefined) return;
+			const [dot, title, state, command, stats, preview, trends, open] = /** @type {HTMLElement[]} */ ([...row.children]);
+			if (dot === undefined || title === undefined || state === undefined || command === undefined || stats === undefined || preview === undefined || trends === undefined || open === undefined) return;
+			if (title instanceof HTMLAnchorElement) title.href = Route.href("session", session.id);
+			if (open instanceof HTMLAnchorElement) {
+				open.href = `/console?session=${encodeURIComponent(session.id)}`;
+				open.target = Preferences.target();
+			}
 			/** @type {CardData} */
 			(item.dataset).state = session.state;
+			/** @type {CardData} */
+			(row.dataset).ownerTone = String(Dashboard.ownerTone(session));
 			Dashboard.put( /** @type {Node} */ (title.children[0]), Filters.agent(session));
 			Dashboard.put( /** @type {Node} */ (title.children[1]), session.id);
 			Dashboard.put(state, session.state.toLowerCase());
 			Dashboard.put(command, session.command || "idle");
 			Dashboard.put(stats, `${session.cpuPercent.toFixed(1)}% · ${Format.mib(session.rssBytes)} MiB · ${session.processCount} proc`);
+			Dashboard.put(preview, Format.preview(session.output) || `$ ${session.command || "Waiting for input"}`);
+			const cpu = /** @type {HTMLElement} */ (trends.querySelector(".row-cpu-trend"));
+			const rss = /** @type {HTMLElement} */ (trends.querySelector(".row-rss-trend"));
+			cpu.textContent = "CPU ";
+			rss.textContent = "RAM ";
+			const cpuGraph = Dashboard.span("sparkline");
+			const rssGraph = Dashboard.span("sparkline rss-spark");
+			Sparkline.render(cpuGraph, session.cpuHistory);
+			Sparkline.render(rssGraph, session.rssHistory);
+			cpu.append(cpuGraph);
+			rss.append(rssGraph);
 		});
+	};
+	/** @param {SessionSnapshot} session Session whose identity gets a stable tone. @returns {number} Tone index. */
+	static ownerTone = session => [...Filters.agent(session)].reduce((total, character) => total + (character.codePointAt(0) ?? 0), 0) % 4;
+	/** @param {SessionSnapshot} session Hook session. @returns {HTMLElement} Hook row. */
+	static hookRow = session => {
+		const item = Kit.el("li", "hook-row");
+		const heading = Kit.el("div", "hook-heading");
+		heading.append(Kit.el("span", "row-dot"), Kit.el("strong", "hook-name", Filters.agent(session)), Kit.el("code", "hook-id", session.id), Kit.el("span", "hook-state", session.state.toLowerCase()));
+		const actions = Kit.el("div", "hook-actions");
+		const detail = Kit.link("Open", Route.href("session", session.id), "hook-detail");
+		const view = Kit.el("button", "hook-action", "Copy view");
+		const history = Kit.el("button", "hook-action", "Copy history");
+		const end = Kit.el("button", "hook-action hook-end", "End");
+		const inspect = Kit.el("button", "hook-action", "Inspect");
+		inspect.setAttribute("type", "button");
+		inspect.setAttribute("aria-label", `Inspect ${Filters.agent(session)} ${session.id}`);
+		inspect.addEventListener("click", () => Dashboard.hookPanel?.then(panel => panel.select(session.id)).catch(() => undefined));
+		[view, history, end].forEach(button => {
+			button.setAttribute("type", "button");
+		});
+		view.addEventListener("click", () => Dashboard.copySessionAction(session.id, "view"));
+		history.addEventListener("click", () => Dashboard.copySessionAction(session.id, "history"));
+		end.addEventListener("click", () => Dashboard.endHook(end, session.id));
+		const menu = Kit.el("details", "hook-menu");
+		menu.append(Kit.el("summary", "", "More"), view, history, end);
+		actions.append(inspect, detail, menu);
+		item.append(heading, Kit.el("p", "hook-command", session.command || "Waiting for activity"), Kit.el("p", "hook-meta", session.cwd || "—"), actions);
+		return item;
+	};
+	/** @param {string} id Session id. @param {string} action Command action. @returns {Promise<void>} */
+	static copySessionAction = async (id, action) => {
+		try {
+			const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/${action}`, {
+				method: "POST"
+			});
+			const payload = /** @type {{command?:string,detail?:string}} */ (await response.json());
+			if (!response.ok || payload.command === undefined) throw new Error(payload.detail ?? `${action} failed`);
+			if (!await Kit.copy(payload.command)) throw new Error("Clipboard access was refused");
+			Dashboard.toast(`${action === "view" ? "View" : "History"} command copied`);
+		} catch (failure) {
+			Dashboard.toast(failure instanceof Error ? failure.message : "Could not copy the command", "bad");
+		}
+	};
+	/**
+	 * End a hook after an explicit second click.
+	 * @param {HTMLElement} button The End control.
+	 * @param {string} id Session id.
+	 * @returns {Promise<void>}
+	 */
+	static endHook = async (button, id) => {
+		if (button.getAttribute("data-confirming") !== "true") {
+			button.setAttribute("data-confirming", "true");
+			button.textContent = "End?";
+			return;
+		}
+		try {
+			const response = await fetch(`/api/sessions/${encodeURIComponent(id)}/kill`, {
+				method: "POST"
+			});
+			if (!response.ok) throw new Error("The hook could not be ended");
+			Dashboard.toast(`Ended ${id}`);
+		} catch (failure) {
+			Dashboard.toast(failure instanceof Error ? failure.message : "The hook could not be ended", "bad");
+		}
+	};
+	/**
+	 * Render hook-backed sessions with direct, truthful controls.
+	 * @param {SessionSnapshot[]} sessions Every live session.
+	 * @param {CommandRecord[]} commands Filtered command history.
+	 * @returns {void}
+	 */
+	static renderHooks = (sessions, commands = []) => {
+		const hooks = sessions.filter(session => session.backend === "hook").sort((left, right) => left.ageSeconds - right.ageSeconds);
+		Dom.one("#hook-count").textContent = String(hooks.length);
+		Dashboard.monitorHooks(hooks, commands).catch(() => undefined);
+		/** @type {HTMLElement} */
+		(Dom.one("#hook-empty")).hidden = hooks.length !== 0;
+		Dashboard.reconcile(Dom.one("#hook-list"), hooks, session => session.id, session => Dashboard.hookRow(session), (item, session) => {
+			const row = /** @type {HTMLElement} */ (item);
+			/** @type {CardData} */
+			(row.dataset).state = session.state;
+			Dashboard.put(Dom.one(".hook-name", row), Filters.agent(session));
+			Dashboard.put(Dom.one(".hook-id", row), session.id);
+			Dashboard.put(Dom.one(".hook-state", row), session.state.toLowerCase());
+			Dashboard.put(Dom.one(".hook-command", row), session.command || "Waiting for activity");
+			Dashboard.put(Dom.one(".hook-meta", row), `${session.surface || "cli"} · ${session.cwd || "—"} · ${Format.age(session.ageSeconds)}`);
+			const detail = /** @type {HTMLAnchorElement} */ (Dom.one(".hook-detail", row));
+			detail.href = Route.href("session", session.id);
+		});
+	};
+	/**
+	 * Feed hook-specific data into the shared frontend monitor.
+	 * @param {SessionSnapshot[]} sessions Hook-backed sessions.
+	 * @param {CommandRecord[]} commands Filtered command history.
+	 * @returns {Promise<void>} Resolves after the shared view renders.
+	 */
+	static monitorHooks = async (sessions, commands = []) => {
+		const host = document.getElementById("hook-inspector");
+		if (!host) return;
+		try {
+			if (Dashboard.hookPanel === null) {
+				const source = "/monitor-assets/js/hooks/panel.js";
+				Dashboard.hookPanel = import(source).then(module => {
+					const shared = /** @type {typeof import("../../../../frontend/monitor/web/js/hooks/panel.js")} */ (module);
+					return new shared.HookPanel(document);
+				}).catch(error => {
+					Dashboard.hookPanel = null;
+					throw error;
+				});
+			}
+			(await Dashboard.hookPanel).render(sessions, commands);
+		} catch {
+			host.textContent = "Hook details could not load. The next refresh will retry.";
+		}
 	};
 	/**
 	 * The overview: totals, one row per agent, and the latest of everything.
@@ -438,7 +1012,6 @@ class Dashboard {
 	 * @returns {void}
 	 */
 	static renderOverview = (payload, events, commands) => {
-		Dashboard.renderStats(payload.totals, {});
 		Dashboard.renderAgentRows(payload.sessions);
 		Dashboard.renderEvents("#overview-activity", events.slice(0, 5));
 		Dashboard.renderCommands("#overview-commands", commands.slice(0, 5));
@@ -451,10 +1024,18 @@ class Dashboard {
 	 * @returns {void}
 	 */
 	renderAgent(sessions, events, commands) {
+		if (Dashboard.agentPanel === null) {
+			const source = "/monitor-assets/js/agent-panel.js";
+			Dashboard.agentPanel = import(source).then(module => {
+			const shared = /** @type {typeof import("../../../../frontend/monitor/web/js/agent-panel.js")} */ (module);
+			return new shared.AgentPanel(document);
+		}).catch(error => {Dashboard.agentPanel = null; throw error;});
+		}
+		Dashboard.agentPanel.then(panel => panel.render(sessions)).catch(() => {const host = document.getElementById("agent-metrics"); if (host) host.textContent = "Resource widgets could not load. The next update will retry.";});
 		Dashboard.renderStats(Filters.totals(sessions), {
 			agent: this.place.id
 		});
-		Dashboard.renderSessionRows("#agent-sessions", [...sessions].sort((a, b) => a.ageSeconds - b.ageSeconds));
+		
 		Dashboard.renderEvents("#agent-activity", events.slice(0, 10));
 		Dashboard.renderCommands("#agent-commands", commands.slice(0, 10));
 	}
@@ -532,7 +1113,7 @@ class Dashboard {
 		if (!Dashboard.changed(select, names.join("\u0000"))) return;
 		const all = document.createElement("option");
 		all.value = "";
-		all.textContent = "All agents";
+		all.textContent = "Owner";
 		select.replaceChildren(all, ...names.map(name => {
 			const option = document.createElement("option");
 			option.value = name;
@@ -592,6 +1173,8 @@ class Dashboard {
 		Dom.one("#server-version").textContent = `v${server.version}`;
 		Dom.one("#server-uptime").textContent = `up ${Format.age(server.uptimeSeconds)}`;
 		Dom.one("#server-mode").textContent = `${server.mode.toLowerCase()} · ${server.sampleMs}ms`;
+		const service = document.querySelector("#settings-service");
+		if (service !== null) service.textContent = `${server.mode.toLowerCase()} · v${server.version} · ${server.sampleMs}ms samples`;
 	};
 	/**
 	 * Update the stat strip; each tile links to the sessions it counts.
@@ -671,7 +1254,7 @@ class Dashboard {
 	static renderCommands = (selector, commands) => {
 		Dashboard.reconcile(Dom.one(selector), commands.slice(0, 30), record => record.command_id, record => {
 			const item = document.createElement("li");
-			const command = Dashboard.span("command-text", record.command);
+			const command = Dashboard.anchor(record.command, Route.href("commands", "", {session: record.session_id, command: record.command_id}), "command-text");
 			const meta = Dashboard.span("command-meta");
 			const who = Dashboard.span("command-who");
 			who.append(Dashboard.anchor(Filters.agent(record), Route.href("agent", Filters.agent(record)), "agent-link"), document.createTextNode(" · "), Dashboard.anchor(record.session_id, Route.href("session", record.session_id), "id-link"));
@@ -778,7 +1361,7 @@ class Dashboard {
 			more.open = false;
 		});
 		Dom.one(".attach", card).addEventListener("click", () => {
-			window.open(`/console?session=${encodeURIComponent(session.id)}`, "district-console");
+			window.open(`/console?session=${encodeURIComponent(session.id)}`, Preferences.target());
 		});
 		[
 			["view", "view"],
@@ -986,6 +1569,10 @@ class Dashboard {
 			(status.dataset);
 		dataset.connected = String(connected);
 		Dom.one("#connection-label").textContent = connected ? "Live" : "Reconnecting";
+		const device = document.querySelector("#device-status");
+		if (device !== null) device.textContent = connected ? "Paired and live" : "Reconnecting";
+		const browser = document.querySelector("#settings-browser");
+		if (browser !== null) browser.textContent = connected ? "Paired and live" : "Reconnecting";
 	};
 	/**
 	 * Explain that the server refused this browser because it was never paired.
@@ -993,9 +1580,16 @@ class Dashboard {
 	 */
 	static unpaired = () => {
 		Dom.one("#connection-label").textContent = "Not paired — scan the QR code";
+		const device = document.querySelector("#device-status");
+		if (device !== null) device.textContent = "Not paired";
+		const browser = document.querySelector("#settings-browser");
+		if (browser !== null) browser.textContent = "Not paired";
 	};
 }
-if (typeof window !== "undefined") Reflect.construct(Dashboard, []);
+if (typeof window !== "undefined") {
+	Fonts.install();
+	Reflect.construct(Dashboard, []);
+}
 export {
 	AnsiTerminal,
 	Dashboard,

@@ -22,7 +22,7 @@ Canonical rules for contributions to this extension and web application.
 - `media/shared/` — shared browser modules (e.g. the local QR encoder).
 - `test_original/` — `node --test` service and loopback gateway tests.
 - `tools/` — `check.mjs` (syntax + structural rules) and `package.mjs`
-  (deterministic source ZIP + VSIX into `../vsix/`).
+  (deterministic source ZIP + VSIX into `artifacts/plugins/devin_remote_control/`).
 
 ## Security rules
 
@@ -42,7 +42,7 @@ Canonical rules for contributions to this extension and web application.
 1. `npm run check` — syntax and structural rules green.
 2. `npm test` — all `test_original/*.test.mjs` tests pass, including the
    real-loopback gateway integration tests.
-3. `npm run package` — deterministic `../vsix/` artifacts regenerate
+3. `npm run package` — deterministic `artifacts/plugins/devin_remote_control/` artifacts regenerate
    byte-identically on repeat runs.
 4. Update `docs/plugins/devin_remote_control/` and this file whenever a
    command, API group, service, or security property changes.

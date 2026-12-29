@@ -60,19 +60,14 @@ class ProcessIdentity:
                 ),
                 check=False,
                 capture_output=True,
-                text=True,
             )
         else:
             result = run(
                 args=("ps", "-o", "lstart=", "-p", str(object=pid)),
                 check=False,
                 capture_output=True,
-                text=True,
             )
-        return cls(
-            pid=pid,
-            started_token=(result.stdout or "").strip(),
-        )
+        return cls(pid=pid, started_token=(result.stdout or "").strip())
 
 
 class IdentityStore:

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hook-shipyard"
+version = "0.1.0"
+description = "Consumer-neutral native agent hook management."
+requires-python = ">=3.13"
+readme = "README.md"
+license = "MIT"
+
+[project.scripts]
+hook-shipyard = "hook_shipyard.cli:main"
+
+[tool.setuptools]
+packages = ["hook_shipyard"]
+package-dir = {"hook_shipyard" = "."}
+
+[tool.setuptools.package-data]
+hook_shipyard = ["resources/*.json", "templates/*.tmd"]
+
+[tool.distutils.build]
+build-base = "../../artifacts/pypi/hook_shipyard/build"

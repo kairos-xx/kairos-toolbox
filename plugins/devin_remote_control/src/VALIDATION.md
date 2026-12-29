@@ -8,7 +8,7 @@ Validation performed for release `5.0.0` from `src/` with Node.js.
 | --- | --- | --- |
 | Syntax + structural rules | `npm run check` (`tools/check.mjs`) | PASS — 25 owned JS files, structural web rules OK |
 | Unit + loopback integration | `npm test` (`node --test test_original/*.test.mjs`) | PASS — 15/15 tests including authenticated gateway, pairing, CSRF rotation, project isolation |
-| Deterministic packaging | `npm run package` (`tools/package.mjs`) | PASS — `../vsix/devin-remote-control-5.0.0-src.zip` and `devin-remote-control-5.0.0.vsix`, byte-identical on repeat |
+| Deterministic packaging | `npm run package` (`tools/package.mjs`) | PASS — `artifacts/plugins/devin_remote_control/devin-remote-control-5.0.0-src.zip` and `devin-remote-control-5.0.0.vsix`, byte-identical on repeat |
 
 ## Manual release checklist
 

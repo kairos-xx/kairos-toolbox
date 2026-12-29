@@ -92,10 +92,7 @@ def test_pypi_build_plans_python_build(tmp_path: Path) -> None:
     """
     actions: tuple[Action, ...] = PyPiProvider.build(project_root=tmp_path)
     expect(actual=len(actions), expected=1)
-    expect(
-        actual=actions[0].command,
-        expected=("python", "-m", "build"),
-    )
+    expect(actual=actions[0].command, expected=("python", "-m", "build"))
     expect(actual=actions[0].cwd, expected=tmp_path)
 
 
@@ -131,10 +128,7 @@ def test_pypi_publish_forwards_a_custom_repository(tmp_path: Path) -> None:
     )
     actions: tuple[Action, ...] = provider.publish(project_root=tmp_path)
     command: tuple[str, ...] = actions[0].command
-    check(
-        condition="--repository-url" in command,
-        reason=str(object=command),
-    )
+    check(condition="--repository-url" in command, reason=str(object=command))
     check(
         condition="https://example.test/pypi" in command,
         reason=str(object=command),

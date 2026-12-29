@@ -70,10 +70,7 @@ def test_checked_execute_raises() -> None:
             match="exited with 7",
         ) as captured,
     ):
-        _transport().execute(
-            command=("cmd.exe", "/c", "exit 7"),
-            check=True,
-        )
+        _transport().execute(command=("cmd.exe", "/c", "exit 7"), check=True)
     expect(actual=captured.value.result.return_code, expected=7)
 
 
@@ -98,10 +95,7 @@ def test_download_raises_for_scp_failure() -> None:
                 stderr="missing",
             ),
         ),
-        pytest.raises(
-            expected_exception=TransferError,
-            match="missing",
-        ),
+        pytest.raises(expected_exception=TransferError, match="missing"),
     ):
         _transport().download(
             source="C:/missing",

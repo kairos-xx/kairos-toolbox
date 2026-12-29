@@ -8,6 +8,7 @@ from subprocess import run as _run
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
 
@@ -27,8 +28,8 @@ def run(
     args: tuple[str, ...],
     check: bool,
     capture_output: bool = False,
-    text: bool = False,
     cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> CompletedProcess[str]:
     """Execute an argument vector directly and optionally capture output.
 
@@ -36,8 +37,8 @@ def run(
         args: Args.
         check: Check.
         capture_output: Capture output.
-        text: Text.
         cwd: Working directory for the child, when not the current one.
+        env: Environment for the child, when not the inherited one.
 
     Returns:
         The resulting value.
@@ -53,7 +54,8 @@ def run(
         args=args,
         check=check,
         capture_output=capture_output,
-        text=True if capture_output else text,
-        encoding=Constants.text_encoding if capture_output else None,
+        text=True,
+        encoding=Constants.text_encoding,
         cwd=cwd,
+        env=env,
     )

@@ -20,9 +20,7 @@ from ctypes import (
     wintypes,
 )
 from ctypes import __dict__ as ctypes_symbols
-from ctypes import (
-    cast as ctypes_cast,
-)
+from ctypes import cast as ctypes_cast
 from dataclasses import dataclass
 from importlib import import_module
 from json import dumps, loads
@@ -86,12 +84,7 @@ def _kernel_call(*, kernel32: CDLL, name: str) -> _KernelCall:
 class _WinDllFactory(Protocol):
     """Describe the Windows DLL loader callable."""
 
-    def __call__(
-        self,
-        name: str,
-        *,
-        use_last_error: bool = False,
-    ) -> CDLL:
+    def __call__(self, name: str, *, use_last_error: bool = False) -> CDLL:
         """Load one Windows DLL.
 
         Args:
@@ -174,10 +167,7 @@ def win_dll_factory() -> _WinDllFactory | None:
 class _Coord(Structure):
     """Windows COORD structure."""
 
-    _fields_: ClassVar[Incomplete] = (
-        ("X", c_int16),
-        ("Y", c_int16),
-    )
+    _fields_: ClassVar[Incomplete] = (("X", c_int16), ("Y", c_int16))
 
 
 class _StartupInfo(Structure):
@@ -330,19 +320,13 @@ class WindowsConPty:
         if not kernel32.CreatePipe(
             *(byref(*(input_read,)), byref(*(input_write,)), None, 0),
         ):
-            raise OSError(
-                last_error(),
-                "CreatePipe(input) failed",
-            )
+            raise OSError(last_error(), "CreatePipe(input) failed")
         if not kernel32.CreatePipe(
             *(byref(*(output_read,)), byref(*(output_write,)), None, 0),
         ):
             _ = kernel32.CloseHandle(*(input_read,))
             _ = kernel32.CloseHandle(*(input_write,))
-            raise OSError(
-                last_error(),
-                "CreatePipe(output) failed",
-            )
+            raise OSError(last_error(), "CreatePipe(output) failed")
         hpc: c_void_p = c_void_p()
         hr: int = int(
             kernel32.CreatePseudoConsole(
@@ -360,17 +344,12 @@ class WindowsConPty:
         if hr != 0 or hpc.value is None:
             _ = kernel32.CloseHandle(*(input_write,))
             _ = kernel32.CloseHandle(*(output_read,))
-            raise OSError(
-                hr,
-                "CreatePseudoConsole failed",
-            )
+            raise OSError(hr, "CreatePseudoConsole failed")
         size: c_size_t = c_size_t()
         _ = kernel32.InitializeProcThreadAttributeList(
             *(None, 1, 0, byref(*(size,))),
         )
-        attribute_buffer: Array[c_char] = create_string_buffer(
-            init=size.value,
-        )
+        attribute_buffer: Array[c_char] = create_string_buffer(init=size.value)
         attribute_list: c_void_p = ctypes_cast(
             obj=attribute_buffer,
             typ=c_void_p,
@@ -400,10 +379,7 @@ class WindowsConPty:
                 name="DeleteProcThreadAttributeList",
             )(attribute_list)
             _kernel_call(kernel32=kernel32, name="ClosePseudoConsole")(hpc)
-            raise OSError(
-                last_error(),
-                "UpdateProcThreadAttribute failed",
-            )
+            raise OSError(last_error(), "UpdateProcThreadAttribute failed")
         startup: _StartupInfoEx = _StartupInfoEx()
         startup.StartupInfo.cb = sizeof(_StartupInfoEx)
         startup.lpAttributeList = attribute_list
@@ -433,10 +409,7 @@ class WindowsConPty:
             _kernel_call(kernel32=kernel32, name="ClosePseudoConsole")(hpc)
             _ = kernel32.CloseHandle(*(input_write,))
             _ = kernel32.CloseHandle(*(output_read,))
-            raise OSError(
-                last_error(),
-                "CreateProcessW failed",
-            )
+            raise OSError(last_error(), "CreateProcessW failed")
         _ = kernel32.CloseHandle(*(info.hThread,))
         return WindowsConPty(
             hpc=hpc.value or 0,
@@ -455,10 +428,7 @@ class WindowsConPty:
 
         """
         if os_name != "nt":
-            return ConPtyCapabilities(
-                available=False,
-                reason="not-windows",
-            )
+            return ConPtyCapabilities(available=False, reason="not-windows")
         factory: _WinDllFactory | None = win_dll_factory()
         if factory is None:
             return ConPtyCapabilities(
@@ -466,10 +436,7 @@ class WindowsConPty:
                 reason="conpty-api-unavailable",
             )
         try:
-            kernel32: CDLL = factory(
-                name="kernel32",
-                use_last_error=True,
-            )
+            kernel32: CDLL = factory(name="kernel32", use_last_error=True)
             for symbol_name in (
                 "CreatePseudoConsole",
                 "ResizePseudoConsole",
@@ -500,10 +467,7 @@ class WindowsConPty:
         if factory is None:
             msg: str = "Windows DLL loading is unavailable on this host."
             raise OSError(msg)
-        return factory(
-            name="kernel32",
-            use_last_error=True,
-        )
+        return factory(name="kernel32", use_last_error=True)
 
     def read(self, *, size: int = 4096) -> bytes:
         """Read output from the pseudo-console pipe.
@@ -557,10 +521,7 @@ class WindowsConPty:
             ),
         )
         if not success:
-            raise OSError(
-                last_error(),
-                "WriteFile failed",
-            )
+            raise OSError(last_error(), "WriteFile failed")
         return written.value
 
     def resize(self, *, columns: int, rows: int) -> None:
@@ -575,19 +536,13 @@ class WindowsConPty:
 
         """
         result: int = int(
-            _kernel_call(
-                kernel32=self.kernel32(),
-                name="ResizePseudoConsole",
-            )(
+            _kernel_call(kernel32=self.kernel32(), name="ResizePseudoConsole")(
                 c_void_p(self._hpc),
                 _Coord(columns, rows),
             ),
         )
         if result != 0:
-            raise OSError(
-                result,
-                "ResizePseudoConsole failed",
-            )
+            raise OSError(result, "ResizePseudoConsole failed")
 
     def alive(self) -> bool:
         """Return whether the child process remains live.
@@ -597,10 +552,7 @@ class WindowsConPty:
 
         """
         result: int = int(
-            _kernel_call(
-                kernel32=self.kernel32(),
-                name="WaitForSingleObject",
-            )(
+            _kernel_call(kernel32=self.kernel32(), name="WaitForSingleObject")(
                 wintypes.HANDLE(self._process_handle),
                 0,
             ),
@@ -613,26 +565,16 @@ class WindowsConPty:
             return
         kernel32: CDLL = self.kernel32()
         if self.alive():
-            _ = _kernel_call(
-                kernel32=kernel32,
-                name="TerminateProcess",
-            )(
+            _ = _kernel_call(kernel32=kernel32, name="TerminateProcess")(
                 wintypes.HANDLE(self._process_handle),
                 1,
             )
-        _kernel_call(
-            kernel32=kernel32,
-            name="ClosePseudoConsole",
-        )(c_void_p(self._hpc))
-        _ = kernel32.CloseHandle(
-            *(wintypes.HANDLE(self._input_write),),
+        _kernel_call(kernel32=kernel32, name="ClosePseudoConsole")(
+            c_void_p(self._hpc),
         )
-        _ = kernel32.CloseHandle(
-            *(wintypes.HANDLE(self._output_read),),
-        )
-        _ = kernel32.CloseHandle(
-            *(wintypes.HANDLE(self._process_handle),),
-        )
+        _ = kernel32.CloseHandle(*(wintypes.HANDLE(self._input_write),))
+        _ = kernel32.CloseHandle(*(wintypes.HANDLE(self._output_read),))
+        _ = kernel32.CloseHandle(*(wintypes.HANDLE(self._process_handle),))
         self._closed = True
 
 
@@ -689,19 +631,14 @@ class ConPtyManager:
             Pseudo-console metadata.
 
         """
-        existing: _ManagedConPty | None = self.sessions.get(
-            session_uuid,
-        )
+        existing: _ManagedConPty | None = self.sessions.get(session_uuid)
         if existing is not None and existing.session.alive():
             return ConPtyInfo(
                 session_uuid=session_uuid,
                 pid=existing.session.pid,
                 alive=True,
             )
-        session: WindowsConPty = WindowsConPty.spawn(
-            command=command,
-            cwd=cwd,
-        )
+        session: WindowsConPty = WindowsConPty.spawn(command=command, cwd=cwd)
         managed: _ManagedConPty = _ManagedConPty(
             session=session,
             buffer=OutputRingBuffer(
@@ -733,9 +670,7 @@ class ConPtyManager:
             Current bounded output.
 
         """
-        managed: _ManagedConPty | None = self.sessions.get(
-            session_uuid,
-        )
+        managed: _ManagedConPty | None = self.sessions.get(session_uuid)
         if managed is None:
             return ""
         with managed.lock:
@@ -755,9 +690,7 @@ class ConPtyManager:
             KeyError: When the pseudo-console is unavailable.
 
         """
-        managed: _ManagedConPty | None = self.sessions.get(
-            session_uuid,
-        )
+        managed: _ManagedConPty | None = self.sessions.get(session_uuid)
         if managed is None or not managed.session.alive():
             raise KeyError(session_uuid)
         return managed.session.write(data=text.encode())
@@ -772,10 +705,7 @@ class ConPtyManager:
             Whether a managed pseudo-console existed.
 
         """
-        managed: _ManagedConPty | None = self.sessions.pop(
-            session_uuid,
-            None,
-        )
+        managed: _ManagedConPty | None = self.sessions.pop(session_uuid, None)
         if managed is None:
             return False
         managed.closing = True
@@ -792,9 +722,7 @@ class ConPtyManager:
             Pseudo-console metadata when the session exists.
 
         """
-        managed: _ManagedConPty | None = self.sessions.get(
-            session_uuid,
-        )
+        managed: _ManagedConPty | None = self.sessions.get(session_uuid)
         if managed is None:
             return None
         return ConPtyInfo(
@@ -810,9 +738,7 @@ class ConPtyManager:
             session_uuid: Stable session UUID.
 
         """
-        managed: _ManagedConPty | None = self.sessions.get(
-            session_uuid,
-        )
+        managed: _ManagedConPty | None = self.sessions.get(session_uuid)
         if managed is None:
             return
         while not managed.closing:
@@ -882,10 +808,7 @@ class ConPtyClient:
                 "command": dumps(obj=command),
             },
         )
-        parsed: JsonValue = cast(
-            typ="JsonValue",
-            val=loads(s=response),
-        )
+        parsed: JsonValue = cast(typ="JsonValue", val=loads(s=response))
         if not isinstance(parsed, dict):
             msg: str = "Invalid ConPTY daemon response."
             raise OSError(msg)
@@ -941,10 +864,7 @@ class ConPtyClient:
         response: str = EventServer.request(
             home=self._home,
             operation="conpty-write",
-            values={
-                "session_uuid": session_uuid,
-                "text": text,
-            },
+            values={"session_uuid": session_uuid, "text": text},
         )
         return int(response)
 
@@ -997,21 +917,14 @@ class ConPtyClient:
 
         """
         if os_name != "nt" or not stdin.isatty():
-            output: str = self.output(
-                session_uuid=session_uuid,
-            )
+            output: str = self.output(session_uuid=session_uuid)
             if output:
                 _ = stdout.write(output)
             return 0
-        msvcrt: _Msvcrt = cast(
-            typ="_Msvcrt",
-            val=import_module(name="msvcrt"),
-        )
+        msvcrt: _Msvcrt = cast(typ="_Msvcrt", val=import_module(name="msvcrt"))
         shown: str = ""
         while self.alive(session_uuid=session_uuid):
-            output = self.output(
-                session_uuid=session_uuid,
-            )
+            output = self.output(session_uuid=session_uuid)
             if output != shown:
                 delta: str = output.removeprefix(shown)
                 if delta:
@@ -1036,9 +949,6 @@ class ConPtyClient:
                             text=sequence,
                         )
                 else:
-                    _ = self.write(
-                        session_uuid=session_uuid,
-                        text=key,
-                    )
+                    _ = self.write(session_uuid=session_uuid, text=key)
             sleep(0.02)
         return 0

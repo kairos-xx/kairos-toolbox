@@ -53,10 +53,7 @@ def test_signed_session_round_trip_and_tamper() -> None:
         condition=context.valid,
         reason="fresh session claims must build a valid context",
     )
-    expect(
-        actual=context.authentication_method,
-        expected="signed_session",
-    )
+    expect(actual=context.authentication_method, expected="signed_session")
     with pytest.raises(expected_exception=SessionError):
         manager.validate(token=token + "x")
 
@@ -79,10 +76,7 @@ def test_expired_session_is_rejected() -> None:
         key=b"z" * 32,
         issuer="tests",
     )
-    token: str = manager.issue(
-        subject="joao",
-        ttl=timedelta(microseconds=1),
-    )
+    token: str = manager.issue(subject="joao", ttl=timedelta(microseconds=1))
     sleep(0.002)
     with pytest.raises(expected_exception=SessionError):
         manager.validate(token=token)
@@ -132,10 +126,7 @@ def test_static_oauth_validator_scopes_and_expiry() -> None:
     )
     expect(actual=result.subject, expected="user")
     with pytest.raises(expected_exception=AuthorizationError):
-        validator.validate(
-            token=granted,
-            required_scopes=frozenset({"admin"}),
-        )
+        validator.validate(token=granted, required_scopes=frozenset({"admin"}))
     with pytest.raises(expected_exception=AuthenticationError):
         validator.validate(token=stale, required_scopes=frozenset())
     with pytest.raises(expected_exception=AuthenticationError):

@@ -1,0 +1,493 @@
+[
+  {
+    "name": "submit_run",
+    "description": "Upload a zip/tar(.gz) project archive and queue an application run over it.",
+    "scope": "submit",
+    "properties": {
+      "archive_base64": {
+        "type": "string",
+        "description": "Base64 project archive."
+      },
+      "pipeline": {
+        "type": "string",
+        "description": "Named pipeline to run."
+      },
+      "tools": {
+        "type": "array",
+        "description": "Catalog tools to run, instead of a pipeline."
+      },
+      "includes": {
+        "type": "array",
+        "description": "Include globs."
+      },
+      "excludes": {
+        "type": "array",
+        "description": "Exclude globs."
+      },
+      "priority": {
+        "type": "integer",
+        "description": "Scheduling priority, -100 to 100."
+      },
+      "idempotency_key": {
+        "type": "string",
+        "description": "Key making retries safe."
+      },
+      "webhook_url": {
+        "type": "string",
+        "description": "https URL receiving signed run events."
+      },
+      "webhook_secret": {
+        "type": "string",
+        "description": "Signing secret; generated when omitted."
+      },
+      "webhook_progress": {
+        "type": "boolean",
+        "description": "Also deliver throttled job.progress."
+      }
+    },
+    "required": [
+      "archive_base64"
+    ]
+  },
+  {
+    "name": "list_runs",
+    "description": "List your runs, newest first.",
+    "scope": "read",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "description": "Most runs."
+      }
+    },
+    "required": []
+  },
+  {
+    "name": "get_run",
+    "description": "Describe one run with its overall progress.",
+    "scope": "read",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "cancel_run",
+    "description": "Cancel a run that has not finished.",
+    "scope": "cancel",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "get_logs",
+    "description": "Read a run's log lines after a cursor.",
+    "scope": "read",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      },
+      "after": {
+        "type": "integer",
+        "description": "Last cursor already seen."
+      },
+      "limit": {
+        "type": "integer",
+        "description": "Most lines."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "get_progress",
+    "description": "Read a run's live consolidated progress.",
+    "scope": "read",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "get_result",
+    "description": "Get a run's result JSON: status, exit code, progress and the URL of every produced artifact.",
+    "scope": "read",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "delete_run",
+    "description": "Destroy a finished run's environment: its workspace, uploads and reports. Cancel a running job first.",
+    "scope": "cancel",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "list_reports",
+    "description": "List the report files a run produced.",
+    "scope": "read",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      }
+    },
+    "required": [
+      "run_id"
+    ]
+  },
+  {
+    "name": "read_report",
+    "description": "Read one report file as text.",
+    "scope": "read",
+    "properties": {
+      "run_id": {
+        "type": "string",
+        "description": "Run id."
+      },
+      "path": {
+        "type": "string",
+        "description": "Path from list_reports."
+      }
+    },
+    "required": [
+      "run_id",
+      "path"
+    ]
+  },
+  {
+    "name": "environment_ensure",
+    "description": "Return or create the environment of an agent session.",
+    "scope": "submit",
+    "properties": {
+      "agent": {
+        "type": "string",
+        "description": "Agent type."
+      },
+      "session": {
+        "type": "string",
+        "description": "Agent session id."
+      }
+    },
+    "required": [
+      "agent",
+      "session"
+    ]
+  },
+  {
+    "name": "environment_list",
+    "description": "List your environments.",
+    "scope": "read",
+    "properties": {},
+    "required": []
+  },
+  {
+    "name": "environment_get",
+    "description": "Describe one environment.",
+    "scope": "read",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      }
+    },
+    "required": [
+      "env_id"
+    ]
+  },
+  {
+    "name": "environment_destroy",
+    "description": "Remove an environment and its workspace.",
+    "scope": "cancel",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      }
+    },
+    "required": [
+      "env_id"
+    ]
+  },
+  {
+    "name": "environment_set_policy",
+    "description": "Change an environment's policy.",
+    "scope": "submit",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "network": {
+        "type": "string",
+        "description": "Network."
+      },
+      "cpus": {
+        "type": "number",
+        "description": "CPU share."
+      },
+      "memory_mb": {
+        "type": "integer",
+        "description": "Memory MiB."
+      },
+      "pids": {
+        "type": "integer",
+        "description": "Process ceiling."
+      },
+      "idle_seconds": {
+        "type": "number",
+        "description": "Idle seconds."
+      },
+      "max_age_seconds": {
+        "type": "number",
+        "description": "Absolute lifetime seconds."
+      },
+      "destroy_on_session_end": {
+        "type": "boolean",
+        "description": "Destroy on session end."
+      },
+      "access": {
+        "type": "string",
+        "description": "Access mode."
+      }
+    },
+    "required": [
+      "env_id"
+    ]
+  },
+  {
+    "name": "job_start",
+    "description": "Start a command in an environment.",
+    "scope": "submit",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "argv": {
+        "type": "array",
+        "description": "Command argv."
+      },
+      "job_id": {
+        "type": "string",
+        "description": "Job id."
+      },
+      "cwd": {
+        "type": "string",
+        "description": "Working dir."
+      },
+      "timeout": {
+        "type": "number",
+        "description": "Timeout seconds."
+      }
+    },
+    "required": [
+      "env_id",
+      "argv"
+    ]
+  },
+  {
+    "name": "job_status",
+    "description": "Report where a job stands.",
+    "scope": "read",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "job_id": {
+        "type": "string",
+        "description": "Job id."
+      }
+    },
+    "required": [
+      "env_id",
+      "job_id"
+    ]
+  },
+  {
+    "name": "job_stop",
+    "description": "Kill a running job.",
+    "scope": "cancel",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "job_id": {
+        "type": "string",
+        "description": "Job id."
+      }
+    },
+    "required": [
+      "env_id",
+      "job_id"
+    ]
+  },
+  {
+    "name": "job_log",
+    "description": "Read a slice of a job's output.",
+    "scope": "read",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "job_id": {
+        "type": "string",
+        "description": "Job id."
+      },
+      "offset": {
+        "type": "integer",
+        "description": "Byte offset."
+      }
+    },
+    "required": [
+      "env_id",
+      "job_id"
+    ]
+  },
+  {
+    "name": "job_result",
+    "description": "Return a job's state and its result document.",
+    "scope": "read",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "job_id": {
+        "type": "string",
+        "description": "Job id."
+      }
+    },
+    "required": [
+      "env_id",
+      "job_id"
+    ]
+  },
+  {
+    "name": "job_artifacts",
+    "description": "List the files a job left as artifacts.",
+    "scope": "read",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "job_id": {
+        "type": "string",
+        "description": "Job id."
+      }
+    },
+    "required": [
+      "env_id",
+      "job_id"
+    ]
+  },
+  {
+    "name": "environment_routes",
+    "description": "List the endpoints that reach an environment, most direct first.",
+    "scope": "read",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      }
+    },
+    "required": [
+      "env_id"
+    ]
+  },
+  {
+    "name": "environment_invite",
+    "description": "Issue a signed, single-use invitation to an environment.",
+    "scope": "submit",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      }
+    },
+    "required": [
+      "env_id"
+    ]
+  },
+  {
+    "name": "environment_access",
+    "description": "Issue a time-limited URL that gives an agent scoped access to an environment: `curl -fsSL <url> | sh` downloads a selected environment client already pointed at it.",
+    "scope": "submit",
+    "properties": {
+      "env_id": {
+        "type": "string",
+        "description": "Environment id."
+      },
+      "seconds": {
+        "type": "number",
+        "description": "Lifetime in seconds; at most one day."
+      }
+    },
+    "required": [
+      "env_id"
+    ]
+  },
+  {
+    "name": "invitation_revoke",
+    "description": "Revoke a signed environment invitation.",
+    "scope": "submit",
+    "properties": {
+      "uri": {
+        "type": "string",
+        "description": "Signed URI."
+      }
+    },
+    "required": [
+      "uri"
+    ]
+  },
+  {
+    "name": "invitation_redeem",
+    "description": "Verify and consume an environment invitation.",
+    "scope": "read",
+    "properties": {
+      "uri": {
+        "type": "string",
+        "description": "The signed invitation URI."
+      }
+    },
+    "required": [
+      "uri"
+    ]
+  }
+]

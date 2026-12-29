@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maire"
+dynamic = ["version"]
+description = "Install, configure and uninstall tools and plugins with reversible steps."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Joao Lopes" }]
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["PySide6>=6.8"]
+
+[project.scripts]
+maire = "maire.cli:main"
+
+[tool.setuptools]
+package-dir = {"maire" = "."}
+packages = ["maire", "maire.discovery", "maire.model", "maire.render", "maire.tree"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+maire = ["render/*.qss"]
+
+[tool.distutils.bdist_wheel]
+bdist-dir = "../../build/.work/maire/bdist"
+
+[tool.distutils.build]
+build-base = "../../build/.work/maire/build"
+
+[tool.setuptools.dynamic]
+version = { attr = "maire.__version__" }

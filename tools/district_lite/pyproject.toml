@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "district-lite"
+version = "0.1.0"
+description = "Dependency-free District lite shell client and receiver tunnel."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Joao Lopes" }]
+dependencies = []
+
+[project.scripts]
+district-lite = "district_lite.__main__:main"
+
+[tool.setuptools]
+package-dir = {"district_lite" = "."}
+packages = ["district_lite"]
+
+[tool.distutils.bdist_wheel]
+bdist-dir = "../../build/.work/district_lite/bdist"
+
+[tool.distutils.build]
+build-base = "../../build/.work/district_lite/build"

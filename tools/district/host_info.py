@@ -9,9 +9,7 @@ from platform import mac_ver, node, release
 from sys import version_info
 from typing import TYPE_CHECKING, Final, Protocol, cast, final
 
-from psutil import (
-    Error as PsutilError,
-)
+from psutil import Error as PsutilError
 from psutil import (
     Process,
     boot_time,

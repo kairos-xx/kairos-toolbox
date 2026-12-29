@@ -15,14 +15,11 @@ from zipfile import ZipFile
 
 import pytest
 
-from tools.conjure import (
-    CommandResult,
-    QemuRunnerError,
-    RemoteCommandError,
-)
+from tools.conjure import CommandResult, QemuRunnerError, RemoteCommandError
 from tools.stationer import (
     BuildConfiguration,
     BuildError,
+    BuildHooks,
     BuildResult,
     Cli,
     LinuxConfig,
@@ -104,6 +101,99 @@ def test_manifest_loader_reads_all_platforms() -> None:
         )
         windows: WindowsConfig = present(value=configuration.windows)
         expect(actual=windows.python, expected=("py", "-3.13"))
+
+
+def test_manifest_loader_reads_backend_lifecycle_hooks(tmp_path: Path) -> None:
+    """One hooks table supplies scripts to every execution backend.
+
+    Args:
+        tmp_path: Pytest project root.
+
+    """
+    entrypoint: Path = tmp_path / "app.py"
+    entrypoint.write_text(data="print('ok')\n", encoding="utf-8")
+    scripts: Path = tmp_path / "scripts"
+    scripts.mkdir()
+    init_sh: Path = scripts / "init.sh"
+    end_sh: Path = scripts / "end.sh"
+    init_ps1: Path = scripts / "init.ps1"
+    end_ps1: Path = scripts / "end.ps1"
+    for script in (init_sh, end_sh, init_ps1, end_ps1):
+        script.write_text(data="echo hook\n", encoding="utf-8")
+    manifest: Path = tmp_path / "stationer.toml"
+    manifest.write_text(
+        data=(
+            "[project]\n"
+            'name = "demo"\n'
+            'version = "1.0.0"\n'
+            'entrypoint = "app.py"\n\n'
+            "[hooks]\n"
+            'init_posix = "scripts/init.sh"\n'
+            'end_posix = "scripts/end.sh"\n'
+            'init_powershell = "scripts/init.ps1"\n'
+            'end_powershell = "scripts/end.ps1"\n'
+        ),
+        encoding="utf-8",
+    )
+    configuration: BuildConfiguration = ManifestLoader.load(
+        manifest=manifest,
+        project_root=tmp_path,
+        platforms=("linux",),
+    )
+    hooks: BuildHooks = configuration.project.hooks
+    expect(actual=hooks.init_posix, expected=init_sh)
+    expect(actual=hooks.end_posix, expected=end_sh)
+    expect(actual=hooks.init_powershell, expected=init_ps1)
+    expect(actual=hooks.end_powershell, expected=end_ps1)
+
+
+def test_backend_workers_inject_lifecycle_hooks(tmp_path: Path) -> None:
+    """Docker, POSIX VM and Windows VM render the same hook contract.
+
+    Args:
+        tmp_path: Pytest project root.
+
+    """
+    init_sh: Path = tmp_path / "init.sh"
+    end_sh: Path = tmp_path / "end.sh"
+    init_ps1: Path = tmp_path / "init.ps1"
+    end_ps1: Path = tmp_path / "end.ps1"
+    for script in (init_sh, end_sh, init_ps1, end_ps1):
+        script.write_text(data="echo hook\n", encoding="utf-8")
+    configured: ProjectConfig = replace(
+        project(root=tmp_path),
+        hooks=BuildHooks(
+            init_posix=init_sh,
+            end_posix=end_sh,
+            init_powershell=init_ps1,
+            end_powershell=end_ps1,
+        ),
+    )
+    linux: str = LinuxDockerBuilder.worker_script(
+        project=configured,
+        config=LinuxConfig(
+            image="python:3.13-slim",
+            maintainer="Example",
+            description="Demo",
+        ),
+    )
+    check(condition="sh /work/src/init.sh" in linux, reason=linux)
+    check(condition="sh /work/src/end.sh" in linux, reason=linux)
+    windows: str = WindowsQemuBuilder.worker_script(
+        project=configured,
+        config=WindowsConfig(
+            host="localhost",
+            port=22,
+            user="builder",
+            identity_file=tmp_path / "id",
+            python=("py", "-3.13"),
+            remote_root="C:/stationer",
+            publisher="Example",
+        ),
+        remote="C:/stationer/build",
+    )
+    check(condition="Join-Path $Source 'init.ps1'" in windows, reason=windows)
+    check(condition="Join-Path $Source 'end.ps1'" in windows, reason=windows)
 
 
 def _manifest(root: Path, *, project: str, windows: bool = True) -> Path:
@@ -302,10 +392,7 @@ def test_manifest_loader_rejects_an_outside_entrypoint() -> None:
                 'name = "demo"\nversion = "1.0.0"\nentrypoint = "../app.py"\n'
             ),
         )
-        with pytest.raises(
-            expected_exception=BuildError,
-            match="entrypoint",
-        ):
+        with pytest.raises(expected_exception=BuildError, match="entrypoint"):
             ManifestLoader.load(manifest=manifest, project_root=root)
 
 
@@ -347,10 +434,7 @@ def test_manifest_loader_requires_a_real_identity_file() -> None:
             ),
             encoding="utf-8",
         )
-        with pytest.raises(
-            expected_exception=BuildError,
-            match="identity",
-        ):
+        with pytest.raises(expected_exception=BuildError, match="identity"):
             ManifestLoader.load(
                 manifest=manifest,
                 project_root=root,
@@ -358,9 +442,7 @@ def test_manifest_loader_requires_a_real_identity_file() -> None:
             )
 
 
-def test_source_archive_excludes_transient_directories(
-    tmp_path: Path,
-) -> None:
+def test_source_archive_excludes_transient_directories(tmp_path: Path) -> None:
     """Caches, virtualenvs and VCS data never reach the worker.
 
     Args:
@@ -374,10 +456,7 @@ def test_source_archive_excludes_transient_directories(
     )
     (tmp_path / "pkg" / "mod.py").write_text(data="x = 1\n", encoding="utf-8")
     (tmp_path / "dist").mkdir()
-    (tmp_path / "dist" / "junk.whl").write_text(
-        data="wheel",
-        encoding="utf-8",
-    )
+    (tmp_path / "dist" / "junk.whl").write_text(data="wheel", encoding="utf-8")
     archive: Path = tmp_path / "source.zip"
     SourceArchive.create(project=project(root=tmp_path), destination=archive)
     with ZipFile(file=archive) as bundle:
@@ -535,11 +614,7 @@ def test_linux_builder_produces_exe_and_deb(tmp_path: Path) -> None:
     expect(actual=session.events[-1], expected="close")
     expect(
         actual=[source for source, _ in session.downloads],
-        expected=[
-            "/out/executable",
-            "/out/installer",
-            "/out/glibc",
-        ],
+        expected=["/out/executable", "/out/installer", "/out/glibc"],
     )
     sources: set[str] = session.trees["/work/src"]
     check(condition="app.py" in sources, reason=str(object=sources))
@@ -634,9 +709,7 @@ def test_windows_failures_keep_the_output_and_release_the_guest(
     expect(actual=opener.created[0].downloads, expected=[])
 
 
-def test_builder_runs_each_selected_platform(
-    tmp_path: Path,
-) -> None:
+def test_builder_runs_each_selected_platform(tmp_path: Path) -> None:
     """The orchestrator builds every platform and writes a manifest.
 
     Args:
@@ -664,11 +737,7 @@ def test_builder_runs_each_selected_platform(
         open_host=Hosts(handler=macos_handler),
         containers=containers,
         guests=guests,
-    ).build(
-        configuration=configuration,
-        output=output,
-        platforms=platforms,
-    )
+    ).build(configuration=configuration, output=output, platforms=platforms)
     expect(actual=len(results), expected=len(platforms))
     expect(actual=len(containers.created), expected=1)
     expect(actual=len(guests.created), expected=1)
@@ -680,9 +749,7 @@ def test_builder_runs_each_selected_platform(
     expect(actual=len(document), expected=len(platforms))
 
 
-def test_builder_rejects_windows_without_config(
-    tmp_path: Path,
-) -> None:
+def test_builder_rejects_windows_without_config(tmp_path: Path) -> None:
     """A Windows build without a ``[windows]`` table fails cleanly.
 
     Args:
@@ -701,9 +768,7 @@ def test_builder_rejects_windows_without_config(
         windows=None,
     )
     with pytest.raises(expected_exception=BuildError, match="windows"):
-        ReleaseBuilder(
-            open_host=Hosts(handler=macos_handler),
-        ).build(
+        ReleaseBuilder(open_host=Hosts(handler=macos_handler)).build(
             configuration=configuration,
             output=tmp_path / "out",
             platforms=("windows",),
@@ -914,9 +979,7 @@ def test_guest_build_uploads_only_missing_packs(tmp_path: Path) -> None:
     expect(actual=uploaded, expected=["build.sh", "catalog.json"])
 
 
-def test_linux_guest_musl_probe_names_the_apk(
-    tmp_path: Path,
-) -> None:
+def test_linux_guest_musl_probe_names_the_apk(tmp_path: Path) -> None:
     """A musl guest reports ``musl`` and yields an ``.apk``.
 
     Args:

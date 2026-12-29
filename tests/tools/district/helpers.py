@@ -1,9 +1,65 @@
 # Copyright (c) 2026 Project contributors.
-"""Assertion helpers that avoid ``assert`` in test sources."""
+"""Assertion helpers and the shared HTTP response contract for tests."""
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, Protocol, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+
+class Response(Protocol):
+    """Describe the response surface consumed by these tests."""
+
+    @property
+    def status_code(self) -> int:
+        """Return the HTTP status code.
+
+        Returns:
+            Numeric HTTP status code.
+
+        """
+        ...
+
+    @property
+    def headers(self) -> Mapping[str, str]:
+        """Return response headers.
+
+        Returns:
+            Headers keyed by header name.
+
+        """
+        ...
+
+    @property
+    def text(self) -> str:
+        """Return the decoded response body.
+
+        Returns:
+            Decoded response text.
+
+        """
+        ...
+
+    @property
+    def content(self) -> bytes:
+        """Return the raw response body.
+
+        Returns:
+            Response bytes.
+
+        """
+        ...
+
+    def json(self) -> dict[str, object]:
+        """Return the decoded JSON value.
+
+        Returns:
+            Decoded JSON payload.
+
+        """
+        ...
 
 
 def expect(*, actual: object, expected: object) -> None:

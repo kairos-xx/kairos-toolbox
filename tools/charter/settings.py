@@ -41,6 +41,12 @@ class Settings:
             ``None`` lets it live until stopped.
         registry_path: JSON file listing keep-alive tunnels; defaults to
             ``~/.charter/tunnels.json``.
+        alias: Requested custom short-link alias.
+        shorten: Shorten the backend-assigned public URL.
+        multitunnel_config: ``tunnels.toml`` the ``multitunnel`` backend
+            runs; its services carry the permanent public hostnames.
+        multitunnel_service: Service that publishes the exposed port;
+            chosen by its upstream port when unset.
 
     """
 
@@ -58,6 +64,10 @@ class Settings:
     keep_alive: bool = False
     ttl_seconds: float | None = None
     registry_path: str | None = None
+    alias: str | None = None
+    shorten: bool = False
+    multitunnel_config: str | None = None
+    multitunnel_service: str | None = None
 
 
 @final
@@ -80,6 +90,10 @@ class SettingsLoader:
             "keep_alive",
             "ttl_seconds",
             "registry_path",
+            "alias",
+            "shorten",
+            "multitunnel_config",
+            "multitunnel_service",
         },
     )
 
@@ -191,11 +205,7 @@ class SettingsLoader:
             ValueError: If ``backend`` names an unknown backend.
 
         """
-        backend: str = cls._string(
-            raw=raw,
-            key="backend",
-            default="direct",
-        )
+        backend: str = cls._string(raw=raw, key="backend", default="direct")
         if backend not in CharterConstants.backends:
             msg: str = "backend must be one of " + ", ".join(
                 sorted(CharterConstants.backends),
@@ -208,10 +218,7 @@ class SettingsLoader:
                 key="json_output",
                 default=False,
             ),
-            ngrok_authtoken=cls._optional_str(
-                raw=raw,
-                key="ngrok_authtoken",
-            ),
+            ngrok_authtoken=cls._optional_str(raw=raw, key="ngrok_authtoken"),
             ngrok_executable=cls._optional_str(
                 raw=raw,
                 key="ngrok_executable",
@@ -251,13 +258,19 @@ class SettingsLoader:
                 key="shortener",
                 default=CharterConstants.shortener,
             ),
-            keep_alive=cls._boolean(
-                raw=raw,
-                key="keep_alive",
-                default=False,
-            ),
+            keep_alive=cls._boolean(raw=raw, key="keep_alive", default=False),
             ttl_seconds=cls._optional_number(raw=raw, key="ttl_seconds"),
             registry_path=cls._optional_str(raw=raw, key="registry_path"),
+            alias=cls._optional_str(raw=raw, key="alias"),
+            shorten=cls._boolean(raw=raw, key="shorten", default=False),
+            multitunnel_config=cls._optional_str(
+                raw=raw,
+                key="multitunnel_config",
+            ),
+            multitunnel_service=cls._optional_str(
+                raw=raw,
+                key="multitunnel_service",
+            ),
         )
 
     @staticmethod

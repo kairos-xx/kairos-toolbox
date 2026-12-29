@@ -1,0 +1,1 @@
+District Terminal runs persistent shells. Use district_exec to run a command and read its real exit status, district_sessions to see live sessions, and the district://session/v1/<id> resource to read a session's terminal output. A non-zero exit status is a failure; report it as one.

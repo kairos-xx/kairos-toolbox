@@ -1,0 +1,63 @@
+QDialog {
+    background: #0f1115;
+    color: #f5f7fa;
+}
+QScrollArea,
+QScrollArea > QWidget > QWidget {
+    background: #0f1115;
+}
+QLabel#heading {
+    font-size: 24px;
+    font-weight: 650;
+}
+QLabel#status {
+    color: #a7adb7;
+    font-size: 14px;
+}
+QLabel#phases {
+    color: #c8cdd6;
+    font-size: 14px;
+}
+QLabel,
+QCheckBox {
+    color: #f5f7fa;
+    font-size: 14px;
+}
+QLineEdit,
+QComboBox,
+QListWidget {
+    background: #171a21;
+    border: 1px solid #343a46;
+    border-radius: 6px;
+    color: #f5f7fa;
+    min-height: 36px;
+    padding: 0 10px;
+}
+QPushButton {
+    background: #252a34;
+    border: 1px solid #3a414e;
+    border-radius: 6px;
+    color: #f5f7fa;
+    min-height: 36px;
+    padding: 0 16px;
+}
+QPushButton:default {
+    background: #5b7cfa;
+    border-color: #7190ff;
+}
+QPushButton:disabled {
+    background: #1b1e25;
+    color: #717784;
+}
+QProgressBar {
+    background: #1b1e25;
+    border: 1px solid #343a46;
+    border-radius: 5px;
+    color: #f5f7fa;
+    min-height: 18px;
+    text-align: center;
+}
+QProgressBar::chunk {
+    background: #5b7cfa;
+    border-radius: 4px;
+}

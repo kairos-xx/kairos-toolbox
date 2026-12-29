@@ -8,6 +8,7 @@ from importlib import import_module
 from json import dumps
 from pathlib import Path
 from sys import argv as sys_argv
+from textwrap import dedent
 from tomllib import load as load_toml
 from typing import TYPE_CHECKING, Final, TextIO, cast, final
 
@@ -34,13 +35,26 @@ class Constants:
 
     """
 
-    template: Final[str] = (
-        '[repository]\nprovider = "github"\nowner = "OWNER"\nname = '
-        '"REPOSITORY"\ndefault_branch = "main"\nvisibility = '
-        '"private"\n\n[release]\ntag_template = "{project}'
-        '/v{version}"\npublish_pypi = true\ncreate_github_release = '
-        'true\n\n[projects.root]\npath = "."\nversion = "0.1.0"\n'
-        'version_files = ["pyproject.toml"]\npython_distribution = true\n'
+    template: Final[str] = dedent(
+        text="""\
+    [repository]
+    provider = "github"
+    owner = "OWNER"
+    name = "REPOSITORY"
+    default_branch = "main"
+    visibility = "private"
+
+    [release]
+    tag_template = "{project}/v{version}"
+    publish_pypi = true
+    create_github_release = true
+
+    [projects.root]
+    path = "."
+    version = "0.1.0"
+    version_files = ["pyproject.toml"]
+    python_distribution = true
+    """,
     )
 
 
@@ -105,29 +119,16 @@ def _parser() -> ArgumentParser:
         help="Compile and execute a release plan",
     )
     for command in (plan, release):
-        _ = command.add_argument(
-            "--project",
-            action="append",
-            dest="projects",
-        )
+        _ = command.add_argument("--project", action="append", dest="projects")
         select: Callable[..., ArgparseAction] = (
             command.add_mutually_exclusive_group().add_argument
         )
-        _ = select(
-            "--all",
-            action="store_true",
-            dest="all_projects",
-        )
+        _ = select("--all", action="store_true", dest="all_projects")
         _ = select("--changed", action="store_true")
         group: Callable[..., ArgparseAction] = (
             command.add_mutually_exclusive_group().add_argument
         )
-        _ = group(
-            "--bump",
-            choices=tuple(Bump),
-            default=Bump.patch,
-            type=Bump,
-        )
+        _ = group("--bump", choices=tuple(Bump), default=Bump.patch, type=Bump)
         _ = group("--version")
         _ = command.add_argument("--no-publish", action="store_true")
         _ = command.add_argument("--skip-hooks", action="store_true")
@@ -250,10 +251,7 @@ def _run(*, args: Namespace, config_path: Path) -> int:
     if args.command == "repo-sync":
         actions: tuple[Action, ...] = Planner(
             config=config,
-        ).github.sync_repository(
-            config=config.repository,
-            root=config.root,
-        )
+        ).github.sync_repository(config=config.repository, root=config.root)
         repo_plan: ReleasePlan = ReleasePlan(projects=(), actions=actions)
         engine.execute(plan=repo_plan, dry_run=args.dry_run)
         return 0
@@ -277,11 +275,7 @@ def _run(*, args: Namespace, config_path: Path) -> int:
     _print_plan(plan=release_plan)
     if args.command == "plan":
         return 0
-    engine.execute(
-        plan=release_plan,
-        dry_run=args.dry_run,
-        resume=args.resume,
-    )
+    engine.execute(plan=release_plan, dry_run=args.dry_run, resume=args.resume)
     return 0
 
 
@@ -315,16 +309,14 @@ def _defaults_table(
         tool: object = data.get("tool", {})
         if not isinstance(tool, dict):
             continue
-        stationer: object = cast(
-            typ="dict[str, object]",
-            val=tool,
-        ).get("stationer")
+        stationer: object = cast(typ="dict[str, object]", val=tool).get(
+            "stationer",
+        )
         if not isinstance(stationer, dict):
             continue
-        raw: object = cast(
-            typ="dict[str, object]",
-            val=stationer,
-        ).get("publish")
+        raw: object = cast(typ="dict[str, object]", val=stationer).get(
+            "publish",
+        )
         if isinstance(raw, dict):
             return cast(typ="dict[str, JsonValue]", val=raw), directory
     return None
@@ -458,8 +450,7 @@ def _publish_argv(
     for name, key in (("update", "--update"), ("dry_run", "--dry-run")):
         if _flag(table=table, key=name):
             argv.append(key)
-    artifacts: tuple[str, ...] = _string_list(table=table, key="artifacts")
-    if artifacts:
+    if artifacts := _string_list(table=table, key="artifacts"):
         argv.append("--artifacts")
         argv.extend(str(object=root / item) for item in artifacts)
     return tuple(argv)
@@ -583,8 +574,14 @@ def main(*, arguments: tuple[str, ...] | None = None) -> int:
             return 2
         if argv is None:
             _ = _stderr().write(
-                "no arguments given and no [tool.stationer.publish] table "
-                "found in pyproject.toml\n",
+                dedent(
+                    text=(
+                        "    no arguments given and no"
+                        " [tool.stationer.publish] table found in"
+                        " pyproject.toml\n"
+                        "    "
+                    ),
+                ),
             )
             return 2
     args: Namespace = _parser().parse_args(args=argv)
@@ -594,9 +591,7 @@ def main(*, arguments: tuple[str, ...] | None = None) -> int:
         )
         return cast(
             typ="int",
-            val=partition_cli.main(
-                arguments=tuple(args.partition_args),
-            ),
+            val=partition_cli.main(arguments=tuple(args.partition_args)),
         )
     config_path: Path = args.config
     if args.command == "init":

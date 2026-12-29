@@ -42,6 +42,8 @@ class FakeDataset {
 		this.danger = "";
 		this.ok = "";
 		this.enter = "";
+		this.outcome = "";
+		this.scope = "";
 	}
 }
 /**
@@ -163,6 +165,7 @@ class FakeElement extends FakeNode {
 		this.href = "";
 		this.rel = "";
 		this.target = "";
+		this.namespaceURI = "http://www.w3.org/1999/xhtml";
 		this.scrollTop = 0;
 		this.scrollHeight = 0;
 		this.clientHeight = 0;
@@ -214,6 +217,8 @@ class FakeElement extends FakeNode {
 	setAttribute(name, value) {
 		this.attributes[name] = value;
 		if (name === "value") this.#value = value;
+		if (name === "class") this.className = value;
+		if (name === "id") this.id = value;
 	}
 	/**
 	 * Read an element attribute.
@@ -322,6 +327,16 @@ class FakeElement extends FakeNode {
 		return this.tagName.toLowerCase() === selector.toLowerCase();
 	}
 	/**
+	 * Nearest ancestor-or-self matching a simple selector, like
+	 * `Element.closest`.
+	 * @param {string} selector Id, class or tag selector.
+	 * @returns {FakeElement|null} The match.
+	 */
+	closest(selector) {
+		if (this.matches(selector)) return this;
+		return this.parentNode === null ? null : this.parentNode.closest(selector);
+	}
+	/**
 	 * Handle cloneNode.
 	 * @override
 	 * @returns {FakeElement} Deep clone.
@@ -415,6 +430,19 @@ class FakeDocument extends FakeElement {
 		this.body = new FakeElement("body");
 		this.documentElement.append(this.body);
 		this.append(this.documentElement);
+		/** @type {string} */
+		this.visibilityState = "visible";
+		this.location = {
+			origin: ""
+		};
+	}
+	/**
+	 * Find a descendant by its id attribute, like `document.getElementById`.
+	 * @param {string} id Element id.
+	 * @returns {FakeElement|null} The match.
+	 */
+	getElementById(id) {
+		return this.querySelector(`#${id}`);
 	}
 	/**
 	 * Handle createElement.
@@ -426,6 +454,18 @@ class FakeDocument extends FakeElement {
 		if (tag === "button") return new FakeButtonElement();
 		if (tag === "template") return new FakeTemplateElement();
 		return new FakeElement(tag);
+	}
+	/**
+	 * Build a namespaced element. The namespace is recorded so SVG structure
+	 * can be asserted; no namespace-specific behavior is modeled.
+	 * @param {string} namespace Namespace URI.
+	 * @param {string} tag Tag name.
+	 * @returns {FakeElement} Element.
+	 */
+	createElementNS(namespace, tag) {
+		const node = this.createElement(tag);
+		node.namespaceURI = namespace;
+		return node;
 	}
 	/**
 	 * Handle createTextNode.
@@ -456,5 +496,6 @@ const buildSandbox = () => {
 };
 export {
 	buildSandbox,
+	FakeDocument,
 	FakeElement
 };

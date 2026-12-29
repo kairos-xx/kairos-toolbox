@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 from json import loads
+from textwrap import dedent
 from typing import TYPE_CHECKING, Final, final
 
 from tools.stationer import (
@@ -15,11 +16,7 @@ from tools.stationer import (
     ProjectConfig,
     ReleaseBuilder,
 )
-from tools.stationer.build_report import (
-    BuildReport,
-    BuildSource,
-    Provenance,
-)
+from tools.stationer.build_report import BuildReport, BuildSource, Provenance
 
 from .fake_sessions import Hosts, Opener
 from .helpers import check, expect
@@ -130,9 +127,11 @@ def test_build_md_describes_the_build(tmp_path: Path) -> None:
     text: str = (output / "BUILD.md").read_text(encoding="utf-8")
     executable: Path = (
         output
+        / "bin"
         / "linux"
         / "arm64"
         / "glibc"
+        / "tools"
         / "demo"
         / "pyinstaller"
         / "demo-1.2.3-linux-arm64"
@@ -144,8 +143,8 @@ def test_build_md_describes_the_build(tmp_path: Path) -> None:
         "demo 1.2.3",
         "abc1234",
         "| linux | arm64 |",
-        "linux/arm64/glibc/demo/pyinstaller/demo-1.2.3-linux-arm64",
-        "linux/arm64/glibc/demo/installer/demo_1.2.3_arm64.deb",
+        "bin/linux/arm64/glibc/tools/demo/pyinstaller/demo-1.2.3-linux-arm64",
+        "bin/linux/arm64/glibc/tools/demo/installer/demo_1.2.3_arm64.deb",
         digest,
         "--platform linux",
     ):
@@ -203,9 +202,11 @@ def test_entries_whose_files_vanished_are_dropped(tmp_path: Path) -> None:
     first: Path = _build(tmp_path=tmp_path, architecture="arm64")
     (
         first
+        / "bin"
         / "linux"
         / "arm64"
         / "glibc"
+        / "tools"
         / "demo"
         / "pyinstaller"
         / "demo-1.2.3-linux-arm64"
@@ -299,8 +300,14 @@ def test_cli_defaults_the_output_to_build(
     manifest: Path = tmp_path / "m.toml"
     manifest.write_text(
         data=(
-            '[project]\nname = "demo"\nversion = "1.2.3"\nentrypoint = '
-            '"app.py"\n'
+            dedent(
+                text="""\
+    [project]
+    name = "demo"
+    version = "1.2.3"
+    entrypoint = "app.py"
+    """,
+            )
         ),
         encoding="utf-8",
     )

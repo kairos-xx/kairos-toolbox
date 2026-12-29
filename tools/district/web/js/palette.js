@@ -45,18 +45,30 @@ class Palette {
 		this.onClose = () => {};
 		this.search = /** @type {HTMLInputElement} */ (Kit.el("input", "cmd-search"));
 		this.search.setAttribute("type", "search");
-		this.search.setAttribute("placeholder", "Find a command");
+		this.search.setAttribute("placeholder", "Find or type a command");
 		this.search.setAttribute("aria-label", "Find a command");
 		this.search.setAttribute("autocomplete", "off");
+		this.search.setAttribute("list", "district-command-suggestions");
 		this.search.addEventListener("input", () => {
 			this.query = this.search.value.trim();
 			this.drawGroups();
 		});
+		this.search.addEventListener("keydown", event => {
+			if (event.key !== "Enter" || this.query === "") return;
+			const exact = this.catalog.find(spec => spec.name === this.query || spec.title.toLowerCase() === this.query.toLowerCase());
+			const selected = exact ?? this.matches()[0];
+			if (selected === undefined) return;
+			event.preventDefault();
+			this.choose(selected);
+		});
+		this.suggestions = Kit.el("datalist", "cmd-suggestions");
+		this.suggestions.setAttribute("id", "district-command-suggestions");
 		this.groups = Kit.el("div", "cmd-groups");
 		this.results = Kit.el("section", "run-results");
 		this.results.setAttribute("aria-label", "Results");
-		root.append(Kit.el("div", "cmd-bar"), this.groups, this.results);
-		/** @type {HTMLElement} */ (root.querySelector(".cmd-bar")).append(this.search);
+		root.append(Kit.el("div", "cmd-bar"), this.suggestions, this.groups, this.results);
+		/** @type {HTMLElement} */
+		(root.querySelector(".cmd-bar")).append(this.search);
 		this.sheet = new Sheet(root);
 	}
 	/**
@@ -67,6 +79,12 @@ class Palette {
 		try {
 			const body = await this.api.get("/api/commands");
 			this.catalog = body.commands;
+			this.suggestions.replaceChildren(...this.catalog.map(spec => {
+				const option = Kit.el("option");
+				option.setAttribute("value", spec.name);
+				option.textContent = spec.title;
+				return option;
+			}));
 			this.drawGroups();
 		} catch (failure) {
 			const box = Kit.el("div", "cmd-error");
@@ -103,11 +121,7 @@ class Palette {
 	 * @returns {void}
 	 */
 	drawGroups() {
-		const words = this.query.toLowerCase().split(/\s+/u).filter(Boolean);
-		const matching = this.catalog.filter(spec => {
-			const hay = `${spec.title} ${spec.summary} ${spec.name}`.toLowerCase();
-			return words.every(word => hay.includes(word));
-		});
+		const matching = this.matches();
 		if (matching.length === 0) {
 			this.groups.replaceChildren(Kit.el("p", "cmd-none", `No command matches “${this.query}”.`));
 			return;
@@ -127,6 +141,17 @@ class Palette {
 		}));
 	}
 	/**
+	 * Filter the catalog by every word of the current search.
+	 * @returns {CommandSpec[]} Commands matching the current search words.
+	 */
+	matches() {
+		const words = this.query.toLowerCase().split(/\s+/u).filter(Boolean);
+		return this.catalog.filter(spec => {
+			const hay = `${spec.title} ${spec.summary} ${spec.name}`.toLowerCase();
+			return words.every(word => hay.includes(word));
+		});
+	}
+	/**
 	 * One command as a button.
 	 * @param {CommandSpec} spec The command.
 	 * @returns {HTMLButtonElement} Its tile.
@@ -135,8 +160,7 @@ class Palette {
 		const button = /** @type {HTMLButtonElement} */ (Kit.el("button", "cmd"));
 		button.setAttribute("type", "button");
 		button.setAttribute("data-danger", String(spec.danger));
-		button.append(Kit.el("span", "cmd-title", spec.title), Kit.el("span", "cmd-summary", spec.summary));
-		if (spec.danger === "destructive") button.append(Kit.el("span", "cmd-flag", "asks first"));
+		button.append(Kit.el("span", "cmd-title", spec.title), Kit.el("span", "cmd-summary", spec.summary), Kit.el("span", "cmd-action", spec.danger === "destructive" ? "Review" : "Run"));
 		button.addEventListener("click", () => this.choose(spec));
 		return button;
 	}
@@ -269,7 +293,7 @@ class Palette {
 	 */
 	fill(card, result) {
 		card.removeAttribute("aria-busy");
-		Widgets.render(/** @type {HTMLElement} */ (card.querySelector(".run-body")), result, this.clock());
+		Widgets.render( /** @type {HTMLElement} */ (card.querySelector(".run-body")), result, this.clock());
 	}
 	/**
 	 * Show why a command did not run.
@@ -279,7 +303,8 @@ class Palette {
 	 */
 	static fail = (card, message) => {
 		card.removeAttribute("aria-busy");
-		/** @type {HTMLElement} */ (card.querySelector(".run-body")).replaceChildren(Palette.notice("bad", message));
+		/** @type {HTMLElement} */
+		(card.querySelector(".run-body")).replaceChildren(Palette.notice("bad", message));
 	};
 	/**
 	 * A one-line message.

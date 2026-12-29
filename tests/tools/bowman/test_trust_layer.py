@@ -79,9 +79,7 @@ def test_key_rotation_signing_and_revocation() -> None:
 def test_delegation_cannot_escalate_and_can_be_revoked() -> None:
     """Delegations stay within issuer capabilities and revocable."""
     revocations: RevocationRegistry = RevocationRegistry()
-    manager: DelegationManager = DelegationManager(
-        revocations=revocations,
-    )
+    manager: DelegationManager = DelegationManager(revocations=revocations)
     delegation: Delegation = manager.issue(
         request=DelegationRequest(
             issuer="parent",
@@ -102,14 +100,9 @@ def test_delegation_cannot_escalate_and_can_be_revoked() -> None:
                 ttl=timedelta(minutes=1),
             ),
         )
-    revocations.revoke(
-        identifier=delegation.delegation_id,
-        reason="test",
-    )
+    revocations.revoke(identifier=delegation.delegation_id, reason="test")
     expect(
-        actual=revocations.reason(
-            identifier=delegation.delegation_id,
-        ),
+        actual=revocations.reason(identifier=delegation.delegation_id),
         expected="test",
     )
     with pytest.raises(expected_exception=AuthorizationError):
@@ -150,10 +143,7 @@ def test_validity_policy_all_major_time_and_binding_states() -> None:
         audience="shared",
     )
     expect(
-        actual=policy.evaluate(
-            window=wrong_issuer,
-            now=now,
-        ).code,
+        actual=policy.evaluate(window=wrong_issuer, now=now).code,
         expected=ValidityCode.wrong_issuer,
     )
     expired: ValidityWindow = ValidityWindow(
@@ -164,10 +154,7 @@ def test_validity_policy_all_major_time_and_binding_states() -> None:
         audience="shared",
     )
     expect(
-        actual=policy.evaluate(
-            window=expired,
-            now=now,
-        ).code,
+        actual=policy.evaluate(window=expired, now=now).code,
         expected=ValidityCode.expired,
     )
     future_issued: ValidityWindow = ValidityWindow(
@@ -176,10 +163,7 @@ def test_validity_policy_all_major_time_and_binding_states() -> None:
         audience="shared",
     )
     expect(
-        actual=policy.evaluate(
-            window=future_issued,
-            now=now,
-        ).code,
+        actual=policy.evaluate(window=future_issued, now=now).code,
         expected=ValidityCode.clock_skew,
     )
     not_yet: ValidityWindow = ValidityWindow(
@@ -189,10 +173,7 @@ def test_validity_policy_all_major_time_and_binding_states() -> None:
         audience="shared",
     )
     expect(
-        actual=policy.evaluate(
-            window=not_yet,
-            now=now,
-        ).code,
+        actual=policy.evaluate(window=not_yet, now=now).code,
         expected=ValidityCode.not_yet_valid,
     )
     wrong_audience: ValidityWindow = ValidityWindow(
@@ -202,10 +183,7 @@ def test_validity_policy_all_major_time_and_binding_states() -> None:
         audience="other",
     )
     expect(
-        actual=policy.evaluate(
-            window=wrong_audience,
-            now=now,
-        ).code,
+        actual=policy.evaluate(window=wrong_audience, now=now).code,
         expected=ValidityCode.wrong_audience,
     )
     expect(
@@ -244,9 +222,7 @@ def test_principal_strength_and_evidence() -> None:
     )
     principal.require_strength(minimum=AuthenticationStrength.process)
     with pytest.raises(expected_exception=AuthenticationError):
-        principal.require_strength(
-            minimum=AuthenticationStrength.os_admin,
-        )
+        principal.require_strength(minimum=AuthenticationStrength.os_admin)
 
 
 def test_trace_context_deadline_and_request_context() -> None:
@@ -280,9 +256,7 @@ def test_trace_context_deadline_and_request_context() -> None:
         security=SecurityContext(),
         validity=validity,
         trace=trace,
-        deadline=Deadline(
-            at=datetime.now(tz=UTC) + timedelta(minutes=1),
-        ),
+        deadline=Deadline(at=datetime.now(tz=UTC) + timedelta(minutes=1)),
     )
     check(
         condition=context.executable,
@@ -299,9 +273,7 @@ def test_trace_context_deadline_and_request_context() -> None:
         security=SecurityContext(),
         validity=validity,
         trace=trace,
-        deadline=Deadline(
-            at=datetime.now(tz=UTC) - timedelta(minutes=1),
-        ),
+        deadline=Deadline(at=datetime.now(tz=UTC) - timedelta(minutes=1)),
     )
     check(
         condition=not expired_context.executable,
@@ -311,10 +283,7 @@ def test_trace_context_deadline_and_request_context() -> None:
 
 def test_rate_limit_idempotency_redaction_and_digest() -> None:
     """Rate limits, idempotency, redaction, and digests behave."""
-    limiter: RateLimiter = RateLimiter(
-        limit=2,
-        window=timedelta(minutes=1),
-    )
+    limiter: RateLimiter = RateLimiter(limit=2, window=timedelta(minutes=1))
     check(
         condition=limiter.allow(key="caller"),
         reason="first event must be allowed",
@@ -334,10 +303,7 @@ def test_rate_limit_idempotency_redaction_and_digest() -> None:
     expect(actual=store.get(key="x"), expected="first")
     redactor: Redactor = Redactor()
     result: dict[str, str] = redactor.mapping(
-        values={
-            "authorization": "Bearer secret",
-            "ordinary": "visible",
-        },
+        values={"authorization": "Bearer secret", "ordinary": "visible"},
     )
     expect(actual=result["authorization"], expected="[REDACTED]")
     expect(actual=result["ordinary"], expected="visible")

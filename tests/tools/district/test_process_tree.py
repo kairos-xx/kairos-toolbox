@@ -4,13 +4,11 @@
 from __future__ import annotations
 
 from subprocess import CompletedProcess
+from textwrap import dedent
 from typing import TYPE_CHECKING
 
 from district import process_tree
-from district.process_tree import (
-    ProcessInspector,
-    ProcessNode,
-)
+from district.process_tree import ProcessInspector, ProcessNode
 
 from .helpers import expect
 
@@ -107,7 +105,6 @@ def test_process_tree_windows_payloads(
         args: tuple[str, ...],
         check: bool,
         capture_output: bool = False,
-        text: bool = False,
     ) -> CompletedProcess[str]:
         """Return the next simulated PowerShell process result.
 
@@ -115,13 +112,12 @@ def test_process_tree_windows_payloads(
             args: Command arguments supplied to the process runner.
             check: Whether nonzero exit status should raise.
             capture_output: Whether standard streams should be captured.
-            text: Whether standard streams should be decoded as text.
 
         Returns:
             Next simulated PowerShell process result.
 
         """
-        del args, check, capture_output, text
+        del args, check, capture_output
         result: CompletedProcess[str] | OSError = outputs.pop(0)
         if isinstance(result, OSError):
             raise result
@@ -159,7 +155,6 @@ def test_process_tree_unix_payload_and_converters(
         args: tuple[str, ...],
         check: bool,
         capture_output: bool = False,
-        text: bool = False,
     ) -> CompletedProcess[str]:
         """Return the simulated Unix process-list result.
 
@@ -167,20 +162,24 @@ def test_process_tree_unix_payload_and_converters(
             args: Command arguments supplied to the process runner.
             check: Whether nonzero exit status should raise.
             capture_output: Whether standard streams should be captured.
-            text: Whether standard streams should be decoded as text.
 
         Returns:
             Simulated Unix process-list result.
 
         """
-        del args, check, capture_output, text
+        del args, check, capture_output
         return CompletedProcess(
             args=("ps",),
             returncode=0,
             stdout=(
-                "2 1 Sat Oct  4 10:22:11 2026 shell\ninvalid\n"
-                "3 x Sat Oct 24 10:22:11 2026 bad\n"
-                "4 2 Sat Oct 24 10:22:12 2026 worker\n"
+                dedent(
+                    text="""\
+    2 1 Sat Oct  4 10:22:11 2026 shell
+    invalid
+    3 x Sat Oct 24 10:22:11 2026 bad
+    4 2 Sat Oct 24 10:22:12 2026 worker
+    """,
+                )
             ),
             stderr="",
         )

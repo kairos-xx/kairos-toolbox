@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-access"
+version = "0.1.0"
+description = "Fail-closed LAN detection for FastAPI and tunnelled services."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Joao Lopes" }]
+dependencies = ["fastapi>=0.115"]
+
+[tool.setuptools]
+package-dir = { "local_access" = "." }
+packages = ["local_access"]

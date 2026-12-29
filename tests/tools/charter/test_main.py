@@ -19,10 +19,7 @@ def test_module_entrypoint() -> None:
         patch(target="tools.charter.cli.main", return_value=0),
         pytest.raises(expected_exception=SystemExit) as raised,
     ):
-        run_module(
-            mod_name="tools.charter.__main__",
-            run_name="__main__",
-        )
+        run_module(mod_name="tools.charter.__main__", run_name="__main__")
     expect(actual=raised.value.code, expected=0)
 
 

@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Final, Self, TextIO, cast, final
 from tools.conjure.errors import QemuRunnerError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator
+    from collections.abc import Callable, Generator, Mapping
     from types import TracebackType
 type JsonValue = (
     str | int | float | bool | None | list[JsonValue] | dict[str, JsonValue]
@@ -71,11 +71,7 @@ class SnapshotConstants:
     stopped_states: Final[frozenset[str]] = frozenset(
         {"shutdown", "guest-panicked"},
     )
-    error_words: Final[tuple[str, ...]] = (
-        "error",
-        "failed",
-        "not supported",
-    )
+    error_words: Final[tuple[str, ...]] = ("error", "failed", "not supported")
 
 
 class QemuSnapshotError(QemuRunnerError):
@@ -545,13 +541,15 @@ class QmpClient:
         self,
         *,
         command: str,
-        arguments: dict[str, str | int | bool] | None = None,
+        arguments: Mapping[str, JsonValue] | None = None,
     ) -> JsonValue:
         """Run one QMP command.
 
         Args:
             command: QMP command name.
-            arguments: Command arguments, if any.
+            arguments: Command arguments, if any; values may be nested
+                lists and objects, as ``send-key`` and ``input-send-event``
+                require.
 
         Returns:
             The command's ``return`` value.
@@ -1113,8 +1111,7 @@ class QemuVmSnapshotManager:
             The operation result.
 
         """
-        should_pause: bool = pause and self.status().running
-        if should_pause:
+        if should_pause := pause and self.status().running:
             _ = self.pause()
         resumed: bool = False
         output: str = ""
@@ -2472,10 +2469,7 @@ class QemuSnapshotCli:
         create: ArgumentParser = add_disk(name="create")
         create.add_argument("name")
         create.add_argument("--replace", action="store_true")
-        revert: ArgumentParser = add_disk(
-            name="revert",
-            aliases=["restore"],
-        )
+        revert: ArgumentParser = add_disk(name="revert", aliases=["restore"])
         revert.add_argument("name")
         revert.add_argument("--checkpoint", default=None)
         reset: ArgumentParser = add_disk(name="reset")

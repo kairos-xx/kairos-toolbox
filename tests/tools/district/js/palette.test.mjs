@@ -107,7 +107,7 @@ const make = (overrides = {}) => {
 		get: async () => ({
 			commands: catalog
 		}),
-		post: async (/** @type {string} */ path, /** @type {object} */ body) => {
+		post: async ( /** @type {string} */ path, /** @type {object} */ body) => {
 			posts.push({
 				path,
 				body
@@ -117,7 +117,7 @@ const make = (overrides = {}) => {
 		...overrides
 	};
 	const root = document.createElement("section");
-	const palette = new Palette(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), /** @type {any} */ (api), () => 0);
+	const palette = new Palette( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), /** @type {any} */ (api), () => 0);
 	return {
 		palette,
 		root,
@@ -146,8 +146,8 @@ test("every command is offered under a heading that says what it is for", async 
 	await palette.load();
 	assert.deepEqual(root.querySelectorAll(".cmd-group-title").map(node => node.textContent), ["Look around", "Work with lakes", "This installation"]);
 	assert.equal(root.querySelectorAll(".cmd").length, 4);
-	assert.equal(tile(root, "Stop a district")?.querySelector(".cmd-flag")?.textContent, "asks first");
-	assert.equal(tile(root, "Districts")?.querySelector(".cmd-flag"), null);
+	assert.equal(tile(root, "Stop a district")?.querySelector(".cmd-action")?.textContent, "Review");
+	assert.equal(tile(root, "Districts")?.querySelector(".cmd-action")?.textContent, "Run");
 });
 test("typing narrows the commands by any word of their name or summary", async () => {
 	const {

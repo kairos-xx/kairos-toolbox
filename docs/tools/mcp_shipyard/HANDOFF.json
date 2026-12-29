@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-02",
+  "objective": "Independent MCP and native-hook shipyards with application adapters and disposable environments",
+  "status": "in_progress",
+  "published": {
+    "hook-shipyard": "0.1.0: verified public hashes and fresh PyPI install",
+    "mcp-shipyard": "0.1.0: earlier verified release; current 0.2.0.dev0 remains unpublished"
+  },
+  "ownership": {
+    "tools/mcp_shipyard": "Generic MCP protocol, hosting, monitoring, payloads, broker and lease lifecycle",
+    "tools/hook_shipyard": "Generic native hook providers, ownership, normalization and templates",
+    "mcp/external/exactus": "Exactus command/report adapter and .tmd resources",
+    "mcp/tools/district": "District MCP tools and registration",
+    "hook/tools/district": "District hook observer and native bindings",
+    "artifacts/hook/tools/district": "District integration build and distribution artifacts",
+    "artifacts/plugins": "Verified VSIX/source archives; no plugin-local vsix directories"
+  },
+  "latest_validation": {
+    "mcp_hook_district_regression": "1061 passed; one upstream Starlette deprecation",
+    "mcp_broker_tests": "57 passed",
+    "hook_tests": "77 passed; 94% combined statement/branch coverage",
+    "plugin_tests": "47 Python and 89 JavaScript tests passed; shared packager 98% coverage",
+    "plugin_archives": "PASS: fresh extraction, source bytes and modes, entry points, syntax, fingerprints, repeat hashes; no editor installation",
+    "district_archives": "PASS: fresh extraction and source archive rebuild; canonical bytes/templates; obsolete modules absent",
+    "mcp_kwargs_typehints": "PASS: 62 files, zero findings including informational diagnostics",
+    "linux_arm64_vm": "PASS: uid 1001, sudo denied, Internet denied errno 101, offline managed install/import, guest loopback resource, interactive shell, cleanup",
+    "windows_arm64_vm": "PASS: standard mcpagent, IsUserAnAdmin False, Internet denied, offline install/import, ConPTY, guest-loopback relay and cleanup",
+    "mcp_lints": "PASS: 67 files, zero findings (before latest broker terminal concurrency adjustment)",
+    "repository_coverage": "PASS: 3031 passed, 7 skipped, 55 JavaScript test files; Python 92.3%, every measured file >=80%; before latest broker prewarm convenience method",
+    "repository_lints": "PASS before final standby edits; final rerun in progress",
+    "repository_docs": "PASS before standby edits; final rerun pending",
+    "repository_kwargs": "PASS before standby edits; final rerun pending",
+    "linux_amd64_vm": "PASS under emulation: non-root, sudo denied, Internet denied, offline install/import, terminal, relay and cleanup",
+    "linux_arm64_standby": "PASS: prepared in 25.491s; paused state confirmed; same VM claimed in 0.024s; non-root command and cleanup",
+    "windows_amd64_vm": "FAIL: no SSH banner within 600-second startup bound on macOS ARM64 emulation; owned overlay cleaned up"
+  },
+  "remaining": [
+    "Finish generic interactive capability issuance, URI/bootstrap and resource publication.",
+    "Wire operator profile configuration and prewarming into supported launch configuration; paused pool API exists and is opt-in.",
+    "Close dashboard browser/Better Design acceptance; local fixture server and browser tab are available, no trusted VALID receipt.",
+    "Finish standalone MCP hosting dependency packaging; publish updated MCP and Hook SDK installers after final gates.",
+    "Complete final archive rebuild, extracted-artifact checks and refresh release evidence.",
+    "Windows AMD64 emulated cold boot remains unaccepted; macOS guests explicitly deferred."
+  ],
+  "macos": "Explicitly deferred by user; do not boot/test macOS yet",
+  "native_hooks": "Native host execution/trust acceptance not established by configuration/guard fixtures",
+  "security": "Unsupported capabilities fail closed; broker now independently enforces package/exposure grants and remaining lease deadlines",
+  "evidence": [
+    "docs/tools/hook_shipyard/VALIDATION.json",
+    "artifacts/pypi/hook_shipyard/ACCEPTANCE.json",
+    "artifacts/hook/tools/district/ACCEPTANCE.json",
+    "artifacts/plugins/ACCEPTANCE.json"
+  ],
+  "next_commands": [
+    ".venv/bin/python -m pytest tests/tools/mcp_shipyard tests/mcp tests/hook tests/tools/hook_shipyard tests/tools/district tests/tools/conjure/test_bounded_output.py -q",
+    "exactus --root . --kwargs_typehints . --include tools/mcp_shipyard/** --include tests/tools/mcp_shipyard/** --dry"
+  ],
+  "latest_changes": [
+    "All three integration install.py entry points support --target and --targets for install/uninstall.",
+    "HTTP bridge rejects redirects, validates sessions/protocol IDs and preserves failure correlation.",
+    "JSONC parser preserves commas between final string arguments; regression tests cover comments and malformed input.",
+    "District lite drains final job logs after exit; fixes command output race.",
+    "Lease schema v2 adds one-use paused standby workers with atomic first-tenant claim, bounded capacity and expiry."
+  ]
+}

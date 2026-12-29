@@ -172,10 +172,7 @@ def test_fetch_enforces_size_cap(tmp_path: Path) -> None:
     server: ThreadingHTTPServer = _server(payload=b"x" * 4096)
     try:
         destination: Path = tmp_path / "big.bin"
-        with pytest.raises(
-            expected_exception=FetchError,
-            match="exceeded",
-        ):
+        with pytest.raises(expected_exception=FetchError, match="exceeded"):
             fetch(
                 url=_url(server=server),
                 destination=destination,
@@ -205,11 +202,7 @@ def test_fetch_retries_then_fails(
         monkeypatch: Fixture neutralizing retry backoff.
 
     """
-    monkeypatch.setattr(
-        target=fetch_module,
-        name="sleep",
-        value=_no_sleep,
-    )
+    monkeypatch.setattr(target=fetch_module, name="sleep", value=_no_sleep)
     server: ThreadingHTTPServer = _server(steps=[503, 503, 200])
     try:
         destination: Path = tmp_path / "ok.bin"
@@ -244,10 +237,7 @@ def test_fetch_writes_atomically(tmp_path: Path) -> None:
         tmp_path: Per-test temporary directory.
 
     """
-    server: ThreadingHTTPServer = _server(
-        payload=b"y" * 8192,
-        drop_after=256,
-    )
+    server: ThreadingHTTPServer = _server(payload=b"y" * 8192, drop_after=256)
     destination: Path = tmp_path / "partial.bin"
     try:
         with pytest.raises(expected_exception=FetchError):

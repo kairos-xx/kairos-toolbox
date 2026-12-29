@@ -123,11 +123,7 @@ def test_an_old_interpreter_fails_the_python_check(
         tmp_path: Pytest temporary directory used as the home.
 
     """
-    monkeypatch.setattr(
-        target=selftest,
-        name="version_info",
-        value=(3, 12, 0),
-    )
+    monkeypatch.setattr(target=selftest, name="version_info", value=(3, 12, 0))
     passed, detail = _outcome(report=SelfTest.report(home=tmp_path))[
         "python_runtime"
     ]
@@ -164,11 +160,7 @@ def test_an_unwritable_state_directory_is_reported(
         msg: str = "read-only home"
         raise PermissionError(msg)
 
-    monkeypatch.setattr(
-        target=selftest,
-        name="state_directory",
-        value=refuse,
-    )
+    monkeypatch.setattr(target=selftest, name="state_directory", value=refuse)
     passed, detail = _outcome(report=SelfTest.report(home=tmp_path))[
         "state_writable"
     ]

@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
-from json import dumps
+from json import dumps, loads
 from sqlite3 import Connection, DatabaseError, connect
 from typing import TYPE_CHECKING, Final, TypedDict, Unpack, cast
 
+from .activity_io import ActivityIoRecorder
 from .models import SessionEntry
 from .product import secure_private_file, state_directory
 
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from .events import DistrictEvent
+    from .json_config import JsonValue
     from .privacy import PrivacyPolicy
 type SqlValue = str | int | float | None
 type SessionRow = tuple[SqlValue, ...]
@@ -78,19 +80,27 @@ class Constants:
 
     Attributes:
         schema_version: Schema version.
+        bowman_migration_version: Schema version that added Bowman tables.
         database_name: Database name.
         output_table: Statement that creates the command-output table.
         output_rows: Command outputs kept; older ones are dropped.
+        observer_table: Statement that creates the observer-lease table.
 
     """
 
-    schema_version: Final[int] = 7
+    schema_version: Final[int] = 8
+    bowman_migration_version: Final[int] = 7
     database_name: Final[str] = "district.db"
     output_table: Final[str] = (
         "CREATE TABLE IF NOT EXISTS command_output ("
         "command_id TEXT PRIMARY KEY, output TEXT NOT NULL)"
     )
     output_rows: Final[int] = 500
+    observer_table: Final[str] = (
+        "CREATE TABLE IF NOT EXISTS session_observers ("
+        "token TEXT PRIMARY KEY, session_id TEXT NOT NULL, "
+        "kind TEXT NOT NULL, last_seen TEXT NOT NULL)"
+    )
 
 
 class DistrictDatabase:
@@ -118,14 +128,10 @@ class DistrictDatabase:
             if self.path.exists():
                 _ = self.path.replace(target=corrupt)
                 self.recovered_from = str(object=corrupt)
-            self.path.with_name(
-                name=self.path.name + "-wal",
-            ).unlink(
+            self.path.with_name(name=self.path.name + "-wal").unlink(
                 missing_ok=True,
             )
-            self.path.with_name(
-                name=self.path.name + "-shm",
-            ).unlink(
+            self.path.with_name(name=self.path.name + "-shm").unlink(
                 missing_ok=True,
             )
             self._migrate()
@@ -222,11 +228,7 @@ class DistrictDatabase:
             )
         return tuple(self._session_from_row(row=row) for row in rows)
 
-    def replace_sessions(
-        self,
-        *,
-        entries: tuple[SessionEntry, ...],
-    ) -> None:
+    def replace_sessions(self, *, entries: tuple[SessionEntry, ...]) -> None:
         """Replace all canonical session rows transactionally.
 
         Args:
@@ -234,10 +236,7 @@ class DistrictDatabase:
 
         """
         with closing(thing=self._connection()) as database, database:
-            self._replace_sessions_on(
-                database=database,
-                entries=entries,
-            )
+            self._replace_sessions_on(database=database, entries=entries)
 
     def update_sessions(
         self,
@@ -276,10 +275,7 @@ class DistrictDatabase:
             )
             updated: tuple[SessionEntry, ...] = transform(current)
             if updated != current:
-                self._replace_sessions_on(
-                    database=database,
-                    entries=updated,
-                )
+                self._replace_sessions_on(database=database, entries=updated)
             database.commit()
         return updated
 
@@ -310,11 +306,7 @@ class DistrictDatabase:
                 ),
             )
 
-    def event_json(
-        self,
-        *,
-        filters: tuple[str, ...] = (),
-    ) -> tuple[str, ...]:
+    def event_json(self, *, filters: tuple[str, ...] = ()) -> tuple[str, ...]:
         """Return persisted event JSON matching textual filters.
 
         Args:
@@ -338,10 +330,40 @@ class DistrictDatabase:
             if not lowered or any(value in row[0].lower() for value in lowered)
         )
 
-    def command_started(
+    def latest_agent_identity(
         self,
-        **values: Unpack[CommandStartedValues],
-    ) -> None:
+        *,
+        agent: str,
+        agent_session: str,
+    ) -> tuple[str, str] | None:
+        """Return the newest durable District identity for an agent session.
+
+        Args:
+            agent: Canonical provider identifier.
+            agent_session: Provider-native session identifier.
+
+        Returns:
+            Display identifier and stable UUID, when previously observed.
+
+        """
+        for payload in reversed(self.event_json(filters=(agent_session,))):
+            event: JsonValue = cast(typ="JsonValue", val=loads(s=payload))
+            if not isinstance(event, dict):
+                continue
+            session_id: JsonValue = event.get("session_id")
+            session_uuid: JsonValue = event.get("session_uuid")
+            if (
+                event.get("agent") == agent
+                and event.get("agent_session") == agent_session
+                and isinstance(session_id, str)
+                and isinstance(session_uuid, str)
+                and session_id
+                and session_uuid
+            ):
+                return session_id, session_uuid
+        return None
+
+    def command_started(self, **values: Unpack[CommandStartedValues]) -> None:
         """Persist the authoritative start of a command.
 
         Args:
@@ -393,13 +415,7 @@ class DistrictDatabase:
                 "session_uuid,pid,started_token,command_id,observed_at) "
                 "VALUES(?,?,?,?,?)",
                 (
-                    (
-                        session_uuid,
-                        pid,
-                        token,
-                        command_id,
-                        now,
-                    )
+                    (session_uuid, pid, token, command_id, now)
                     for pid, token, command_id in processes
                 ),
             )
@@ -467,12 +483,7 @@ class DistrictDatabase:
             _ = database.execute(
                 "UPDATE commands SET finished_at=?,exit_code=?,"
                 "duration_seconds=? WHERE command_id=?",
-                (
-                    finished_at,
-                    exit_code,
-                    duration_seconds,
-                    command_id,
-                ),
+                (finished_at, exit_code, duration_seconds, command_id),
             )
             if output:
                 _ = database.execute(
@@ -485,6 +496,12 @@ class DistrictDatabase:
                     "(SELECT rowid FROM command_output "
                     "ORDER BY rowid DESC LIMIT ?)",
                     (Constants.output_rows,),
+                )
+                ActivityIoRecorder.record(
+                    database=database,
+                    command_id=command_id,
+                    finished_at=finished_at,
+                    output=output,
                 )
 
     def command_transcript(
@@ -588,19 +605,9 @@ class DistrictDatabase:
                     "FROM hosts ORDER BY name",
                 ).fetchall(),
             )
-        return tuple(
-            (
-                row[0],
-                row[1],
-                row[2],
-                bool(row[4]),
-            )
-            for row in rows
-        )
+        return tuple((row[0], row[1], row[2], bool(row[4])) for row in rows)
 
-    def host_details(
-        self,
-    ) -> tuple[tuple[str, str, str, str, bool], ...]:
+    def host_details(self) -> tuple[tuple[str, str, str, str, bool], ...]:
         """Return complete configured remote host rows.
 
         Returns:
@@ -611,21 +618,12 @@ class DistrictDatabase:
             rows: list[HostRow] = cast(
                 typ="list[HostRow]",
                 val=database.execute(
-                    (
-                        "SELECT host_id,name,target,command,enabled "
-                        "FROM hosts ORDER BY name"
-                    ),
+                    "SELECT host_id,name,target,command,enabled "
+                    "FROM hosts ORDER BY name",
                 ).fetchall(),
             )
         return tuple(
-            (
-                row[0],
-                row[1],
-                row[2],
-                row[3],
-                bool(row[4]),
-            )
-            for row in rows
+            (row[0], row[1], row[2], row[3], bool(row[4])) for row in rows
         )
 
     def upsert_host(
@@ -678,10 +676,7 @@ class DistrictDatabase:
 
         """
         with closing(thing=self._connection()) as database, database:
-            _ = database.execute(
-                "DELETE FROM hosts WHERE name=?",
-                (name,),
-            )
+            _ = database.execute("DELETE FROM hosts WHERE name=?", (name,))
 
     def purge(self, *, policy: PrivacyPolicy) -> tuple[int, int]:
         """Delete expired command and event metadata.
@@ -719,22 +714,10 @@ class DistrictDatabase:
 
         """
         with closing(thing=self._connection()) as database, database:
-            sessions: int = self._count(
-                database=database,
-                table="sessions",
-            )
-            commands: int = self._count(
-                database=database,
-                table="commands",
-            )
-            events: int = self._count(
-                database=database,
-                table="events",
-            )
-            hosts: int = self._count(
-                database=database,
-                table="hosts",
-            )
+            sessions: int = self._count(database=database, table="sessions")
+            commands: int = self._count(database=database, table="commands")
+            events: int = self._count(database=database, table="events")
+            hosts: int = self._count(database=database, table="hosts")
         return sessions, commands, events, hosts
 
     def set_web_server(
@@ -791,9 +774,82 @@ class DistrictDatabase:
     def clear_web_server(self) -> None:
         """Clear the singleton web-server identity."""
         with closing(thing=self._connection()) as database, database:
+            _ = database.execute("DELETE FROM web_server WHERE singleton=1")
+
+    def observer_seen(
+        self,
+        *,
+        token: str,
+        session_id: str,
+        kind: str,
+        seen_at: datetime | None = None,
+    ) -> None:
+        """Create or renew one non-agent observer lease.
+
+        Args:
+            token: Opaque identity of the observing client.
+            session_id: Session being observed.
+            kind: Observer kind, such as viewer or consumer.
+            seen_at: Heartbeat timestamp; defaults to now.
+
+        """
+        observed: datetime = seen_at or datetime.now(tz=UTC)
+        with closing(thing=self._connection()) as database, database:
             _ = database.execute(
-                "DELETE FROM web_server WHERE singleton=1",
+                "INSERT OR REPLACE INTO session_observers("
+                "token,session_id,kind,last_seen) VALUES(?,?,?,?)",
+                (token, session_id, kind, observed.isoformat()),
             )
+
+    def observer_left(self, *, token: str) -> None:
+        """Release one observer lease immediately.
+
+        Args:
+            token: Opaque identity of the departing observer.
+
+        """
+        with closing(thing=self._connection()) as database, database:
+            _ = database.execute(
+                "DELETE FROM session_observers WHERE token=?",
+                (token,),
+            )
+
+    def observer_count(
+        self,
+        *,
+        session_id: str,
+        lease_seconds: float,
+        excluding: str = "",
+        now: datetime | None = None,
+    ) -> int:
+        """Count current non-agent observers and prune expired leases.
+
+        Args:
+            session_id: Session whose observers are counted.
+            lease_seconds: Maximum heartbeat age still considered live.
+            excluding: Observer token to exclude from the count.
+            now: Reference timestamp; defaults to now.
+
+        Returns:
+            Number of live observer leases on the session.
+
+        """
+        current: datetime = now or datetime.now(tz=UTC)
+        cutoff: str = (current - timedelta(seconds=lease_seconds)).isoformat()
+        with closing(thing=self._connection()) as database, database:
+            _ = database.execute(
+                "DELETE FROM session_observers WHERE last_seen < ?",
+                (cutoff,),
+            )
+            row: tuple[int] | None = cast(
+                typ="tuple[int] | None",
+                val=database.execute(
+                    "SELECT COUNT(*) FROM session_observers "
+                    "WHERE session_id=? AND token<>?",
+                    (session_id, excluding),
+                ).fetchone(),
+            )
+        return row[0] if row is not None else 0
 
     def integrity(self) -> str:
         """Run SQLite integrity checking.
@@ -805,9 +861,7 @@ class DistrictDatabase:
         with closing(thing=self._connection()) as database, database:
             row: tuple[SqlValue] | None = cast(
                 typ="tuple[SqlValue] | None",
-                val=database.execute(
-                    "PRAGMA integrity_check",
-                ).fetchone(),
+                val=database.execute("PRAGMA integrity_check").fetchone(),
             )
         if row is None:
             return "missing"
@@ -843,41 +897,13 @@ class DistrictDatabase:
                 "?,?,?,?,?,?)"
             ),
             (
-                cls._session_values(
-                    entry=entry,
-                    updated_at=now,
-                )
+                cls._session_values(entry=entry, updated_at=now)
                 for entry in entries
             ),
         )
 
-    @staticmethod
-    def _count(*, database: Connection, table: str) -> int:
-        """Return the row count for one trusted internal table.
-
-        Args:
-            database: Database connection.
-            table: Trusted internal table name.
-
-        Returns:
-            Number of rows.
-
-        """
-        queries: Final[dict[str, str]] = {
-            "sessions": "SELECT COUNT(*) FROM sessions",
-            "commands": "SELECT COUNT(*) FROM commands",
-            "events": "SELECT COUNT(*) FROM events",
-            "hosts": "SELECT COUNT(*) FROM hosts",
-        }
-        query: str = queries[table]
-        row: tuple[int] = cast(
-            typ="tuple[int]",
-            val=database.execute(query).fetchone(),
-        )
-        return row[0]
-
-    @staticmethod
-    def _create_current_schema(*, database: Connection) -> None:
+    @classmethod
+    def _create_current_schema(cls, *, database: Connection) -> None:
         """Create the current normalized schema in a new database.
 
         Args:
@@ -987,6 +1013,12 @@ class DistrictDatabase:
                 url TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS session_observers (
+                token TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                last_seen TEXT NOT NULL
+            );
             CREATE UNIQUE INDEX IF NOT EXISTS sessions_uuid_unique_idx
             ON sessions(session_uuid) WHERE session_uuid <> '';
             CREATE INDEX IF NOT EXISTS sessions_host_idx
@@ -999,6 +1031,75 @@ class DistrictDatabase:
             ON events(agent, occurred_at);
             CREATE INDEX IF NOT EXISTS commands_session_idx
             ON commands(session_uuid, started_at);
+            """,
+        )
+        cls._create_bowman_schema(database=database)
+
+    @staticmethod
+    def _count(*, database: Connection, table: str) -> int:
+        """Return the row count for one trusted internal table.
+
+        Args:
+            database: Database connection.
+            table: Trusted internal table name.
+
+        Returns:
+            Number of rows.
+
+        """
+        queries: Final[dict[str, str]] = {
+            "sessions": "SELECT COUNT(*) FROM sessions",
+            "commands": "SELECT COUNT(*) FROM commands",
+            "events": "SELECT COUNT(*) FROM events",
+            "hosts": "SELECT COUNT(*) FROM hosts",
+        }
+        query: str = queries[table]
+        row: tuple[int] = cast(
+            typ="tuple[int]",
+            val=database.execute(query).fetchone(),
+        )
+        return row[0]
+
+    @staticmethod
+    def _create_bowman_schema(*, database: Connection) -> None:
+        """Create durable Bowman URI and short-link storage.
+
+        Args:
+            database: Open migration transaction.
+
+        """
+        _ = database.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS bowman_uris (
+                request_id TEXT PRIMARY KEY,
+                uri TEXT NOT NULL,
+                operation TEXT NOT NULL,
+                command TEXT NOT NULL,
+                title TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                trace_id TEXT NOT NULL,
+                values_json TEXT NOT NULL,
+                policies_json TEXT NOT NULL,
+                properties_json TEXT NOT NULL,
+                destructive INTEGER NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                state TEXT NOT NULL,
+                use_count INTEGER NOT NULL DEFAULT 0,
+                used_at TEXT NOT NULL DEFAULT '',
+                revoked_at TEXT NOT NULL DEFAULT '',
+                rolled_over INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS bowman_uris_created_idx
+            ON bowman_uris(rolled_over, created_at DESC);
+            CREATE INDEX IF NOT EXISTS bowman_uris_state_idx
+            ON bowman_uris(state, expires_at);
+            CREATE TABLE IF NOT EXISTS bowman_short_links (
+                code TEXT PRIMARY KEY,
+                uri TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """,
         )
 
@@ -1100,6 +1201,26 @@ class DistrictDatabase:
             agent_state=str(object=row[31] or "IDLE"),
         )
 
+    @staticmethod
+    def _has_core_schema(*, database: Connection) -> bool:
+        """Return whether an old database has the expected core tables.
+
+        Args:
+            database: Open SQLite connection.
+
+        Returns:
+            Whether the ``sessions`` table exists.
+
+        """
+        row: tuple[str] | None = cast(
+            typ="tuple[str] | None",
+            val=database.execute(
+                "SELECT name FROM sqlite_master "
+                "WHERE type='table' AND name='sessions'",
+            ).fetchone(),
+        )
+        return row is not None
+
     def _connection(self) -> Connection:
         """Return a configured SQLite connection.
 
@@ -1107,10 +1228,7 @@ class DistrictDatabase:
             Configured SQLite connection.
 
         """
-        connection: Connection = connect(
-            database=self.path,
-            timeout=10.0,
-        )
+        connection: Connection = connect(database=self.path, timeout=10.0)
         try:
             _ = connection.execute("PRAGMA journal_mode=WAL")
             _ = connection.execute("PRAGMA foreign_keys=ON")
@@ -1129,10 +1247,8 @@ class DistrictDatabase:
         """
         with closing(thing=self._connection()) as database, database:
             _ = database.execute(
-                (
-                    "CREATE TABLE IF NOT EXISTS schema_meta "
-                    "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-                ),
+                "CREATE TABLE IF NOT EXISTS schema_meta "
+                "(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
             )
             row: tuple[str] | None = cast(
                 typ="tuple[str] | None",
@@ -1144,6 +1260,12 @@ class DistrictDatabase:
             if version < 1:
                 self._create_current_schema(database=database)
                 version = Constants.schema_version
+            elif (
+                version == Constants.bowman_migration_version
+                and self._has_core_schema(database=database)
+            ):
+                self._create_bowman_schema(database=database)
+                version = Constants.schema_version
             elif version < Constants.schema_version:
                 msg: str = (
                     f"unsupported database schema {version}; "
@@ -1151,6 +1273,8 @@ class DistrictDatabase:
                 )
                 raise DatabaseError(msg)
             _ = database.execute(Constants.output_table)
+            _ = database.execute(Constants.observer_table)
+            ActivityIoRecorder.ensure_schema(database=database)
             _ = database.execute(
                 (
                     "INSERT OR REPLACE INTO schema_meta(key,value) "

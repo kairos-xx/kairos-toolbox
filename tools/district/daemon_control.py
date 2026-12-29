@@ -4,16 +4,13 @@
 from __future__ import annotations
 
 from os import name as os_name
+from pathlib import Path
 from subprocess import Popen
 from subprocess import __dict__ as subprocess_symbols
-from sys import executable
-from typing import TYPE_CHECKING
+from sys import argv, executable
 
 from .ipc import EventServer
 from .product import state_directory
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 class DaemonControl:
@@ -38,10 +35,7 @@ class DaemonControl:
             return True
         process: Popen[bytes] = cls.spawn()
         pid_path: Path = state_directory(home=home) / "daemon.pid"
-        _ = pid_path.write_text(
-            data=f"{process.pid}\n",
-            encoding="ascii",
-        )
+        _ = pid_path.write_text(data=f"{process.pid}\n", encoding="ascii")
         return True
 
     @staticmethod
@@ -56,13 +50,7 @@ class DaemonControl:
 
         """
         try:
-            return (
-                EventServer.request(
-                    home=home,
-                    operation="ping",
-                )
-                == "PONG"
-            )
+            return EventServer.request(home=home, operation="ping") == "PONG"
         except (ConnectionError, FileNotFoundError, OSError, EOFError):
             return False
 
@@ -79,11 +67,7 @@ class DaemonControl:
         """
         try:
             return (
-                EventServer.request(
-                    home=home,
-                    operation="stop",
-                )
-                == "STOPPING"
+                EventServer.request(home=home, operation="stop") == "STOPPING"
             )
         except (ConnectionError, FileNotFoundError, OSError, EOFError):
             return False
@@ -96,21 +80,16 @@ class DaemonControl:
             The newly started daemon process.
 
         """
+        entrypoint: Path = Path(argv[0]).resolve()
         arguments: tuple[str, ...] = (
-            executable,
-            "-m",
-            "district",
-            "--daemon",
+            (executable, str(object=entrypoint), "--daemon")
+            if entrypoint.suffix == ".pyz"
+            else (executable, "-m", "district", "--daemon")
         )
         if os_name == "nt":
-            detached: int = int(
-                subprocess_symbols.get("DETACHED_PROCESS", 0),
-            )
+            detached: int = int(subprocess_symbols.get("DETACHED_PROCESS", 0))
             process_group: int = int(
-                subprocess_symbols.get(
-                    "CREATE_NEW_PROCESS_GROUP",
-                    0,
-                ),
+                subprocess_symbols.get("CREATE_NEW_PROCESS_GROUP", 0),
             )
             return Popen(
                 args=arguments,

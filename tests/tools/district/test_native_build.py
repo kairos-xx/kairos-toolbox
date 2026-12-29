@@ -87,6 +87,12 @@ def test_entry_script_uses_absolute_imports() -> None:
     imports: list[ImportFrom] = [
         node for node in walk(node=tree) if isinstance(node, ImportFrom)
     ]
-    expect(actual=[node.level for node in imports], expected=[0])
-    imported: str = present(value=imports[0].module)
-    expect(actual=imported, expected="district.cli")
+    expect(
+        actual=[node.level for node in imports],
+        expected=[0] * len(imports),
+    )
+    imported: list[str] = [present(value=node.module) for node in imports]
+    check(
+        condition="district.cli" in imported,
+        reason="entry script must import the CLI entry point",
+    )

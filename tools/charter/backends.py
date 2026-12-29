@@ -63,9 +63,7 @@ def _download_ngrok_linux() -> Path:
 
     """
     architecture: str = machine().lower()
-    suffix: str | None = CharterConstants.ngrok_architectures.get(
-        architecture,
-    )
+    suffix: str | None = CharterConstants.ngrok_architectures.get(architecture)
     if suffix is None:
         msg: str = (
             f"Automatic ngrok install does not support Linux {architecture}."
@@ -273,12 +271,12 @@ def _start_pinggy(*, port: int, settings: Settings) -> Charter:
         tools=(settings.expect_executable, settings.ssh_executable),
     )
     script: str = (
-        "log_user 0; "
-        f"spawn {ssh} -o StrictHostKeyChecking=accept-new -p 443 "
+        "log_user 0; set timeout 30; "
+        f"spawn {ssh} -4 -o StrictHostKeyChecking=accept-new -p 443 "
         f"-R0:localhost:{port} free.pinggy.io; "
         'expect "password:"; send "\\r"; '
         r"expect -re {https://[A-Za-z0-9.-]+\.free\.pinggy\.net}; "
-        r"puts $expect_out(0,string); expect eof"
+        r"puts $expect_out(0,string); set timeout -1; expect eof"
     )
     return _spawn_logged(
         command=[expect_path, "-c", script],

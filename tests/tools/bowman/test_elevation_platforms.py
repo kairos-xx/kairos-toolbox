@@ -37,10 +37,7 @@ def test_linux_native_elevation() -> None:
     )
     with (
         patch(target="bowman.elevation.system", return_value="Linux"),
-        patch(
-            target="bowman.elevation.which",
-            return_value="/usr/bin/pkexec",
-        ),
+        patch(target="bowman.elevation.which", return_value="/usr/bin/pkexec"),
         patch(
             target="bowman.elevation.run",
             return_value=CompletedProcess(

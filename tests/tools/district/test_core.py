@@ -10,18 +10,14 @@ from typing import TYPE_CHECKING, Final, final
 
 import pytest
 from district import core as core_module
-from district.core import (
-    District,
-    ExecResult,
-    SessionRepository,
-)
+from district.core import District, ExecResult, SessionRepository
 from district.identity import ProcessIdentity
 from district.models import SessionEntry
 
-from .helpers import check, expect
+from .helpers import check, expect, present
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from pathlib import Path
 
 
@@ -122,6 +118,7 @@ class _FakeTmux:
         pane_command: Active pane command text.
         capture: Scrollback text returned by capture-pane.
         on_send_keys: Callback for literal send-keys payloads.
+        calls: Recorded tmux command tuples.
 
     """
 
@@ -149,6 +146,7 @@ class _FakeTmux:
         self.pane_command: str = pane_command
         self.capture: str = capture
         self.on_send_keys: Callable[[str], None] | None = on_send_keys
+        self.calls: list[tuple[str, ...]] = []
 
     def run(
         self,
@@ -166,6 +164,7 @@ class _FakeTmux:
             The resulting value.
 
         """
+        self.calls.append(args)
         action: str = args[1] if len(args) > 1 else ""
         handlers: dict[
             str,
@@ -273,11 +272,7 @@ class _FakeTmux:
         value: str = (
             self.pane_pid if "pane_pid" in field else self.pane_command
         )
-        return CompletedProcess(
-            args=args,
-            returncode=0,
-            stdout=f"{value}\n",
-        )
+        return CompletedProcess(args=args, returncode=0, stdout=f"{value}\n")
 
     def _send(self, args: tuple[str, ...]) -> CompletedProcess[str]:
         """Handle send-keys.
@@ -303,11 +298,7 @@ class _FakeTmux:
             The resulting value.
 
         """
-        return CompletedProcess(
-            args=args,
-            returncode=0,
-            stdout=self.capture,
-        )
+        return CompletedProcess(args=args, returncode=0, stdout=self.capture)
 
 
 def _fake_tmux(
@@ -581,8 +572,195 @@ def test_status_and_attach(
     entry: SessionEntry = service.status(session_id="aa11bb")
     expect(actual=entry.id, expected="aa11bb")
     expect(actual=service.attach(session_id="aa11bb"), expected=0)
+    expect(actual=service.attach(session_id="shared-aa11bb"), expected=0)
     with pytest.raises(expected_exception=KeyError):
         _ = service.attach(session_id="gone")
+
+
+def test_session_address_uses_public_district_id() -> None:
+    """Expose one canonical name across QR, list, and attach surfaces."""
+    expect(actual=_entry().address, expected="aa11bb")
+    expect(actual=replace(_entry(), session="").address, expected="aa11bb")
+
+
+@pytest.mark.parametrize(
+    ("shell", "history_file", "size_name"),
+    [
+        ("/bin/zsh", ".zsh_history", "SAVEHIST"),
+        ("/bin/bash", ".bash_history", "HISTFILESIZE"),
+    ],
+)
+def test_session_shell_has_persistent_history_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+    shell: str,
+    history_file: str,
+    size_name: str,
+) -> None:
+    """Load normal persistent history in every managed shell by default.
+
+    Args:
+        monkeypatch: Environment replacement fixture.
+        shell: Shell executable selected for the session.
+        history_file: Expected default history filename.
+        size_name: Shell-specific persisted-history size parameter.
+
+    """
+    monkeypatch.setenv(name="SHELL", value=shell)
+    command: str = District.session_command(session_id="aa11bb")
+    check(condition=history_file in command, reason="history file exported")
+    check(condition="HISTSIZE" in command, reason="history is retained")
+    check(condition=size_name in command, reason="history is persisted")
+
+
+def test_service_attach_promotes_hook_session_with_history_and_tmux_frame(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Promote a hook session into a full tmux window with history and frame.
+
+    Args:
+        tmp_path: Scratch District home.
+        monkeypatch: Runtime replacement fixture.
+
+    """
+    service: District = _service(tmp_path=tmp_path)
+    repository: SessionRepository = SessionRepository(home=tmp_path)
+    repository.add(
+        entry=replace(
+            _entry(backend="hook"),
+            session="",
+            initiator="agent",
+            agent="codex",
+            agent_session="thread-1",
+            surface="desktop",
+            cwd=str(object=tmp_path),
+            workspace=str(object=tmp_path),
+            attribution="codex-native-hook",
+            reconnectable=False,
+            agent_state="THINKING",
+        ),
+    )
+    repository.database.command_started(
+        command_id="cmd-1",
+        session_uuid="uuid-aa11bb",
+        session_id="aa11bb",
+        host_id="host-1",
+        agent="codex",
+        agent_session="thread-1",
+        surface="desktop",
+        editor="",
+        command="pytest -q tests/tools/district/test_core.py",
+        cwd=str(object=tmp_path),
+        started_at="2026-10-26T10:00:00+00:00",
+    )
+    repository.database.command_finished(
+        command_id="cmd-1",
+        finished_at="2026-10-26T10:00:01+00:00",
+        exit_code=0,
+        duration_seconds=1.0,
+        output="1 passed in 0.12s",
+    )
+    fake_tmux: _FakeTmux = _FakeTmux()
+    monkeypatch.setattr(target=core_module, name="run", value=fake_tmux.run)
+    _stub_descendants(monkeypatch=monkeypatch)
+    expect(actual=service.attach(session_id="aa11bb"), expected=0)
+    retained: tuple[SessionEntry, ...] = repository.read()
+    expect(actual=len(retained), expected=1)
+    promoted: SessionEntry = retained[0]
+    expect(actual=promoted.id, expected="aa11bb")
+    expect(actual=promoted.uuid, expected="uuid-aa11bb")
+    expect(actual=promoted.backend, expected="tmux")
+    expect(actual=promoted.session, expected="district-aa11bb")
+    expect(actual=promoted.agent, expected="codex")
+    expect(actual=promoted.agent_session, expected="thread-1")
+    expect(actual=promoted.surface, expected="desktop")
+    expect(actual=promoted.agent_state, expected="THINKING")
+    check(
+        condition=promoted.reconnectable,
+        reason="promoted session is reconnectable",
+    )
+    transcript: Path = (
+        tmp_path / ".district" / "history" / "aa11bb" / "transcript.ansi"
+    )
+    check(condition=transcript.is_file(), reason="transcript materialized")
+    transcript_text: str = transcript.read_text(encoding="utf-8")
+    check(
+        condition="pytest -q tests/tools/district/test_core.py"
+        in transcript_text,
+        reason="command rendered in transcript",
+    )
+    check(
+        condition="1 passed in 0.12s" in transcript_text,
+        reason="output rendered in transcript",
+    )
+    check(
+        condition=any(
+            call[:3] == ("tmux", "set-option", "-t")
+            and "@district_id" in call
+            and "aa11bb" in call
+            for call in fake_tmux.calls
+        ),
+        reason="bowman tmux @district_id configured",
+    )
+    check(
+        condition=any(
+            call[:3] == ("tmux", "set-option", "-t")
+            and "status-left" in call
+            and "DISTRICT" in " ".join(call)
+            for call in fake_tmux.calls
+        ),
+        reason="bowman tmux status-left frame configured",
+    )
+    check(
+        condition=("tmux", "attach-session", "-t", "district-aa11bb")
+        in fake_tmux.calls,
+        reason="attached to promoted tmux session",
+    )
+    check(
+        condition=(
+            "tmux",
+            "set-option",
+            "-t",
+            "district-aa11bb",
+            "mouse",
+            "on",
+        )
+        in fake_tmux.calls,
+        reason="mouse scrolling enabled for terminal I/O history",
+    )
+    check(
+        condition=any(
+            "copy-pipe-no-clear" in call and "stop-selection" in call
+            for call in fake_tmux.calls
+        ),
+        reason="mouse drag copies without clearing or extending on scroll",
+    )
+    check(
+        condition=any(
+            "MouseDown3Pane" in call
+            and "display-menu" in call
+            and "-O" in call
+            for call in fake_tmux.calls
+        ),
+        reason="right-click menu uses -O so it stays open on click release",
+    )
+    repository.add(
+        entry=replace(
+            _entry(session_id="bb22cc", backend="hook"),
+            session="",
+            reconnectable=False,
+        ),
+    )
+    process_platform: core_module.RuntimePlatform = replace(
+        core_module.RuntimePlatform.detect(),
+        backend="process",
+    )
+    monkeypatch.setattr(
+        target=core_module.RuntimePlatform,
+        name="detect",
+        value=lambda: process_platform,
+    )
+    expect(actual=service.attach(session_id="bb22cc"), expected=2)
 
 
 def test_kill(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -656,26 +834,14 @@ def test_send(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             sent.append(args)
         return tmux.run(args=args, **kwargs)
 
-    monkeypatch.setattr(
-        target=core_module,
-        name="run",
-        value=_record,
-    )
+    monkeypatch.setattr(target=core_module, name="run", value=_record)
     _stub_descendants(monkeypatch=monkeypatch)
     service.send(session_id="aa11bb", text="y", keys=("Enter",))
     service.send(session_id="aa11bb", keys=("C-c",))
     expect(
         actual=sent,
         expected=[
-            (
-                "tmux",
-                "send-keys",
-                "-t",
-                "shared-aa11bb",
-                "-l",
-                "--",
-                "y",
-            ),
+            ("tmux", "send-keys", "-t", "shared-aa11bb", "-l", "--", "y"),
             ("tmux", "send-keys", "-t", "shared-aa11bb", "Enter"),
             ("tmux", "send-keys", "-t", "shared-aa11bb", "C-c"),
         ],
@@ -1076,3 +1242,163 @@ def test_ensure_agent_reuses_session_by_native_variable(
         actual=sorted(entry.agent_session for entry in found),
         expected=["d-1", "d-2"],
     )
+
+
+class _TmuxAnswer:
+    """Answer ``tmux has-session`` with one scripted outcome."""
+
+    def __init__(
+        self,
+        *,
+        code: int,
+        message: str = "",
+        error: OSError | None = None,
+    ) -> None:
+        """Script the outcome.
+
+        Args:
+            code: Exit status tmux reports.
+            message: What tmux prints on standard error.
+            error: Failure raised instead of running, if any.
+
+        """
+        self.code: int = code
+        self.message: str = message
+        self.error: OSError | None = error
+        self.environments: list[Mapping[str, str] | None] = []
+
+    def __call__(
+        self,
+        *,
+        args: tuple[str, ...],
+        env: Mapping[str, str] | None = None,
+        **_kwargs: object,
+    ) -> CompletedProcess[str]:
+        """Return the scripted outcome.
+
+        Args:
+            args: The tmux invocation.
+            env: Environment the child receives.
+            **_kwargs: Ignored subprocess keyword arguments.
+
+        Returns:
+            The scripted result.
+
+        Raises:
+            OSError: When the script calls for a launch failure.
+
+        """
+        self.environments.append(env)
+        if self.error is not None:
+            raise self.error
+        return CompletedProcess(
+            args=args,
+            returncode=self.code,
+            stdout="",
+            stderr=self.message,
+        )
+
+
+@pytest.mark.parametrize(
+    argnames=("code", "message", "error", "expected"),
+    argvalues=[
+        (0, "", None, "live"),
+        (1, "can't find session: district-ab12cd", None, "absent"),
+        (
+            1,
+            "no server running on /private/tmp/tmux-501/default",
+            None,
+            "absent",
+        ),
+        (1, "", None, "absent"),
+        (1, "error connecting to /tmp/stale (No such file)", None, "unknown"),
+        (1, "protocol version mismatch", None, "unknown"),
+        (0, "", FileNotFoundError("tmux"), "absent"),
+        (0, "", PermissionError("tmux"), "unknown"),
+    ],
+)
+def test_only_tmux_itself_can_say_a_session_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+    code: int,
+    message: str,
+    error: OSError | None,
+    expected: str,
+) -> None:
+    """A failure to reach tmux is never read as the session's death.
+
+    Args:
+        monkeypatch: Pytest patch helper.
+        code: Exit status tmux reports.
+        message: What tmux prints on standard error.
+        error: Failure raised instead of running, if any.
+        expected: The state District must conclude.
+
+    """
+    monkeypatch.setattr(
+        target=core_module,
+        name="run",
+        value=_TmuxAnswer(code=code, message=message, error=error),
+    )
+    expect(
+        actual=District.tmux_state(session="district-ab12cd"),
+        expected=expected,
+    )
+
+
+def test_a_stale_tmux_variable_is_not_inherited(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The default server is asked, not whichever socket the caller named.
+
+    Args:
+        tmp_path: Isolated directory standing in for the socket's parent.
+        monkeypatch: Pytest patch helper.
+
+    """
+    answer: _TmuxAnswer = _TmuxAnswer(code=0)
+    monkeypatch.setattr(target=core_module, name="run", value=answer)
+    monkeypatch.setenv(name="TMUX", value=f"{tmp_path}/stale,1,0")
+    expect(actual=District.exists(session="district-ab12cd"), expected=True)
+    environment: Mapping[str, str] = present(value=answer.environments[0])
+    check(
+        condition="TMUX" not in environment,
+        reason="the stale TMUX socket must not be handed to tmux",
+    )
+
+
+def test_reconcile_keeps_a_session_it_could_not_ask_tmux_about(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Losing the tmux socket must not delete a live session's registration.
+
+    A session dropped from the registry loses its ``district://`` URI and
+    public link, and the next hook replaces its live tmux session.
+
+    Args:
+        tmp_path: Isolated District home.
+        monkeypatch: Pytest patch helper.
+
+    """
+    service: District = _service(tmp_path=tmp_path)
+    repository: SessionRepository = SessionRepository(home=tmp_path)
+    entry: SessionEntry = _entry(session_id="live01", session="shared-live01")
+    repository.replace(entries=(entry,))
+    _stub_descendants(monkeypatch=monkeypatch)
+    monkeypatch.setattr(
+        target=core_module,
+        name="run",
+        value=_TmuxAnswer(
+            code=1,
+            message="error connecting to /tmp/stale (No such file)",
+        ),
+    )
+    expect(actual=service.reconcile(), expected=(entry,))
+    expect(actual=repository.read(), expected=(entry,))
+    monkeypatch.setattr(
+        target=core_module,
+        name="run",
+        value=_TmuxAnswer(code=1, message="can't find session: shared-live01"),
+    )
+    expect(actual=service.reconcile(), expected=())

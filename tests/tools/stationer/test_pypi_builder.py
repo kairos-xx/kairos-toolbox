@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
@@ -228,9 +229,18 @@ def test_cli_pypi_invokes_the_builder(
     project(root=tmp_path / "src")
     _ = manifest.write_text(
         data=(
-            '[project]\nname = "demo"\nversion = "1.2.3"\n'
-            'entrypoint = "app.py"\nidentifier = "dev.example.demo"\n'
-            'console = true\n[macos]\npython = "python3"\n'
+            dedent(
+                text="""\
+    [project]
+    name = "demo"
+    version = "1.2.3"
+    entrypoint = "app.py"
+    identifier = "dev.example.demo"
+    console = true
+    [macos]
+    python = "python3"
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -243,11 +253,7 @@ def test_cli_pypi_invokes_the_builder(
             """Accept the CLI's default construction."""
 
         @staticmethod
-        def build(
-            *,
-            project: object,
-            output: Path,
-        ) -> tuple[Path, ...]:
+        def build(*, project: object, output: Path) -> tuple[Path, ...]:
             """Record the output directory.
 
             Args:
@@ -280,4 +286,4 @@ def test_cli_pypi_invokes_the_builder(
         ),
     )
     expect(actual=status, expected=0)
-    expect(actual=calls, expected=[tmp_path / "dist" / "pypi"])
+    expect(actual=calls, expected=[tmp_path / "dist"])

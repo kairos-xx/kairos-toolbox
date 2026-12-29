@@ -7,6 +7,12 @@ inside an SSH-accessible QEMU guest. Each platform produces a bare frozen
 executable plus a native installer, SHA-256 digests for both, and a
 machine-readable `artifacts.json` manifest.
 
+The same native build request can explicitly select `--backend docker`,
+`--backend vm`, or `--backend portable`. `auto` retains platform-aware
+selection. The portable backend cross-builds the `.pyz` and embeds it in a
+small PE, ELF, or macOS application launcher; it is the implementation that
+is internal to Stationer.
+
 A second output format, `--format pyz`, builds one self-contained
 `<name>-<version>-<tag>.pyz` per platform/architecture/ABI cell: dependencies
 are resolved against the target's wheel platform on the host, so Windows,
@@ -59,6 +65,20 @@ checkout.
 | `console` | bool | `true` builds a console executable; `false` adds `--windowed`. |
 | `pyinstaller_args` | list | Extra PyInstaller arguments (e.g. `--collect-submodules`). |
 | `pip_args` | list | Extra arguments appended to the worker's `pip install`. |
+
+### `[hooks]` — optional backend lifecycle
+
+| Key | Description |
+| --- | --- |
+| `init_posix` | Project-relative shell script injected before packaging in Docker/POSIX VM builds and embedded as the portable launcher's pre-run hook. |
+| `end_posix` | Project-relative shell script injected after packaging in Docker/POSIX VM builds and embedded as the portable launcher's post-run hook. |
+| `init_powershell` | Project-relative PowerShell script injected before packaging in a Windows VM. |
+| `end_powershell` | Project-relative PowerShell script injected after packaging in a Windows VM. |
+
+Configured scripts must exist inside the project root. Docker and VM hooks
+execute inside the selected build environment and a non-zero exit fails the
+build. The portable backend embeds the POSIX pair as pre/post application
+hooks, so they execute beside the packaged `.pyz` and propagate their status.
 
 ### `[macos]` — required when building `macos`
 
@@ -147,6 +167,7 @@ python -m tools.stationer \
 | `--platform` | Repeatable `macos`/`linux`/`windows` selector; default builds all three. With `--format pyz` it narrows the archive matrix. |
 | `--arch` | `arm64`, `amd64`, `native` or `all`; narrows the macOS and remote builds and the pyz matrix. |
 | `--format` | `native` (default) builds the platform installers; `pyz` builds one `.pyz` per platform/architecture/ABI cell; `pypi` builds sdist+wheel for `local_dependencies` then the project ([details](#pypi-distributions)). |
+| `--backend` | Native execution backend: `auto` (default), `docker`, `vm`, or `portable`. Docker accepts Linux targets; VM requires the corresponding guest configuration; portable emits embedded launchers without Docker or a VM. |
 
 Build only some targets by repeating the option:
 
@@ -210,7 +231,7 @@ download Inno Setup and compile an injected `installer.iss` (silently
 installed under the job directory, removed with it), Linux workers run
 `dpkg-deb` against an injected `DEBIAN/control`, and macOS workers run
 `pkgbuild` — so `pyinstaller/` and `installer/` folders land under
-`<output>/<target>/<arch>/<abi>/<project>/`.
+`<output>/bin/<target>/<arch>/<abi>/tools/<project>/`.
 
 ### How a job runs
 
@@ -426,7 +447,7 @@ first. Upload the result
 with the stationer helper:
 
 ```bash
-python -m tools.stationer.upload build/pypi \
+python -m tools.stationer.upload build/bin/pypi \
   --repository-url https://test.pypi.org/legacy/   # optional
 ```
 
@@ -470,19 +491,39 @@ executable. Quoting goes through `ps_quote`; the guest bootstrap lives in
 
 ## Outputs and artifact manifest
 
-Output is grouped per platform under `{output}/{platform}/`. Every
-`BuildResult` records `platform`, `architecture`, `executable`, `installer`,
+Everything stationer writes lives under the output root (`build/`), laid
+out by `tools/stationer/layout.py`, the single owner of these paths:
+
+```
+build/
+  bin/<os>/<arch>/<abi>/<kind>/<name>/{pyinstaller,installer,pyz}/
+  bin/pypi/<kind>/<name>/            wheels and source distributions
+  lib/<kind>/<name>/<version>/       frozen, immutable release snapshot
+  .work/  .partition/                scratch, never part of a release
+  BUILD.md  SHA256SUMS  artifacts.json
+```
+
+`<kind>` is `tools` or `plugins`; `<abi>` is `glibc`, `musl` or `native`.
+`snapshot.write_snapshot` freezes one version into `lib/`: it copies that
+version's files from `bin/`, writes `SHA256SUMS.txt` and a filtered
+`artifacts.json`, and refuses to change a version that is already frozen
+unless forced. Report paths are relative to the output root, for example
+`bin/linux/amd64/glibc/tools/district/installer/district_1.0.1_amd64.deb`.
+Every `BuildResult records `platform`, `architecture`, `executable`, `installer`,
 `executable_sha256`, `installer_sha256`, and `duration_seconds`; all results
 are serialized to `{output}/artifacts.json` (sorted, indented JSON) for CI
 consumption.
 
 ## Python API
 
+- `Stationer.build(request=BuildRequest(...)) -> tuple[BuildResult, ...]` is
+  the stable uniform entrypoint. `Backend.AUTO`, `DOCKER`, `VM`, and
+  `PORTABLE` select execution without changing the request/result shape.
 - `ManifestLoader.load(*, manifest, project_root, platforms)` — parse and
   validate the manifest; injects `version_file` values, enforces
   platform-required tables, returns `BuildConfiguration`.
 - `ProjectConfig` — `root`, `name`, `version`, `entrypoint`, `identifier`,
-  `console`, `pyinstaller_args`, `pip_args`.
+  `console`, `pyinstaller_args`, `pip_args`, and validated `BuildHooks`.
 - `MacOSConfig` — `python`, `signing_identity | None`.
 - `LinuxConfig` — `docker_platform`, `docker_platforms`, `image`,
   `musl_image`, `maintainer`, `description`.

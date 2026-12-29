@@ -8,10 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from bowman.errors import AuthorizationError
-from district.bowman_api import (
-    DistrictBowman,
-    DistrictBowmanResult,
-)
+from district.bowman_api import DistrictBowman, DistrictBowmanResult
 
 from tests.tools.district.helpers import check, expect
 
@@ -43,11 +40,7 @@ def test_bowman_ping_uri_uses_existing_ipc(tmp_path: Path) -> None:
         condition=result.context.security.authenticated,
         reason="validated URIs must authenticate the context",
     )
-    request.assert_called_once_with(
-        home=tmp_path,
-        operation="ping",
-        values={},
-    )
+    request.assert_called_once_with(home=tmp_path, operation="ping", values={})
 
 
 def test_bowman_is_one_use(tmp_path: Path) -> None:
@@ -100,10 +93,5 @@ def test_bowman_ipc_values_passthrough(tmp_path: Path) -> None:
     expect(actual=result.response, expected="OK")
     expect(
         actual=request.call_args.kwargs["values"],
-        expected={
-            "pid": "42",
-            "data": "x",
-            "flag": "1",
-            "empty": "",
-        },
+        expected={"pid": "42", "data": "x", "flag": "1", "empty": ""},
     )

@@ -53,13 +53,7 @@ def test_immediate_exit_is_start_error() -> None:
     process.poll.return_value = 9
     process.returncode = 9
     with (
-        patch(
-            target="tools.conjure.process.Popen",
-            return_value=process,
-        ),
-        pytest.raises(
-            expected_exception=QemuStartError,
-            match="9",
-        ),
+        patch(target="tools.conjure.process.Popen", return_value=process),
+        pytest.raises(expected_exception=QemuStartError, match="9"),
     ):
         QemuProcess(config=_config()).start()

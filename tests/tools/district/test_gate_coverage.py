@@ -4,12 +4,7 @@
 from __future__ import annotations
 
 from asyncio import run as asyncio_run
-from ctypes import (
-    POINTER,
-    Structure,
-    c_size_t,
-    wintypes,
-)
+from ctypes import POINTER, Structure, c_size_t, wintypes
 from ctypes import cast as ctypes_cast
 from dataclasses import replace
 from io import StringIO
@@ -28,16 +23,8 @@ from district import startup as startup_module
 from district import tui as tui_module
 from district import web as web_module
 from district.cli import Cli, StatusRow
-from district.conpty import (
-    ConPtyClient,
-    ConPtyInfo,
-    ConPtyManager,
-)
-from district.core import (
-    District,
-    ExecResult,
-    SessionRepository,
-)
+from district.conpty import ConPtyClient, ConPtyInfo, ConPtyManager
+from district.core import District, ExecResult, SessionRepository
 from district.exposure import Exposure
 from district.hosts import RemoteHost
 from district.identity import ProcessIdentity
@@ -48,31 +35,15 @@ from district.installer import (
     ManifestData,
     Reporter,
 )
-from district.lifecycle import (
-    CommandLifecycle,
-    LifecycleInstaller,
-)
+from district.lifecycle import CommandLifecycle, LifecycleInstaller
 from district.models import SessionEntry
 from district.monitoring import SessionSnapshot
 from district.privacy import PrivacyPolicy
-from district.resources import (
-    ProcessResource,
-    ResourceSnapshot,
-)
-from district.runtime import (
-    Capabilities,
-    RuntimePlatform,
-)
-from district.startup import (
-    StartupState,
-    WebStartup,
-)
-from district.storage import (
-    Constants as StorageConstants,
-)
-from district.storage import (
-    DistrictDatabase,
-)
+from district.resources import ProcessResource, ResourceSnapshot
+from district.runtime import Capabilities, RuntimePlatform
+from district.startup import StartupState, WebStartup
+from district.storage import Constants as StorageConstants
+from district.storage import DistrictDatabase
 from district.tui import DashboardRow, WatchTui
 from district.web import JsonValue, WebDashboard
 from fastapi.testclient import TestClient
@@ -334,13 +305,14 @@ def test_cli_value_and_remote_helpers(tmp_path: Path) -> None:
         host=host,
         payload={"error": {"why": "no"}},
     )
-    expect(actual=rows[0]["state"], expected="UNREACHABLE")
+    rows_0: StatusRow = rows[0]
+    expect(actual=rows_0["state"], expected="UNREACHABLE")
     rows = Cli.remote_payload_rows(
         host=host,
         payload={"sessions": [{"id": "abc", "bad": [1]}, "skip"]},
     )
-    expect(actual=rows[0]["host"], expected="remote")
-    expect(actual="bad" in rows[0], expected=False)
+    expect(actual=rows_0["host"], expected="remote")
+    expect(actual="bad" in rows_0, expected=False)
     expect(
         actual=Cli.web_options(args=("--no-browser",)),
         expected=("127.0.0.1", 8765, False, Exposure()),
@@ -467,10 +439,7 @@ def test_installer_component_helpers(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    layout: Layout = _layout(
-        home=tmp_path,
-        source_root=Constants.source_root,
-    )
+    layout: Layout = _layout(home=tmp_path, source_root=Constants.source_root)
     found: dict[str, str | None] = {"tmux": "/bin/tmux"}
 
     def fake_which(*, cmd: str) -> str | None:
@@ -644,10 +613,7 @@ def test_installer_public_status_and_selection(
         actual=installer_module.csv(value=" a ,, b "),
         expected=frozenset({"a", "b"}),
     )
-    expect(
-        actual=installer_module.csv(value=None),
-        expected=frozenset[str](),
-    )
+    expect(actual=installer_module.csv(value=None), expected=frozenset[str]())
     expect(actual=installer.status(layout=layout), expected=0)
     layout.launcher.parent.mkdir(parents=True, exist_ok=True)
     layout.launcher.write_text(data="foreign")
@@ -721,11 +687,7 @@ def test_startup_all_platform_branches(
         """
         return "/bin/systemctl" if cmd == "systemctl" else None
 
-    monkeypatch.setattr(
-        target=startup_module,
-        name="which",
-        value=fake_which,
-    )
+    monkeypatch.setattr(target=startup_module, name="which", value=fake_which)
     for os_name in ("macos", "linux", "windows", "other"):
         startup: WebStartup = WebStartup(home=tmp_path / os_name)
         startup.runtime = _runtime(os_name=os_name)
@@ -1077,6 +1039,14 @@ def test_lifecycle_and_tui_deep_paths(
         value=staticmethod(fake_key),
     )
     expect(actual=dashboard.run(), expected=0)
+    expect(
+        actual=output.values.count(WatchTui.alternate_screen_enter),
+        expected=1,
+    )
+    expect(
+        actual=output.values.count(WatchTui.alternate_screen_exit),
+        expected=1,
+    )
 
 
 def test_websocket_and_consumer_lifecycle(tmp_path: Path) -> None:
@@ -1095,10 +1065,7 @@ def test_websocket_and_consumer_lifecycle(tmp_path: Path) -> None:
         client.websocket_connect(url="/ws") as websocket,
     ):
         payload: str = websocket.receive_text()
-        check(
-            condition='"sessions"' in payload,
-            reason="websocket payload",
-        )
+        check(condition='"sessions"' in payload, reason="websocket payload")
     expect(actual=dashboard.consumers, expected=0)
 
 
@@ -1113,10 +1080,7 @@ def test_installer_wizard_branches(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    layout: Layout = _layout(
-        home=tmp_path,
-        source_root=Constants.source_root,
-    )
+    layout: Layout = _layout(home=tmp_path, source_root=Constants.source_root)
     components: tuple[Component, ...] = installer_module.components(
         layout=layout,
     )
@@ -1485,10 +1449,7 @@ def test_cli_exec_managed_and_cleanup() -> None:
     expect(actual=cli.exec(args=("echo",), session_id=None), expected=3)
     expect(actual=cli.cleanup(args=("--cleanup",)), expected=2)
     expect(actual=cli.cleanup(args=("--cleanup", "abc123")), expected=0)
-    expect(
-        actual=cli.managed(args=("--id",), session_id="abc123"),
-        expected=0,
-    )
+    expect(actual=cli.managed(args=("--id",), session_id="abc123"), expected=0)
     expect(
         actual=cli.managed(args=("--status",), session_id="abc123"),
         expected=0,
@@ -1556,44 +1517,30 @@ def test_cli_session_name_enter(
     expect(actual=cli.run(arguments=("--session-name", "dv-1")), expected=7)
     expect(actual=service.attached, expected=["def456"])
     expect(
-        actual=cli.run(
-            arguments=("--session-name", "dv-1", "--exec", "echo"),
-        ),
+        actual=cli.run(arguments=("--session-name", "dv-1", "--exec", "echo")),
         expected=3,
     )
     expect(
-        actual=cli.run(
-            arguments=("--session-name", "dv-1", "--send", "hi"),
-        ),
+        actual=cli.run(arguments=("--session-name", "dv-1", "--send", "hi")),
         expected=0,
     )
-    expect(
-        actual=service.sent,
-        expected=[("def456", "hi", ("Enter",))],
-    )
+    expect(actual=service.sent, expected=[("def456", "hi", ("Enter",))])
     expect(
         actual=cli.run(
             arguments=("--session-name", "dv-1", "--send-key", "C-c"),
         ),
         expected=0,
     )
+    expect(actual=service.sent[-1], expected=("def456", "", ("C-c",)))
     expect(
-        actual=service.sent[-1],
-        expected=("def456", "", ("C-c",)),
-    )
-    expect(
-        actual=cli.run(
-            arguments=("--session-name", "dv-1", "--kill"),
-        ),
+        actual=cli.run(arguments=("--session-name", "dv-1", "--kill")),
         expected=0,
     )
     expect(actual=service.killed, expected=["def456"])
     expect(actual=cli.run(arguments=("--session-name", "cs-1")), expected=7)
     expect(actual=service.attached[-1], expected="fff000")
     expect(
-        actual=cli.run(
-            arguments=("--session-name", "dv-1", "--bogus"),
-        ),
+        actual=cli.run(arguments=("--session-name", "dv-1", "--bogus")),
         expected=2,
     )
     expect(actual=cli.session_by_name(args=()), expected=2)
@@ -1623,11 +1570,7 @@ def test_cli_session_name_get_inside(
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
     monkeypatch.setenv(name="DISTRICT_SESSION_ID", value="abc123")
     printed: StringIO = StringIO()
-    monkeypatch.setattr(
-        target=cli_module,
-        name="stdout",
-        value=printed,
-    )
+    monkeypatch.setattr(target=cli_module, name="stdout", value=printed)
     service: _NamedService = _named_service()
     cli: Cli = Cli(service=cast(typ="District", val=service))
     expect(actual=cli.run(arguments=("--session-name",)), expected=0)
@@ -1673,10 +1616,7 @@ def test_installer_uri_handler_and_hooks(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    layout: Layout = _layout(
-        home=tmp_path,
-        source_root=Constants.source_root,
-    )
+    layout: Layout = _layout(home=tmp_path, source_root=Constants.source_root)
     calls: list[tuple[str, ...]] = []
 
     def fake_run(
@@ -1725,6 +1665,14 @@ def test_installer_uri_handler_and_hooks(
         expected=False,
     )
     check(condition=bool(calls), reason="URI handler subprocesses")
+    check(
+        condition=any(
+            "CFBundleIdentifier" in argument
+            for call in calls
+            for argument in call
+        ),
+        reason="macOS handler must have a resolvable bundle identifier",
+    )
     for install, installed, remove in (
         (
             installer_module.install_claude,
@@ -1785,9 +1733,7 @@ def test_core_tmux_creation_and_live_names(
         name="capture",
         value=staticmethod(_capture_identity),
     )
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     monkeypatch.setattr(target=service, name="reconcile", value=lambda: ())
 
     def fake_new_id(*, entries: tuple[SessionEntry, ...]) -> str:
@@ -1817,11 +1763,7 @@ def test_core_tmux_creation_and_live_names(
         return 123
 
     monkeypatch.setattr(target=service, name="new_id", value=fake_new_id)
-    monkeypatch.setattr(
-        target=service,
-        name="pane_pid",
-        value=fake_pane_pid,
-    )
+    monkeypatch.setattr(target=service, name="pane_pid", value=fake_pane_pid)
 
     def fake_run(
         *,
@@ -2306,15 +2248,15 @@ def test_cli_render_and_router_branches(tmp_path: Path) -> None:
         tmp_path: Scratch directory.
 
     """
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     entry: SessionEntry = SessionEntry(
         id="abc123",
         command="district abc123",
         session="s",
         agent="claude",
         cwd=str(object=tmp_path),
+        backend="hook",
+        agent_state="EXECUTING",
     )
     service.repository.add(entry=entry)
     cli: Cli = Cli(service=service)
@@ -2361,10 +2303,7 @@ def test_cli_render_and_router_branches(tmp_path: Path) -> None:
         actual=cli.early_control(args=("--nothing",), home=tmp_path),
         expected=None,
     )
-    expect(
-        actual=cli.early(args=("--nothing",), home=tmp_path),
-        expected=None,
-    )
+    expect(actual=cli.early(args=("--nothing",), home=tmp_path), expected=None)
 
     class _Dashboard:
         """Provide web-info behavior."""
@@ -2479,10 +2418,7 @@ def test_installer_windows_and_python_resolution(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    layout: Layout = _layout(
-        home=tmp_path,
-        source_root=Constants.source_root,
-    )
+    layout: Layout = _layout(home=tmp_path, source_root=Constants.source_root)
     monkeypatch.setattr(
         target=installer_module,
         name="system",
@@ -2526,11 +2462,7 @@ def test_installer_windows_and_python_resolution(
         del kwargs
         return CompletedProcess(args=(), returncode=0, stdout="", stderr="")
 
-    monkeypatch.setattr(
-        target=installer_module,
-        name="run",
-        value=ok_run,
-    )
+    monkeypatch.setattr(target=installer_module, name="run", value=ok_run)
     expect(actual=installer.resolve_python(), expected=str(object=candidate))
 
 
@@ -3086,6 +3018,8 @@ def test_web_remaining_payload_kill_and_stale_server(
         command="district abc123",
         session="s",
         cwd=str(object=tmp_path),
+        backend="hook",
+        agent_state="EXECUTING",
     )
     repository.add(entry=entry)
     dashboard: WebDashboard = WebDashboard(service=service, home=tmp_path)
@@ -3286,10 +3220,7 @@ def test_installer_copy_mode_launcher(tmp_path: Path) -> None:
         reason="sources copied",
     )
     installer_module.remove_launcher(layout=layout)
-    expect(
-        actual=(layout.lib_dir / "district").exists(),
-        expected=False,
-    )
+    expect(actual=(layout.lib_dir / "district").exists(), expected=False)
 
 
 def test_conpty_spawn_success_with_fake_kernel(
@@ -3432,9 +3363,7 @@ def test_conpty_spawn_success_with_fake_kernel(
             self.DeleteProcThreadAttributeList: _Function = _Function(
                 callback=_zero,
             )
-            self.ClosePseudoConsole: _Function = _Function(
-                callback=_zero,
-            )
+            self.ClosePseudoConsole: _Function = _Function(callback=_zero)
             self.CreateProcessW: _Function = _Function(callback=create_process)
 
     kernel: _Kernel = _Kernel()

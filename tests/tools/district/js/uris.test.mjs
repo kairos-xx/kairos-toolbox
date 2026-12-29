@@ -59,6 +59,28 @@ const catalog = [{
 	danger: "safe",
 	params: []
 }, {
+	name: "view",
+	title: "View a district",
+	summary: "Open one district read-only.",
+	group: "observe",
+	danger: "safe",
+	params: [param("session", "District", {
+		kind: "session",
+		required: true
+	})]
+}, {
+	name: "exec",
+	title: "Run a command",
+	summary: "Run one command in a district.",
+	group: "act",
+	danger: "change",
+	params: [param("session", "District", {
+		kind: "session",
+		required: true
+	}), param("command", "Command", {
+		required: true
+	})]
+}, {
 	name: "kill",
 	title: "Stop a district",
 	summary: "End a district.",
@@ -81,12 +103,12 @@ const make = (items, overrides = {}) => {
 	/** @type {string[]} */
 	const copies = [];
 	const api = {
-		get: async (/** @type {string} */ path) => path === "/api/commands" ? {
+		get: async ( /** @type {string} */ path) => path === "/api/commands" ? {
 			commands: catalog
 		} : {
 			items
 		},
-		post: async (/** @type {string} */ path, /** @type {object} */ body) => {
+		post: async ( /** @type {string} */ path, /** @type {object} */ body) => {
 			posts.push({
 				path,
 				body
@@ -106,7 +128,7 @@ const make = (items, overrides = {}) => {
 		...overrides
 	};
 	const root = document.createElement("section");
-	const screen = new UriScreen(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), /** @type {any} */ (api), () => now, async text => {
+	const screen = new UriScreen( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), /** @type {any} */ (api), () => now, async text => {
 		copies.push(text);
 		return true;
 	});
@@ -130,7 +152,7 @@ const settle = () => new Promise(resolve => {
  * @param {string} label The button's text.
  * @returns {import("./sandbox-dom.mjs").FakeElement|undefined} The button.
  */
-const button = (scope, label) => scope.querySelectorAll("button").find(candidate => candidate.textContent === label);
+const button = (scope, label) => scope.querySelectorAll("button").find(candidate => candidate.textContent === label || candidate.getAttribute("aria-label") === label);
 test("each ticket shows what it does, whether it still works, and for how long", async () => {
 	const {
 		screen,
@@ -164,7 +186,7 @@ test("an empty list invites the first URI instead of showing nothing", async () 
 		root
 	} = make([]);
 	await screen.refresh(true);
-	assert.equal(root.querySelector(".uri-none")?.textContent, "No URIs yet. Create one to share a one-tap action.");
+	assert.equal(root.querySelector(".uri-none")?.textContent, "No shares yet.");
 });
 test("only an active ticket can be run or revoked", async () => {
 	const {
@@ -206,7 +228,7 @@ test("when the browser will not copy, the whole URI is shown to select by hand",
 	const {
 		root
 	} = make([ticket({})]);
-	const refusing = new UriScreen(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), /** @type {any} */ ({
+	const refusing = new UriScreen( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), /** @type {any} */ ({
 		get: async () => ({
 			items: [ticket({})]
 		}),
@@ -261,19 +283,19 @@ test("creating a URI asks for the command's input, its lifetime, and sends them"
 		posts
 	} = make([]);
 	await screen.refresh(true);
-	button(root, "New URI")?.dispatchEvent(new Event("click"));
+	button(root, "Create Arrow")?.dispatchEvent(new Event("click"));
 	await settle();
 	const sheet = root.querySelector(".sheet");
 	assert.ok(sheet !== null);
 	const command = sheet.querySelector(".u-command");
 	assert.ok(command !== null);
-	assert.deepEqual(command.querySelectorAll("option").map(option => option.textContent), ["Health check", "Stop a district"]);
+	assert.deepEqual(command.querySelectorAll("option").map(option => option.textContent), ["Health check", "View a district", "Run a command", "Stop a district"]);
 	command.value = "health";
 	command.dispatchEvent(new Event("change"));
 	const ttl = sheet.querySelector(".u-ttl");
 	assert.ok(ttl !== null);
 	ttl.value = "3600";
-	button(sheet, "Create URI")?.dispatchEvent(new Event("click"));
+	button(sheet, "Create share link")?.dispatchEvent(new Event("click"));
 	await settle();
 	assert.deepEqual(posts[0], {
 		path: "/api/uris",
@@ -285,6 +307,25 @@ test("creating a URI asks for the command's input, its lifetime, and sends them"
 		}
 	});
 	assert.equal(sheet.getAttribute("open"), null);
+	assert.equal(root.querySelector(".uri-issued-title")?.textContent, "Share ready");
+	assert.equal(root.querySelector(".uri-issued")?.querySelector(".uri-full")?.textContent, ticket({}).uri);
+});
+test("creating from a shell chooses a compatible purpose and preselects that shell", async () => {
+	const {
+		screen,
+		root
+	} = make([]);
+	screen.lakes = [{
+		id: "shell-a",
+		agent: "joaolopes",
+		cwd: "/workspace",
+		command: "zsh"
+	}];
+	await screen.create("shell-a");
+	const sheet = root.querySelector(".sheet");
+	assert.ok(sheet !== null);
+	assert.equal(sheet.querySelector(".u-command")?.value, "view");
+	assert.equal(sheet.querySelector(".u-params")?.querySelector("select")?.value, "shell-a");
 });
 test("a URI for a destructive command is only made after an explicit tick", async () => {
 	const {
@@ -293,7 +334,7 @@ test("a URI for a destructive command is only made after an explicit tick", asyn
 		posts
 	} = make([]);
 	await screen.refresh(true);
-	button(root, "New URI")?.dispatchEvent(new Event("click"));
+	button(root, "Create Arrow")?.dispatchEvent(new Event("click"));
 	await settle();
 	const sheet = root.querySelector(".sheet");
 	assert.ok(sheet !== null);
@@ -304,7 +345,7 @@ test("a URI for a destructive command is only made after an explicit tick", asyn
 	const confirm = sheet.querySelector(".u-confirm");
 	assert.ok(confirm !== null);
 	assert.equal(confirm.hidden, false);
-	button(sheet, "Create URI")?.dispatchEvent(new Event("click"));
+	button(sheet, "Create share link")?.dispatchEvent(new Event("click"));
 	await settle();
 	assert.deepEqual(posts, []);
 	assert.equal(sheet.querySelector(".sheet-error")?.textContent, "District is required.");
@@ -316,13 +357,13 @@ test("a pasted URI is redeemed and its result shown", async () => {
 		posts
 	} = make([]);
 	await screen.refresh(true);
-	button(root, "Paste a URI")?.dispatchEvent(new Event("click"));
+	button(root, "Open Arrow")?.dispatchEvent(new Event("click"));
 	const sheet = root.querySelector(".sheet");
 	assert.ok(sheet !== null);
 	const paste = sheet.querySelector(".u-paste");
 	assert.ok(paste !== null);
 	paste.value = "  district://request/v1/x.y  ";
-	button(sheet, "Redeem")?.dispatchEvent(new Event("click"));
+	button(sheet, "Open link")?.dispatchEvent(new Event("click"));
 	await settle();
 	assert.deepEqual(posts[0], {
 		path: "/api/uris/redeem",
@@ -331,6 +372,59 @@ test("a pasted URI is redeemed and its result shown", async () => {
 		}
 	});
 	assert.equal(root.querySelector(".uri-result")?.querySelector(".w-notice")?.textContent, "fine");
+});
+test("sharing falls back to copying the same signed URI", async () => {
+	const {
+		screen,
+		root,
+		copies
+	} = make([ticket({})]);
+	await screen.refresh(true);
+	const share = button(root, "Share");
+	share?.dispatchEvent(new Event("click"));
+	await settle();
+	assert.deepEqual(copies, [ticket({}).uri]);
+	assert.equal(share?.textContent, "Copied");
+});
+test("a QR uses the matrix returned for that exact URI", async () => {
+	const item = ticket({});
+	const {
+		screen,
+		root
+	} = make([item], {
+		get: async ( /** @type {string} */ path) => path.endsWith("/qr") ? {
+			uri: item.uri,
+			target: "https://district.test/view",
+			size: 2,
+			modules: [
+				[true, false],
+				[false, true]
+			]
+		} : {
+			items: [item]
+		}
+	});
+	await screen.refresh(true);
+	button(root, "QR")?.dispatchEvent(new Event("click"));
+	await settle();
+	assert.equal(root.querySelector(".uri-qr")?.querySelector("svg")?.getAttribute("aria-label"), "Bowman URI QR code");
+	assert.match(root.querySelector(".uri-qr")?.querySelector("path")?.getAttribute("d") ?? "", /M4 4h1v1h-1z/u);
+});
+test("a view result identifies the browser-only console destination", () => {
+	assert.equal(UriScreen.destination({
+		command: "view",
+		title: "View a district",
+		ok: true,
+		widgets: [{
+			type: "facts",
+			items: [{
+				label: "Open view",
+				value: "shell-a",
+				tone: "",
+				href: "/console?session=shell-a&readonly=1"
+			}]
+		}]
+	}), "/console?session=shell-a&readonly=1");
 });
 test("watching the screen refreshes at most every few seconds", async () => {
 	let reads = 0;

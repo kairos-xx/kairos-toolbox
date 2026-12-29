@@ -385,6 +385,16 @@ test("a transcript reads like a terminal: prompt, output, then how it ended", ()
 		exit_code: null
 	})), /exit \?/u);
 });
+test("a canonical command-output line maps to its ANSI terminal row", () => {
+	const entries = [entry(), entry({
+		command_id: "second",
+		command: "printf three",
+		output: "one\ntwo\nthree\n"
+	})];
+	assert.equal(Transcript.line(entries, "second", 2), Transcript.entry(entries[0] ?? entry()).split("\n").length + 4);
+	assert.equal(Transcript.line(entries, "missing", 1), null);
+	assert.equal(Transcript.line(entries, "second", 4), null);
+});
 test("a transcript keeps a command from restyling the screen and shortens long ones", () => {
 	assert.equal(Transcript.clean("a\x1b[31mb\x07c\td\ne"), "a[31mbc\td\ne", "escape and bell are removed, tab and newline kept");
 	const long = Transcript.entry(entry({
@@ -442,7 +452,8 @@ test("a shell is a stream unless it is a tmux pane, and only tmux panes take inp
 		command: "",
 		cwd: "",
 		backend,
-		surface: "vscode"
+		surface: "vscode",
+		clients: 0
 	});
 	assert.equal(Console.streams(shell("hook")), true);
 	assert.equal(Console.streams(shell("tmux")), false);
@@ -458,7 +469,13 @@ test("a shell is a stream unless it is a tmux pane, and only tmux panes take inp
 	}), "");
 	assert.equal(Console.note(shell("tmux"), "s", 3, undefined), "No output yet.");
 	assert.equal(Console.note(undefined, "s", 0, undefined), "Connecting to the shell list…");
-	assert.equal(Console.note(undefined, "s", 3, undefined), "This shell has ended.");
+	assert.equal(Console.note(undefined, "s", 3, undefined), "Loading this shell's history…");
+	assert.equal(Console.note(undefined, "s", 3, {
+		text: ""
+	}), "This shell has ended. No command history was recorded.");
+	assert.equal(Console.note(undefined, "s", 3, {
+		text: "$ ls"
+	}), "");
 	assert.equal(Console.note(undefined, "", 3, undefined), "No shell open. Tap + to choose one.");
 	assert.doesNotMatch(Console.readOnlyNote(true), /persist_output/u);
 	assert.doesNotMatch(Console.readOnlyNote(undefined), /persist_output/u);
@@ -483,7 +500,7 @@ const installGlobal = (name, value) => {
  */
 const consoleDom = () => {
 	document.body.replaceChildren();
-	const ids = ["screen", "notice", "latest", "link", "link-label", "zoom", "empty", "line", "keys", "add", "picker-close", "picker", "picker-list", "tabs", "text"];
+	const ids = ["screen", "notice", "latest", "link", "link-label", "zoom", "empty", "line", "keys", "dock", "keypad", "keys-toggle", "active-label", "active-context", "console-uri", "add", "picker-close", "picker", "picker-list", "tabs", "text", "kill-confirm", "kill-message", "kill-no", "kill-yes"];
 	/** @type {Record<string, FakeElement>} */
 	const nodes = {};
 	ids.forEach(id => {
@@ -697,9 +714,10 @@ test("console sizing, mode, activation, and close update visible state", () => {
 	assert.match(screen.style.fontSize, /px$/u);
 	page.toggle();
 	assert.equal(page.mode, "read");
-	assert.equal(zoom.textContent, "Read");
+	assert.equal(zoom.textContent, "Fit");
+	assert.equal(zoom.getAttribute("aria-label"), "Showing a readable size. Switch to fit whole lines.");
 	page.resize();
-	assert.deepEqual(heightProperty, ["--primary-app-height", "720px"]);
+	assert.deepEqual(heightProperty, ["--dynamic-console-height", "720px"]);
 	page.toEnd = () => {
 		page.ended = true;
 	};
@@ -717,12 +735,41 @@ test("console rendering builds tabs and output for live and streamed shells", ()
 	const tabs = consoleNode(nodes, "tabs");
 	const empty = consoleNode(nodes, "empty");
 	const page = Object.create(Console.prototype);
-	const tmux = {id: "tmux", agent: "shell", state: "ACTIVE", output: "hello", command: "", cwd: "/tmp", backend: "tmux", surface: "vscode"};
-	const hook = {id: "hook", agent: "agent", state: "ACTIVE", output: "", command: "run", cwd: "/work", backend: "hook", surface: "vscode"};
+	const tmux = {
+		id: "tmux",
+		agent: "shell",
+		state: "ACTIVE",
+		output: "hello",
+		command: "",
+		cwd: "/tmp",
+		backend: "tmux",
+		surface: "vscode",
+		clients: 3
+	};
+	const hook = {
+		id: "hook",
+		agent: "agent",
+		state: "ACTIVE",
+		output: "",
+		command: "run",
+		cwd: "/work",
+		backend: "hook",
+		surface: "vscode",
+		clients: 0
+	};
 	page.ids = ["tmux", "hook", "gone"];
 	page.active = "tmux";
-	page.shells = new Map([["tmux", tmux], ["hook", hook]]);
-	page.transcripts = new Map([["hook", {signature: "sig", text: "$ run\nok", saved: true}]]);
+	page.shells = new Map([
+		["tmux", tmux],
+		["hook", hook]
+	]);
+	page.transcripts = new Map([
+		["hook", {
+			signature: "sig",
+			text: "$ run\nok",
+			saved: true
+		}]
+	]);
 	page.signature = "";
 	page.screen = screen;
 	page.stale = true;
@@ -744,8 +791,16 @@ test("console rendering builds tabs and output for live and streamed shells", ()
 	assert.equal(tabs.children.length, 3);
 	assert.equal(screen.textContent, "hello");
 	assert.equal(empty.hidden, true);
+	assert.equal(consoleNode(nodes, "active-label").textContent, "shell");
+	assert.match(consoleNode(nodes, "active-context").textContent, /active/u);
+	assert.match(consoleNode(nodes, "active-context").textContent, /3 connected/u);
+	assert.equal(consoleNode(nodes, "console-uri").href, "/#/shares?session=tmux");
+	Console.toggleKeys(true);
+	assert.equal(consoleNode(nodes, "keypad").hidden, false);
+	assert.equal(consoleNode(nodes, "keys-toggle").getAttribute("aria-expanded"), "true");
 	const selected = page.tab("tmux", tmux);
 	assert.equal(selected.children.length, 2);
+	assert.equal(selected.children[0].children[3].textContent, "3 here");
 	const missing = page.tab("gone", undefined);
 	assert.equal(missing.dataset.state, "MISSING");
 	page.active = "hook";
@@ -758,6 +813,6 @@ test("console rendering builds tabs and output for live and streamed shells", ()
 	page.active = "tmux";
 	page.dock();
 	assert.equal(consoleNode(nodes, "notice").textContent, "");
-	page.signature = JSON.stringify([page.active, page.ids.map(/** @param {string} id Shell identifier. */ id => [id, page.shells.get(id)?.state ?? "MISSING", page.shells.get(id)?.agent ?? ""])]);
+	page.signature = JSON.stringify([page.active, page.ids.map( /** @param {string} id Shell identifier. */ id => [id, page.shells.get(id)?.state ?? "MISSING", page.shells.get(id)?.agent ?? "", page.shells.get(id)?.clients ?? 0])]);
 	page.tabs();
 });

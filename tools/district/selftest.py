@@ -12,8 +12,9 @@ from sys import stderr, stdout, version_info
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, Final
 
+from mcp.tools.district.registration import McpRegistration
+
 from .daemon import DistrictDaemon
-from .mcp_registration import McpRegistration
 from .product import Product, state_directory
 from .runtime import RuntimePlatform
 from .storage import DistrictDatabase
@@ -88,11 +89,7 @@ class SelfTest:
             "passed": len(checks) - failed,
             "failed": failed,
             "checks": [
-                {
-                    "name": check.name,
-                    "ok": check.ok,
-                    "detail": check.detail,
-                }
+                {"name": check.name, "ok": check.ok, "detail": check.detail}
                 for check in checks
             ],
         }

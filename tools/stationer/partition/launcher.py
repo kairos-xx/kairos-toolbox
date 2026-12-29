@@ -17,6 +17,7 @@ from sys import argv as sys_argv
 from sys import executable as sys_executable
 from sys import platform as sys_platform
 from tempfile import gettempdir
+from textwrap import dedent
 from time import monotonic, sleep
 from typing import (
     TYPE_CHECKING,
@@ -111,10 +112,7 @@ def _requires(catalog: Catalog) -> dict[str, tuple[str, ...]]:
     """
     return {
         name: tuple(
-            cast(
-                typ="list[str]",
-                val=recipe["metadata"].get("requires", []),
-            ),
+            cast(typ="list[str]", val=recipe["metadata"].get("requires", [])),
         )
         for name, recipe in catalog["components"].items()
     }
@@ -182,7 +180,7 @@ class _PosixUid(Protocol):
         ...
 
 
-def _cache_owner() -> str:
+def owner_tag() -> str:
     """Tag one cache writer so fallback roots stay per-owner.
 
     POSIX identifies writers by real user identifier, which is what
@@ -197,18 +195,13 @@ def _cache_owner() -> str:
     if sys_platform == "win32":
         return (
             "h"
-            + sha256(
-                data=str(object=Path.home()).encode(),
-            ).hexdigest()[:16]
+            + sha256(data=str(object=Path.home()).encode()).hexdigest()[:16]
         )
-    module: _PosixUid = cast(
-        typ="_PosixUid",
-        val=import_module(name="os"),
-    )
+    module: _PosixUid = cast(typ="_PosixUid", val=import_module(name="os"))
     return f"u{module.getuid()}"
 
 
-def _usable_cache_root(root: Path) -> bool:
+def usable_cache_root(root: Path) -> bool:
     """Whether ``root`` can host the catalog lock file for this process.
 
     A candidate qualifies only when it is not a symlink, the process
@@ -254,7 +247,7 @@ def _cache_candidates(base: Path, identity: str) -> tuple[Path, ...]:
         Deterministic candidate roots, most desirable first.
 
     """
-    owner: str = _cache_owner()
+    owner: str = owner_tag()
     return (
         base / identity,
         base / f"{identity}.{owner}",
@@ -281,7 +274,7 @@ def _select_cache_root(base: Path, identity: str) -> Path:
         identity=identity,
     )
     for candidate in candidates:
-        if _usable_cache_root(root=candidate):
+        if usable_cache_root(root=candidate):
             return candidate
     msg: str = (
         "No writable runtime cache for catalog "
@@ -882,10 +875,14 @@ def main(
         elif tool in {"--help", "-h"}:
             _write(
                 text=(
-                    "usage: tools.py TOOL [ARGS...]\nOffline partitioned"
-                    " filesystem launcher.\nlist-tools | --verify |"
-                    " --verify-deep | --version\nCache: KAIROS_TOOLS_CACHE or"
-                    " XDG_CACHE_HOME/kairos-tools\n"
+                    dedent(
+                        text="""\
+    usage: tools.py TOOL [ARGS...]
+    Offline partitioned filesystem launcher.
+    list-tools | --verify | --verify-deep | --version
+    Cache: KAIROS_TOOLS_CACHE or XDG_CACHE_HOME/kairos-tools
+    """,
+                    )
                 ),
             )
         elif tool in {"--apply-update", "--rollback"}:

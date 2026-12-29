@@ -77,8 +77,8 @@ the project, all from staged copies:
 ```bash
 python -m tools.stationer --project tools/district \
   --manifest tools/district/templates/stationer.toml \
-  --format pypi --output build/pypi
-python -m tools.stationer.upload build/pypi
+  --format pypi --output build
+python -m tools.stationer.upload build/bin/pypi
 ```
 
 `stationer --publish` also synchronizes a `wiki/` directory at the

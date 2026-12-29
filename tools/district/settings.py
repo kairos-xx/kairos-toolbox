@@ -7,6 +7,8 @@ from dataclasses import asdict
 from os import environ
 from typing import TYPE_CHECKING, Final
 
+from .authorization_policy import AuthorizationPolicy
+from .idle_policy import IdlePolicy
 from .installer import Layout, manifest_layout, read_manifest
 from .privacy import PrivacyPolicy
 from .product import Product, state_directory
@@ -110,6 +112,8 @@ def settings_document(*, home: Path) -> Section:
     """
     directory: Path = state_directory(home=home)
     policy: PrivacyPolicy = PrivacyPolicy.load(home=home)
+    idle: IdlePolicy = IdlePolicy.load(home=home)
+    authorization: AuthorizationPolicy = AuthorizationPolicy.load(home=home)
     privacy: Section = {
         **asdict(obj=policy),
         "redact_patterns": list(policy.redact_patterns),
@@ -121,6 +125,18 @@ def settings_document(*, home: Path) -> Section:
         "install": _install_section(home=home),
         "updates": _updates_section(home=home),
         "privacy": privacy,
+        "idle_cleanup": {
+            **asdict(obj=idle),
+            "config_file": str(object=directory / IdlePolicy.config_name),
+        },
+        "authorization": {
+            "require_second_factor_for": list(
+                authorization.require_second_factor_for,
+            ),
+            "config_file": str(
+                object=directory / AuthorizationPolicy.config_name,
+            ),
+        },
         "paths": {
             "state_directory": str(object=directory),
             "database": str(object=directory / Product.database_name),

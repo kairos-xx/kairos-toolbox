@@ -20,11 +20,7 @@ from tools.stationer.conjure import (
     RemoteSpec,
     RemoteStep,
 )
-from tools.stationer.remote_server import (
-    JobHandler,
-    JobServer,
-    JobState,
-)
+from tools.stationer.remote_server import JobHandler, JobServer, JobState
 
 from .helpers import check, expect, present
 
@@ -264,10 +260,7 @@ def test_progress_is_authenticated_and_forwarded(tmp_path: Path) -> None:
     state: JobState = job_state(tmp_path=tmp_path)
     with serving(state=state) as base:
         url: str = f"{base}/v1/progress"
-        expect(
-            actual=call(url=url, method="POST", data=b"x")[0],
-            expected=401,
-        )
+        expect(actual=call(url=url, method="POST", data=b"x")[0], expected=401)
         expect(
             actual=call(
                 url=url,

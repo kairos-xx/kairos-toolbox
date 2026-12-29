@@ -1,0 +1,15 @@
+{
+  "schema": "lorybird-provision/v1",
+  "target": "macos-arm64",
+  "profile": "dev",
+  "versions": {
+    "python": null,
+    "uv": null,
+    "node": null,
+    "npm": null
+  },
+  "artifacts": [
+    {"kind": "wheels", "file": "wheels.tar", "source": "https://pypi.org/", "sha256": null, "bytes": null, "expanded_bytes": null, "license": null, "license_reviewed": false},
+    {"kind": "node", "file": "node-darwin-arm64.tar.gz", "source": "https://nodejs.org/en/download", "sha256": null, "bytes": null, "expanded_bytes": null, "license": null, "license_reviewed": false}
+  ]
+}

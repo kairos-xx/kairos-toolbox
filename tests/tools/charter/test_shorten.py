@@ -31,11 +31,7 @@ def test_shorten_url_posts_the_target(
     answers: Answers = Answers(
         answers=[dumps(obj={"short_url": "https://shrtr.top/x"}).encode()],
     )
-    monkeypatch.setattr(
-        target=shorten,
-        name="http_request",
-        value=answers,
-    )
+    monkeypatch.setattr(target=shorten, name="http_request", value=answers)
     expect(
         actual=shorten_url(
             url="https://long",
@@ -90,11 +86,7 @@ def test_the_configured_shortener_is_used(
     answers: Answers = Answers(
         answers=[dumps(obj={"short_url": "https://s.example/x"}).encode()],
     )
-    monkeypatch.setattr(
-        target=shorten,
-        name="http_request",
-        value=answers,
-    )
+    monkeypatch.setattr(target=shorten, name="http_request", value=answers)
     _ = shorten_url(
         url="https://long",
         settings=Settings(shortener="https://s.example/api"),

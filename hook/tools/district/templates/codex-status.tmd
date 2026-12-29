@@ -1,0 +1,10 @@
+{
+  "SessionStart": "District: preparing session QR",
+  "UserPromptSubmit": "District: recording prompt activity",
+  "PreToolUse": "District: preparing shell attribution",
+  "PermissionRequest": "District: recording shell permission",
+  "PostToolUse": "District: recording shell result",
+  "PostToolUseFailure": "District: recording failed shell result",
+  "Stop": "District: marking session idle",
+  "SessionEnd": "District: closing session"
+}

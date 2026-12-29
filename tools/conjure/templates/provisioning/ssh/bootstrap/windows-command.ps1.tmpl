@@ -1,0 +1,1 @@
+powershell.exe -NoProfile -Command "$p=Join-Path $env:TEMP 'conjure-install-ssh.ps1'; curl.exe -fsSL '@@URL@@' -o $p; if ((Get-FileHash $p -Algorithm SHA256).Hash -ne '@@DIGEST@@') { throw 'SHA256 mismatch' }; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $p"

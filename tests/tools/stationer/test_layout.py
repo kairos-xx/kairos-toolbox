@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Project contributors.
-"""Tests for the ``<os>/<arch>/<abi>/<package>/`` output layout."""
+"""Tests for the ``bin/<os>/<arch>/<abi>/<kind>/<name>/`` output layout."""
 
 from __future__ import annotations
 
@@ -19,19 +19,20 @@ from tools.stationer import (
     ReleasePublisher,
     WindowsQemuBuilder,
 )
-from tools.stationer.builder import (
-    ArtifactUtilities,
-    BuildResult,
+from tools.stationer.builder import ArtifactUtilities, BuildResult
+from tools.stationer.layout import (
+    Cell,
+    bin_cell,
+    bin_root,
+    kind_of,
+    lib_snapshot,
+    pypi_cell,
+    pypi_root,
 )
 
 from .fake_sessions import Hosts, Opener
 from .helpers import check, expect
-from .test_builder import (
-    linux_config,
-    macos_handler,
-    project,
-    windows_config,
-)
+from .test_builder import linux_config, macos_handler, project, windows_config
 
 
 def _configuration(*, root: Path, macos: MacOSConfig) -> BuildConfiguration:
@@ -111,7 +112,9 @@ def test_both_macos_architectures_get_their_own_folders(
         macos_architectures=("arm64", "amd64"),
     )
     for arch in ("arm64", "amd64"):
-        package: Path = output / "macos" / arch / "native" / "demo"
+        package: Path = (
+            output / "bin" / "macos" / arch / "native" / "tools" / "demo"
+        )
         check(
             condition=(
                 package / "pyinstaller" / f"demo-1.2.3-macos-{arch}"
@@ -152,7 +155,7 @@ def test_both_macos_architectures_get_their_own_folders(
     )
     text: str = (output / "BUILD.md").read_text(encoding="utf-8")
     check(
-        condition="macos/amd64/native/demo/installer/" in text,
+        condition="bin/macos/amd64/native/tools/demo/installer/" in text,
         reason=text,
     )
 
@@ -418,3 +421,98 @@ def test_publisher_finds_installers_in_the_new_location(
         path.name for path in ReleasePublisher.files(output=tmp_path)
     ]
     expect(actual=names, expected=["demo.deb", "demo"])
+
+
+def test_bin_cell_nests_platform_kind_and_project() -> None:
+    """Installers live under ``bin/<os>/<arch>/<abi>/<kind>/<name>``."""
+    expect(
+        actual=bin_cell(
+            root=Path("build"),
+            cell=Cell(
+                platform_name="linux",
+                architecture="amd64",
+                abi="glibc",
+                kind="tools",
+                name="conjure",
+            ),
+        ),
+        expected=Path("build/bin/linux/amd64/glibc/tools/conjure"),
+    )
+    expect(
+        actual=bin_cell(
+            root=Path("build"),
+            cell=Cell(
+                platform_name="windows",
+                architecture="arm64",
+                abi="native",
+                kind="plugins",
+                name="simple_web_server",
+            ),
+        ),
+        expected=Path(
+            "build/bin/windows/arm64/native/plugins/simple_web_server",
+        ),
+    )
+
+
+def test_roots_are_siblings_of_the_platform_folders() -> None:
+    """``bin`` holds every platform folder and ``pypi``."""
+    expect(actual=bin_root(root=Path("build")), expected=Path("build/bin"))
+    expect(
+        actual=pypi_root(root=Path("build")),
+        expected=Path("build/bin/pypi"),
+    )
+
+
+def test_pypi_cell_groups_distributions_by_kind_and_name() -> None:
+    """Wheels and sdists land in ``bin/pypi/<kind>/<name>``."""
+    expect(
+        actual=pypi_cell(root=Path("build"), kind="tools", name="maire"),
+        expected=Path("build/bin/pypi/tools/maire"),
+    )
+
+
+def test_lib_snapshot_is_versioned() -> None:
+    """Frozen releases live in ``lib/<kind>/<name>/<version>``."""
+    expect(
+        actual=lib_snapshot(
+            root=Path("build"),
+            kind="tools",
+            name="district",
+            version="1.0.1",
+        ),
+        expected=Path("build/lib/tools/district/1.0.1"),
+    )
+
+
+@pytest.mark.parametrize(
+    argnames=("path", "kind"),
+    argvalues=[
+        (Path("tools/district"), "tools"),
+        (Path("plugins/simple_web_server"), "plugins"),
+        (Path(), "tools"),
+        (Path("somewhere/else"), "tools"),
+    ],
+)
+def test_kind_of_reads_the_top_directory(path: Path, kind: str) -> None:
+    """Only projects under ``plugins/`` are plugins.
+
+    Args:
+        path: Project directory relative to the repository root.
+        kind: Expected kind.
+
+    """
+    expect(actual=kind_of(project_path=path), expected=kind)
+
+
+def test_the_folder_helper_routes_through_the_layout() -> None:
+    """``ArtifactUtilities.folder`` builds tool cells through the layout."""
+    expect(
+        actual=ArtifactUtilities.folder(
+            output=Path("build"),
+            platform_name="linux",
+            architecture="x86_64",
+            project="conjure",
+        ),
+        expected=Path("build/bin/linux/amd64/glibc/tools/conjure"),
+    )

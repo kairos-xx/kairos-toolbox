@@ -18,7 +18,7 @@ const now = Date.parse("2026-01-01T12:00:00Z");
  */
 const show = result => {
 	const container = document.createElement("div");
-	Widgets.render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), /** @type {import("../../../../tools/district/web/js/widgets.js").CommandResult} */ (result), now);
+	Widgets.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (container)), /** @type {import("../../../../tools/district/web/js/widgets.js").CommandResult} */ (result), now);
 	return container;
 };
 /**

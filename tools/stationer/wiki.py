@@ -97,9 +97,7 @@ class WikiPublisher:
         if not self._wiki_directory.is_dir():
             msg: str = f"Wiki directory does not exist: {self._wiki_directory}"
             raise WikiPublishError(msg)
-        wiki_url: str = self.wiki_repository_url(
-            repository=self._repository,
-        )
+        wiki_url: str = self.wiki_repository_url(repository=self._repository)
         with TemporaryDirectory(prefix="github-wiki-") as temporary:
             work: Path = Path(temporary)
             checkout: Path = work / "wiki"
@@ -177,12 +175,7 @@ class WikiPublisher:
             else:
                 path.unlink()
 
-    def _run(
-        self,
-        *,
-        command: tuple[str, ...],
-        cwd: Path,
-    ) -> CommandResult:
+    def _run(self, *, command: tuple[str, ...], cwd: Path) -> CommandResult:
         """Execute one command through the host session.
 
         Args:

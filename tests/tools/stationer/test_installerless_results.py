@@ -9,10 +9,7 @@ from typing import TYPE_CHECKING
 
 from tools.stationer import ReleasePublisher
 from tools.stationer.build_report import BuildReport, BuildSource
-from tools.stationer.builder import (
-    ArtifactUtilities,
-    BuildResult,
-)
+from tools.stationer.builder import ArtifactUtilities, BuildResult
 
 from .helpers import check, expect
 
@@ -90,15 +87,8 @@ def test_a_second_run_keeps_installerless_entries(tmp_path: Path) -> None:
     """
     first: BuildResult = _result(output=tmp_path)
     source: BuildSource = BuildSource(name="demo", version="1.0.0")
-    _ = BuildReport.write(
-        output=tmp_path,
-        source=source,
-        results=(first,),
-    )
-    _ = BuildReport.write(
-        output=tmp_path,
-        source=source,
-    )
+    _ = BuildReport.write(output=tmp_path, source=source, results=(first,))
+    _ = BuildReport.write(output=tmp_path, source=source)
     entries: list[dict[str, str]] = loads(
         s=(tmp_path / "artifacts.json").read_text(encoding="utf-8"),
     )

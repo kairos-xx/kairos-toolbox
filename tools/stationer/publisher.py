@@ -10,6 +10,7 @@ from tools.stationer.build_report import ReportConstants
 from tools.stationer.builder import BuildError
 from tools.stationer.config import Config, load_config
 from tools.stationer.engine import ReleaseEngine
+from tools.stationer.layout import bin_root, pypi_root
 from tools.stationer.runner import open_host
 from tools.stationer.wiki import WikiPublisher
 
@@ -78,10 +79,10 @@ class ReleasePublisher:
         ]
         paths.extend(
             archive
-            for archive in output.rglob(pattern="*.pyz")
+            for archive in bin_root(root=output).rglob(pattern="*.pyz")
             if archive.parent.name == "pyz"
         )
-        pypi_directory: Path = output / "pypi"
+        pypi_directory: Path = pypi_root(root=output)
         if pypi_directory.is_dir():
             paths.extend(
                 distribution

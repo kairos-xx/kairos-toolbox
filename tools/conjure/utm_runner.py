@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from secrets import token_hex
 from socket import AF_INET, SOCK_DGRAM, socket
 from subprocess import CompletedProcess, TimeoutExpired, run
@@ -20,6 +20,8 @@ from tools.conjure.models import CommandResult
 if TYPE_CHECKING:
     from types import TracebackType
 
+    from tools.conjure.config import UtmConfig
+
 
 @final
 class UtmRunner:
@@ -31,12 +33,15 @@ class UtmRunner:
     :meth:`run` therefore wraps each command in a small PowerShell script
     that records the command's output and exit status in files, and waits
     for the status file, so a command finishes before :meth:`run` returns
-    and its status and output are real. Guests must be Windows.
+    and its status and output are real. Windows and Linux guests use native
+    wrapper scripts while transport remains entirely guest-agent based.
 
     Attributes:
         default_utmctl: Where the App Store and DMG builds install ``utmctl``.
         ipv4_dots: Number of dots in a dotted-quad IPv4 address.
         work_directory: Guest folder for a command's script, log and status.
+        posix_work_directory: POSIX guest folder for a command's script,
+            log and status.
         shell: Guest program that runs the wrapper script.
         status_poll_seconds: Wait between looks for a command's status file.
 
@@ -47,6 +52,7 @@ class UtmRunner:
     )
     ipv4_dots: Final[int] = 3
     work_directory: Final[str] = "C:\\Windows\\Temp"
+    posix_work_directory: Final[str] = str(object=PurePosixPath("/", "tmp"))
     shell: Final[tuple[str, ...]] = (
         "powershell.exe",
         "-NoProfile",
@@ -55,40 +61,22 @@ class UtmRunner:
         "-File",
     )
     status_poll_seconds: Final[float] = 1.0
-    _name: str
+    _config: UtmConfig
     _utmctl: Path
-    _start_timeout: float
-    _poll_interval: float
-    _stop_on_close: bool
     _started_here: bool
     _is_running: bool
 
-    def __init__(
-        self,
-        *,
-        name: str,
-        utmctl: Path | None = None,
-        start_timeout_seconds: float = 300.0,
-        poll_interval_seconds: float = 1.0,
-        stop_on_close: bool = False,
-    ) -> None:
+    def __init__(self, *, config: UtmConfig) -> None:
         """Initialize the runner.
 
         Args:
-            name: VM name or UUID as UTM lists it.
-            utmctl: ``utmctl`` executable; the standard install by default.
-            start_timeout_seconds: Longest wait for a started guest to
-                report an IPv4 address.
-            poll_interval_seconds: Pause between readiness polls.
-            stop_on_close: Power the guest off on :meth:`close`, but only
-                when this runner started it.
+            config: UTM guest and runner settings.
 
         """
-        self._name = name
-        self._utmctl = utmctl if utmctl is not None else self.default_utmctl
-        self._start_timeout = start_timeout_seconds
-        self._poll_interval = poll_interval_seconds
-        self._stop_on_close = stop_on_close
+        self._config = config
+        self._utmctl = (
+            config.utmctl if config.utmctl is not None else self.default_utmctl
+        )
         self._started_here = False
         self._is_running = False
 
@@ -134,7 +122,7 @@ class UtmRunner:
         """
         guest: str | None = self.ip_address()
         if guest is None:
-            msg: str = f"UTM guest {self._name!r} has no IPv4 address."
+            msg: str = f"UTM guest {self._config.name!r} has no IPv4 address."
             raise QemuRunnerError(msg)
         with socket(family=AF_INET, type=SOCK_DGRAM) as probe:
             probe.connect((guest, 9))
@@ -156,15 +144,16 @@ class UtmRunner:
                     started.stderr.strip() or "utmctl start failed.",
                 )
             self._started_here = True
-        deadline: float = monotonic() + self._start_timeout
+        deadline: float = monotonic() + self._config.start_timeout_seconds
         while monotonic() < deadline:
-            if self.ip_address() is not None:
+            if self._agent_ready():
                 self._is_running = True
                 return
-            sleep(self._poll_interval)
+            sleep(self._config.poll_interval_seconds)
         msg: str = (
-            f"UTM guest {self._name!r} reported no address within "
-            f"{self._start_timeout:.1f} seconds."
+            f"UTM guest {self._config.name!r} guest agent did not accept "
+            f"commands within {self._config.start_timeout_seconds:.1f} "
+            "seconds."
         )
         raise SshTimeoutError(msg)
 
@@ -199,9 +188,14 @@ class UtmRunner:
         if not command:
             msg = "UTM command must not be empty."
             raise ValueError(msg)
-        base: str = f"{self.work_directory}\\conjure-{token_hex(nbytes=6)}"
+        base: str = (
+            f"{self.work_directory}\\conjure-{token_hex(nbytes=6)}"
+            if self._config.platform == "windows"
+            else f"{self.posix_work_directory}/conjure-{token_hex(nbytes=6)}"
+        )
+        suffix: str = ".ps1" if self._config.platform == "windows" else ".sh"
         self._push(
-            destination=f"{base}.ps1",
+            destination=f"{base}{suffix}",
             data=self._wrapper(command=command, base=base).encode(
                 encoding="utf-8",
             ),
@@ -209,8 +203,12 @@ class UtmRunner:
         started: CompletedProcess[str] = self._control(
             "exec",
             "--cmd",
-            *self.shell,
-            f"{base}.ps1",
+            *(
+                self.shell
+                if self._config.platform == "windows"
+                else ("/bin/sh",)
+            ),
+            f"{base}{suffix}",
         )
         if started.returncode != 0:
             result: CommandResult = CommandResult(
@@ -292,7 +290,11 @@ class UtmRunner:
 
     def close(self) -> None:
         """Detach; power off only a guest this runner started, if asked."""
-        if self._is_running and self._stop_on_close and self._started_here:
+        if (
+            self._is_running
+            and self._config.stop_on_close
+            and self._started_here
+        ):
             _ = self._control("stop", "--request")
         self._is_running = False
         self._started_here = False
@@ -324,35 +326,6 @@ class UtmRunner:
         del exc_type, exc_value, traceback
         self.close()
 
-    @classmethod
-    def _wrapper(cls, *, command: tuple[str, ...], base: str) -> str:
-        """Compose the guest script that runs a command and records its end.
-
-        Args:
-            command: Program and arguments.
-            base: Guest path prefix of the script, log and status files.
-
-        Returns:
-            PowerShell source whose exit status lands in ``<base>.status``.
-
-        """
-        arguments: str = " ".join(cls._quote(text=part) for part in command)
-        return (
-            "$ErrorActionPreference = 'Continue'\n"
-            f"$log = {cls._quote(text=base + '.log')}\n"
-            f"$status = {cls._quote(text=base + '.status')}\n"
-            "try {\n"
-            f'    & {arguments} 2>&1 | ForEach-Object {{ "$_" }} | '
-            "Out-File -LiteralPath $log -Encoding utf8\n"
-            "    $code = $LASTEXITCODE\n"
-            "    if ($null -eq $code) { $code = 0 }\n"
-            "} catch {\n"
-            "    $_ | Out-File -LiteralPath $log -Append -Encoding utf8\n"
-            "    $code = 127\n"
-            "}\n"
-            "Set-Content -LiteralPath $status -Value $code -Encoding ascii\n"
-        )
-
     @staticmethod
     def _quote(*, text: str) -> str:
         """Quote text as a PowerShell single-quoted literal.
@@ -365,6 +338,78 @@ class UtmRunner:
 
         """
         return "'" + text.replace("'", "''") + "'"
+
+    @staticmethod
+    def _shell_quote(*, text: str) -> str:
+        """Quote text as a POSIX shell literal.
+
+        Args:
+            text: Text to quote.
+
+        Returns:
+            A shell literal evaluating to ``text``.
+
+        """
+        return "'" + text.replace("'", "'\"'\"'") + "'"
+
+    def _wrapper(self, *, command: tuple[str, ...], base: str) -> str:
+        """Compose the guest script that runs a command and records its end.
+
+        Args:
+            command: Program and arguments.
+            base: Guest path prefix of the script, log and status files.
+
+        Returns:
+            Platform-native script recording output and exit status.
+
+        """
+        if self._config.platform == "linux":
+            arguments: str = " ".join(
+                self._shell_quote(text=part) for part in command
+            )
+            return (
+                "#!/bin/sh\n"
+                f"{arguments} >{self._shell_quote(text=base + '.log')} 2>&1\n"
+                "code=$?\n"
+                f"printf '%s\\n' \"$code\" >{
+                    self._shell_quote(text=base + '.status')
+                }\n"
+            )
+        arguments = " ".join(self._quote(text=part) for part in command)
+        return (
+            "$ErrorActionPreference = 'Continue'\n"
+            f"$log = {self._quote(text=base + '.log')}\n"
+            f"$status = {self._quote(text=base + '.status')}\n"
+            "try {\n"
+            f'    & {arguments} 2>&1 | ForEach-Object {{ "$_" }} | '
+            "Out-File -LiteralPath $log -Encoding utf8\n"
+            "    $code = $LASTEXITCODE\n"
+            "    if ($null -eq $code) { $code = 0 }\n"
+            "} catch {\n"
+            "    $_ | Out-File -LiteralPath $log -Append -Encoding utf8\n"
+            "    $code = 127\n"
+            "}\n"
+            "Set-Content -LiteralPath $status -Value $code -Encoding ascii\n"
+        )
+
+    def _agent_ready(self) -> bool:
+        """Return whether UTM's guest agent accepts an execution request.
+
+        Returns:
+            ``True`` when a trivial platform-native command can be started.
+
+        """
+        command: tuple[str, ...] = (
+            ("cmd.exe", "/d", "/c", "exit", "0")
+            if self._config.platform == "windows"
+            else ("/bin/sh", "-c", "true")
+        )
+        completed: CompletedProcess[str] = self._control(
+            "exec",
+            "--cmd",
+            *command,
+        )
+        return completed.returncode == 0 and not completed.stderr.strip()
 
     def _await_status(
         self,
@@ -430,6 +475,19 @@ class UtmRunner:
             base: Guest path prefix of the script, log and status files.
 
         """
+        if self._config.platform == "linux":
+            _ = self._control(
+                "exec",
+                "--cmd",
+                "/bin/sh",
+                "-c",
+                "rm -f -- "
+                + " ".join(
+                    self._shell_quote(text=base + suffix)
+                    for suffix in (".sh", ".log", ".status")
+                ),
+            )
+            return
         names: str = ",".join(
             self._quote(text=base + suffix)
             for suffix in (".ps1", ".log", ".status")
@@ -461,7 +519,7 @@ class UtmRunner:
                 str(object=self._utmctl),
                 "file",
                 "push",
-                self._name,
+                self._config.name,
                 destination,
             ),
             input=data,
@@ -494,7 +552,7 @@ class UtmRunner:
                 str(object=self._utmctl),
                 "file",
                 "pull",
-                self._name,
+                self._config.name,
                 source,
             ),
             capture_output=True,
@@ -526,7 +584,12 @@ class UtmRunner:
 
         """
         return run(
-            args=(str(object=self._utmctl), verb, self._name, *arguments),
+            args=(
+                str(object=self._utmctl),
+                verb,
+                self._config.name,
+                *arguments,
+            ),
             capture_output=True,
             check=False,
             text=True,

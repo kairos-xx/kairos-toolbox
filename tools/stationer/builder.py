@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from argparse import ArgumentParser, Namespace
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 from importlib import import_module
 from pathlib import Path, PurePosixPath
@@ -30,16 +30,13 @@ from typing import (
 )
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from tools.conjure import (
-    QemuRunnerError,
-    RemoteCommandError,
-    SettingsLoader,
-)
+from tools.conjure import QemuRunnerError, RemoteCommandError, SettingsLoader
 from tools.stationer.build_report import (
     BuildReport,
     BuildSource,
     ReportConstants,
 )
+from tools.stationer.layout import Cell, bin_cell, pypi_root
 from tools.stationer.progress import (
     ProgressDisplay,
     ProgressSink,
@@ -68,10 +65,7 @@ if TYPE_CHECKING:
     from tools.conjure import Settings as JobSettings
     from tools.stationer.installer_support import PyzPayload
     from tools.stationer.pyz_builder import PyzBuilder, PyzConfig
-    from tools.stationer.remote_builder import (
-        RemoteBuilder,
-        RemoteSettings,
-    )
+    from tools.stationer.remote_builder import RemoteBuilder, RemoteSettings
 type PlatformName = Literal["macos", "linux", "windows"]
 
 
@@ -212,6 +206,23 @@ class WindowsTable(TypedDict, total=False):
     publisher: str
 
 
+class HooksTable(TypedDict, total=False):
+    """Describe portable build lifecycle scripts.
+
+    Attributes:
+        init_posix: POSIX shell script run before the build.
+        end_posix: POSIX shell script run after the build.
+        init_powershell: PowerShell script run before the build.
+        end_powershell: PowerShell script run after the build.
+
+    """
+
+    init_posix: str
+    end_posix: str
+    init_powershell: str
+    end_powershell: str
+
+
 class ManifestDocument(TypedDict, total=False):
     """Describe the complete TOML manifest shape.
 
@@ -220,6 +231,7 @@ class ManifestDocument(TypedDict, total=False):
         linux: ``[linux]`` table.
         macos: ``[macos]`` table.
         windows: ``[windows]`` table.
+        hooks: ``[hooks]`` build lifecycle table.
 
     """
 
@@ -227,6 +239,7 @@ class ManifestDocument(TypedDict, total=False):
     linux: LinuxTable
     macos: MacOSTable
     windows: WindowsTable
+    hooks: HooksTable
 
 
 class CliNamespace(Namespace):
@@ -237,7 +250,9 @@ class CliNamespace(Namespace):
         manifest: TOML manifest path.
         output: Release output root.
         platforms: Selected platform names, or ``None`` for all.
-        output_format: ``native`` or ``pyz``.
+        output_format: ``native``, ``pyz`` or ``pypi``.
+        backend: Execution backend used for native output.
+        installer: Build portable output as a graphical installer.
         publish: Release project to publish to, if any.
         release_config: ``stationer`` configuration path.
         dry_run: Plan the release without running it.
@@ -264,6 +279,8 @@ class CliNamespace(Namespace):
     output: Path
     platforms: list[str] | None
     output_format: str
+    backend: str
+    installer: bool
     publish: str | None
     release_config: Path
     dry_run: bool
@@ -298,6 +315,7 @@ class BuilderDefaults:
         release_config: ``stationer`` configuration path.
         platforms: Platform names built by the ``native`` format.
         formats: Output formats to run in order.
+        backend: Execution backend used by the native format.
         publish: Release project to publish to, or ``None``.
         pypi_upload: Whether to upload the built distributions to PyPI.
         dry_run: Plan the release and upload without running them.
@@ -316,6 +334,7 @@ class BuilderDefaults:
     release_config: Path
     platforms: tuple[PlatformName, ...]
     formats: tuple[str, ...]
+    backend: str
     publish: str | None
     pypi_upload: bool
     dry_run: bool
@@ -350,26 +369,21 @@ class BuilderDefaults:
             tool: object = data.get("tool", {})
             if not isinstance(tool, dict):
                 continue
-            stationer: object = cast(
-                typ="dict[str, object]",
-                val=tool,
-            ).get("stationer")
+            stationer: object = cast(typ="dict[str, object]", val=tool).get(
+                "stationer",
+            )
             if not isinstance(stationer, dict):
                 continue
-            raw: object = cast(
-                typ="dict[str, object]",
-                val=stationer,
-            ).get("builder")
+            raw: object = cast(typ="dict[str, object]", val=stationer).get(
+                "builder",
+            )
             if raw is None:
                 continue
             if not isinstance(raw, dict):
                 msg: str = "[tool.stationer.builder] must be a table"
                 raise BuildError(msg)
             return cls._parse(
-                table=cast(
-                    typ="dict[str, JsonValue]",
-                    val=raw,
-                ),
+                table=cast(typ="dict[str, JsonValue]", val=raw),
                 root=directory,
             )
         return None
@@ -402,6 +416,7 @@ class BuilderDefaults:
                 "release_config",
                 "platforms",
                 "formats",
+                "backend",
                 "publish",
                 "pypi_upload",
                 "dry_run",
@@ -411,8 +426,7 @@ class BuilderDefaults:
                 "arch",
             },
         )
-        unknown: set[str] = set(table) - known
-        if unknown:
+        if unknown := set(table) - known:
             msg: str = (
                 f"[tool.stationer.builder] unknown keys: {sorted(unknown)}"
             )
@@ -467,6 +481,12 @@ class BuilderDefaults:
                 allowed=frozenset({"native", "pyz", "pypi"}),
                 default=("native",),
             ),
+            backend=cls._choice(
+                table=table,
+                key="backend",
+                allowed=frozenset({"auto", "docker", "vm", "portable"}),
+                default="auto",
+            ),
             publish=publish,
             pypi_upload=cls._flag(
                 table=table,
@@ -515,6 +535,39 @@ class BuilderDefaults:
         return (root / value).resolve()
 
     @staticmethod
+    def _choice(
+        *,
+        table: dict[str, JsonValue],
+        key: str,
+        allowed: frozenset[str],
+        default: str,
+    ) -> str:
+        """Read one scalar choice from a builder table.
+
+        Args:
+            table: Loaded builder table.
+            key: Choice key.
+            allowed: Accepted values.
+            default: Value used when the key is absent.
+
+        Returns:
+            Validated choice.
+
+        Raises:
+            BuildError: If the value is not accepted.
+
+        """
+        value: JsonValue | None = table.get(key)
+        selected: str = default if value is None else str(object=value)
+        if not isinstance(value, (str, type(None))) or selected not in allowed:
+            msg: str = (
+                f"[tool.stationer.builder] {key} must be one of "
+                f"{', '.join(sorted(allowed))}"
+            )
+            raise BuildError(msg)
+        return selected
+
+    @staticmethod
     def _names(
         *,
         table: dict[str, JsonValue],
@@ -555,12 +608,7 @@ class BuilderDefaults:
         return tuple(items)
 
     @staticmethod
-    def _flag(
-        *,
-        table: dict[str, JsonValue],
-        key: str,
-        default: bool,
-    ) -> bool:
+    def _flag(*, table: dict[str, JsonValue], key: str, default: bool) -> bool:
         """Return a validated boolean key.
 
         Args:
@@ -583,6 +631,24 @@ class BuilderDefaults:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class BuildHooks:
+    """Hold backend-neutral build lifecycle scripts.
+
+    Attributes:
+        init_posix: POSIX shell script run before packaging.
+        end_posix: POSIX shell script run after packaging.
+        init_powershell: PowerShell script run before packaging.
+        end_powershell: PowerShell script run after packaging.
+
+    """
+
+    init_posix: Path | None = None
+    end_posix: Path | None = None
+    init_powershell: Path | None = None
+    end_powershell: Path | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ProjectConfig:
     """Hold platform-independent build configuration.
 
@@ -596,6 +662,7 @@ class ProjectConfig:
         pyinstaller_args: Extra PyInstaller arguments.
         pip_args: Extra pip install arguments.
         local_dependencies: Resolved sibling projects installed first.
+        hooks: Scripts injected into the selected build backend.
 
     """
 
@@ -608,6 +675,7 @@ class ProjectConfig:
     pyinstaller_args: tuple[str, ...]
     pip_args: tuple[str, ...]
     local_dependencies: tuple[Path, ...] = ()
+    hooks: BuildHooks = field(default_factory=BuildHooks)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -717,6 +785,7 @@ class BuildResult:
         executable_sha256: SHA-256 digest of the executable.
         installer_sha256: SHA-256 digest of the installer, or empty.
         duration_seconds: Wall-clock build duration.
+        backend: Execution backend that produced the artifact.
         abi: ``native``, or the C library family on Linux (``glibc``).
         minimum_macos: Oldest macOS the executable runs on, for macOS builds.
         minimum_glibc: glibc of the build image: the oldest glibc the
@@ -732,6 +801,7 @@ class BuildResult:
     executable_sha256: str
     installer_sha256: str
     duration_seconds: float
+    backend: str = "local"
     abi: str = "native"
     minimum_glibc: str | None = None
     minimum_macos: str | None = None
@@ -801,10 +871,8 @@ class ManifestLoader:
         project_table: ProjectTable = document.get("project", ProjectTable())
         linux_table: LinuxTable = document.get("linux", LinuxTable())
         macos_table: MacOSTable = document.get("macos", MacOSTable())
-        windows_table: WindowsTable = document.get(
-            "windows",
-            WindowsTable(),
-        )
+        windows_table: WindowsTable = document.get("windows", WindowsTable())
+        hooks_table: HooksTable = document.get("hooks", HooksTable())
         name: str = cls._required_string(
             value=project_table.get("name"),
             key="name",
@@ -815,9 +883,7 @@ class ManifestLoader:
             version_path: Path = project_root / version_file
             if version_path.is_file():
                 version = (
-                    read_version(
-                        text=version_path.read_text(encoding="utf-8"),
-                    )
+                    read_version(text=version_path.read_text(encoding="utf-8"))
                     or ""
                 )
         version = cls._required_string(value=version, key="version")
@@ -860,13 +926,8 @@ class ManifestLoader:
                 port=windows_table.get("port", 2222),
                 user=user,
                 identity_file=identity_file,
-                python=tuple(
-                    windows_table.get("python", ["py", "-3.13"]),
-                ),
-                remote_root=windows_table.get(
-                    "remote_root",
-                    "C:/stationer",
-                ),
+                python=tuple(windows_table.get("python", ["py", "-3.13"])),
+                remote_root=windows_table.get("remote_root", "C:/stationer"),
                 publisher=windows_table.get("publisher", "Unknown"),
             )
         pyz: tuple[str, str] | None = None
@@ -900,17 +961,34 @@ class ManifestLoader:
                     root=root,
                     entries=project_table.get("local_dependencies", []),
                 ),
+                hooks=BuildHooks(
+                    init_posix=cls._hook(
+                        root=root,
+                        value=hooks_table.get("init_posix"),
+                        key="hooks.init_posix",
+                    ),
+                    end_posix=cls._hook(
+                        root=root,
+                        value=hooks_table.get("end_posix"),
+                        key="hooks.end_posix",
+                    ),
+                    init_powershell=cls._hook(
+                        root=root,
+                        value=hooks_table.get("init_powershell"),
+                        key="hooks.init_powershell",
+                    ),
+                    end_powershell=cls._hook(
+                        root=root,
+                        value=hooks_table.get("end_powershell"),
+                        key="hooks.end_powershell",
+                    ),
+                ),
             ),
             linux=LinuxConfig(
                 docker_platforms=tuple(
                     linux_table.get(
                         "docker_platforms",
-                        [
-                            linux_table.get(
-                                "docker_platform",
-                                "linux/arm64",
-                            ),
-                        ],
+                        [linux_table.get("docker_platform", "linux/arm64")],
                     ),
                 ),
                 docker_platform=linux_table.get(
@@ -1026,6 +1104,31 @@ class ManifestLoader:
         return tuple(resolved)
 
     @staticmethod
+    def _hook(*, root: Path, value: str | None, key: str) -> Path | None:
+        """Resolve one optional lifecycle hook inside the project.
+
+        Args:
+            root: Project root.
+            value: Manifest-relative script path.
+            key: Manifest key used in diagnostics.
+
+        Returns:
+            Resolved script, or ``None`` when absent.
+
+        Raises:
+            BuildError: If a configured script is outside the project or
+                missing.
+
+        """
+        if value is None:
+            return None
+        path: Path = (root / value).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            msg: str = f"{key} must be a file inside the project root."
+            raise BuildError(msg)
+        return path
+
+    @staticmethod
     def _required_string(*, value: str | None, key: str) -> str:
         """Return a required non-empty string setting.
 
@@ -1051,14 +1154,7 @@ class SourceArchive:
     """Create a bounded source archive for remote builds."""
 
     _excluded_parts: Final[frozenset[str]] = frozenset(
-        {
-            ".git",
-            ".venv",
-            "__pycache__",
-            "build",
-            "dist",
-            "node_modules",
-        },
+        {".git", ".venv", "__pycache__", "build", "dist", "node_modules"},
     )
 
     @classmethod
@@ -1199,9 +1295,7 @@ class ArtifactUtilities:
             msg: str = (
                 f"Expected build artifacts are missing for {platform_name}."
             )
-            raise BuildError(
-                msg,
-            )
+            raise BuildError(msg)
         return BuildResult(
             platform=platform_name,
             architecture=architecture,
@@ -1226,7 +1320,7 @@ class ArtifactUtilities:
         project: str,
         abi: str = "",
     ) -> Path:
-        """Compose ``<output>/<os>/<arch>/<abi>/<project>``.
+        """Compose ``<output>/bin/<os>/<arch>/<abi>/tools/<project>``.
 
         Args:
             output: Build output root.
@@ -1240,12 +1334,15 @@ class ArtifactUtilities:
             The folder holding the project's artifacts for that build.
 
         """
-        return (
-            output
-            / platform_name
-            / cls.canonical(architecture=architecture)
-            / (abi or cls.abi(platform_name=platform_name))
-            / project
+        return bin_cell(
+            root=output,
+            cell=Cell(
+                platform_name=platform_name,
+                architecture=cls.canonical(architecture=architecture),
+                abi=abi or cls.abi(platform_name=platform_name),
+                kind="tools",
+                name=project,
+            ),
         )
 
     @staticmethod
@@ -1605,10 +1702,7 @@ class MacOSBuilder:
         bindir: Path = context.work / "pkg-root" / "usr" / "local" / "bin"
         libdir.mkdir(parents=True, exist_ok=True)
         maker: Path = context.work / "make_pyz.py"
-        maker.write_text(
-            data=support.make_pyz_source(),
-            encoding="utf-8",
-        )
+        maker.write_text(data=support.make_pyz_source(), encoding="utf-8")
         _ = context.host.run(
             command=(
                 *context.prefix,
@@ -1648,14 +1742,9 @@ class MacOSBuilder:
             encoding="utf-8",
         )
         postinstall.chmod(mode=0o755)
-        pyz_folder: Path = ArtifactUtilities.pyz_folder(
-            package=context.output,
-        )
+        pyz_folder: Path = ArtifactUtilities.pyz_folder(package=context.output)
         pyz_folder.mkdir(parents=True, exist_ok=True)
-        _ = copy2(
-            src=libdir / pyz.bundled,
-            dst=pyz_folder / pyz.archive,
-        )
+        _ = copy2(src=libdir / pyz.bundled, dst=pyz_folder / pyz.archive)
         return scripts
 
     @staticmethod
@@ -1871,10 +1960,7 @@ class DockerSteps:
             A command the container prints a step marker with.
 
         """
-        return StepMarker.shell(
-            index=index,
-            message=cls.plan[index - 1][0],
-        )
+        return StepMarker.shell(index=index, message=cls.plan[index - 1][0])
 
 
 class LinuxDockerBuilder:
@@ -1897,8 +1983,9 @@ class LinuxDockerBuilder:
         self._open_session: Final[ContainerOpener] = open_session
         self._progress: Final[ProgressSink | None] = progress
 
-    @staticmethod
+    @classmethod
     def worker_script(
+        cls,
         *,
         project: ProjectConfig,
         config: LinuxConfig,
@@ -1940,18 +2027,20 @@ class LinuxDockerBuilder:
             f"/work/deps/{quote(s=dependency.name)}"
             for dependency in project.local_dependencies
         )
+        init_hook: str = cls._posix_hook(
+            project=project,
+            hook=project.hooks.init_posix,
+        )
+        end_hook: str = cls._posix_hook(
+            project=project,
+            hook=project.hooks.end_posix,
+        )
         musl: bool = (
-            ArtifactUtilities.abi(
-                platform_name="linux",
-                image=config.image,
-            )
+            ArtifactUtilities.abi(platform_name="linux", image=config.image)
             == "musl"
         )
         apk_architecture: str = quote(
-            s={
-                "amd64": "x86_64",
-                "arm64": "aarch64",
-            }.get(
+            s={"amd64": "x86_64", "arm64": "aarch64"}.get(
                 config.docker_platform.removeprefix("linux/"),
                 config.docker_platform.removeprefix("linux/"),
             ),
@@ -2008,6 +2097,7 @@ printf 'Maintainer: %s\\nDescription: %s\\n' \
         )
         return f"""
 {marks[0]}
+{init_hook}
 if command -v apk >/dev/null 2>&1; then
   apk add --no-cache binutils
 else
@@ -2043,6 +2133,7 @@ cp /work/dist/{name} /out/executable
 mkdir -p /work/pkg/usr/local/bin
 cp /work/dist/{name} /work/pkg/usr/local/bin/{name}
 {pyz_steps}{packaging}
+{end_hook}
 """.strip()
 
     def build(
@@ -2185,13 +2276,8 @@ cp /work/dist/{name} /work/pkg/usr/local/bin/{name}
                 minimum_glibc: str = ""
                 if abi == "glibc":
                     floor: Path = frozen_folder / f"{executable_name}.glibc"
-                    session.download(
-                        source="/out/glibc",
-                        destination=floor,
-                    )
-                    minimum_glibc = floor.read_text(
-                        encoding="utf-8",
-                    ).strip()
+                    session.download(source="/out/glibc", destination=floor)
+                    minimum_glibc = floor.read_text(encoding="utf-8").strip()
                     floor.unlink()
         except QemuRunnerError as error:
             raise job_failure(error=error) from error
@@ -2214,6 +2300,23 @@ cp /work/dist/{name} /work/pkg/usr/local/bin/{name}
             abi=abi,
             minimum_glibc=minimum_glibc or None,
         )
+
+    @staticmethod
+    def _posix_hook(*, project: ProjectConfig, hook: Path | None) -> str:
+        """Render one project lifecycle hook for a POSIX backend.
+
+        Args:
+            project: Project owning the script.
+            hook: Validated script path.
+
+        Returns:
+            Shell command, or an empty string.
+
+        """
+        if hook is None:
+            return ""
+        relative: str = hook.relative_to(project.root).as_posix()
+        return f"sh /work/src/{quote(s=relative)}"
 
     @staticmethod
     def _support_files(
@@ -2245,9 +2348,7 @@ cp /work/dist/{name} /work/pkg/usr/local/bin/{name}
             pyz=pyz,
         )
         if abi == "musl":
-            files["post-install"] = support.apk_post_install(
-                name=project.name,
-            )
+            files["post-install"] = support.apk_post_install(name=project.name)
         else:
             files["postinst"] = support.deb_postinst(name=project.name)
         return files
@@ -2380,6 +2481,14 @@ class WindowsQemuBuilder:
                 "PYZ_BUILD": pyz_build,
                 "ISS_PYZ_FILES": iss_pyz_files,
                 "RUN_ENSURE": run_ensure,
+                "INIT_HOOK": cls._hook_command(
+                    project=project,
+                    hook=project.hooks.init_powershell,
+                ),
+                "END_HOOK": cls._hook_command(
+                    project=project,
+                    hook=project.hooks.end_powershell,
+                ),
             },
         )
 
@@ -2488,10 +2597,7 @@ class WindowsQemuBuilder:
                         ),
                     ):
                         staged_file: Path = temporary / file_name
-                        staged_file.write_text(
-                            data=content,
-                            encoding="utf-8",
-                        )
+                        staged_file.write_text(data=content, encoding="utf-8")
                         session.upload(
                             source=staged_file,
                             destination=f"{remote}/support/{file_name}",
@@ -2549,6 +2655,31 @@ class WindowsQemuBuilder:
             installer_path=installer_path,
             started_at=started_at,
         )
+
+    @classmethod
+    def _hook_command(
+        cls,
+        *,
+        project: ProjectConfig,
+        hook: Path | None,
+    ) -> str:
+        """Render a validated PowerShell lifecycle hook invocation.
+
+        Args:
+            project: Project owning the script.
+            hook: Script to invoke.
+
+        Returns:
+            PowerShell statement, or a no-op when absent.
+
+        """
+        if hook is None:
+            return "$null = $null"
+        relative: str = str(object=hook.relative_to(project.root)).replace(
+            "/",
+            "\\",
+        )
+        return f"& (Join-Path $Source {cls.ps_quote(value=relative)})"
 
 
 class PosixBuildConstants:
@@ -2705,6 +2836,14 @@ class PosixQemuBuilder:
             "PIP_EXTRA": pip_extra,
             "PYINSTALLER_EXTRA": pyinstaller_extra,
             "CONSOLE": "" if project.console else "--windowed",
+            "INIT_HOOK": cls._hook_command(
+                project=project,
+                hook=project.hooks.init_posix,
+            ),
+            "END_HOOK": cls._hook_command(
+                project=project,
+                hook=project.hooks.end_posix,
+            ),
         }
         if build.platform_name == "linux":
             linux_config: LinuxConfig = (
@@ -2816,10 +2955,7 @@ class PosixQemuBuilder:
                     source=catalog,
                     destination=f"{remote}/catalog.json",
                 )
-                session.upload(
-                    source=worker,
-                    destination=f"{remote}/build.sh",
-                )
+                session.upload(source=worker, destination=f"{remote}/build.sh")
                 if layout.payload is not None:
                     self._stage_payload(
                         session=session,
@@ -2867,6 +3003,23 @@ class PosixQemuBuilder:
             minimum_glibc=minimum_glibc or None,
             minimum_macos=minimum_macos or None,
         )
+
+    @staticmethod
+    def _hook_command(*, project: ProjectConfig, hook: Path | None) -> str:
+        """Render a validated POSIX lifecycle hook invocation.
+
+        Args:
+            project: Project owning the script.
+            hook: Script to invoke.
+
+        Returns:
+            Shell command, or an empty command when absent.
+
+        """
+        if hook is None:
+            return ":"
+        relative: str = hook.relative_to(project.root).as_posix()
+        return f'sh "$SRC/{relative}"'
 
     @staticmethod
     def _linux_values(
@@ -3019,9 +3172,7 @@ class PosixQemuBuilder:
         if not parts:
             msg: str = "The guest did not report its architecture."
             raise BuildError(msg)
-        architecture: str = ArtifactUtilities.canonical(
-            architecture=parts[0],
-        )
+        architecture: str = ArtifactUtilities.canonical(architecture=parts[0])
         abi: str = (
             "musl"
             if "musl" in parts
@@ -3100,9 +3251,7 @@ class PosixQemuBuilder:
                 source=runtime_zip,
                 destination=f"{remote_store}/partition-runtime.zip",
             )
-        pack_files: dict[str, Path] = packs_mod.SourcePacks.packs(
-            store=store,
-        )
+        pack_files: dict[str, Path] = packs_mod.SourcePacks.packs(store=store)
         made: set[str] = set()
         for relative, source in pack_files.items():
             if f"./{relative}" in have:
@@ -3110,11 +3259,7 @@ class PosixQemuBuilder:
             parent: str = PurePosixPath(relative).parent.as_posix()
             if parent not in made:
                 _ = session.run(
-                    command=(
-                        "mkdir",
-                        "-p",
-                        f"{remote_store}/{parent}",
-                    ),
+                    command=("mkdir", "-p", f"{remote_store}/{parent}"),
                     check=True,
                 )
                 made.add(parent)
@@ -3213,17 +3358,11 @@ class PosixQemuBuilder:
         floor: Path
         if build.platform_name == "linux" and layout.abi == "glibc":
             floor = temporary / "glibc"
-            session.download(
-                source=f"{remote}/out/glibc",
-                destination=floor,
-            )
+            session.download(source=f"{remote}/out/glibc", destination=floor)
             minimum_glibc = floor.read_text(encoding="utf-8").strip()
         if build.platform_name == "macos":
             floor = temporary / "minimum"
-            session.download(
-                source=f"{remote}/out/minimum",
-                destination=floor,
-            )
+            session.download(source=f"{remote}/out/minimum", destination=floor)
             minimum_macos = floor.read_text(encoding="utf-8").strip()
         if layout.payload is not None:
             pyz_folder: Path = ArtifactUtilities.pyz_folder(
@@ -3234,12 +3373,7 @@ class PosixQemuBuilder:
                 source=f"{remote}/out/pyz",
                 destination=pyz_folder / layout.payload.archive,
             )
-        return (
-            executable_path,
-            installer_path,
-            minimum_glibc,
-            minimum_macos,
-        )
+        return (executable_path, installer_path, minimum_glibc, minimum_macos)
 
 
 class ReleaseBuilder:
@@ -3252,6 +3386,7 @@ class ReleaseBuilder:
         containers: ContainerOpener = open_container,
         guests: SshOpener = open_ssh,
         progress: ProgressSink | None = None,
+        backend: str = "auto",
     ) -> None:
         """Initialize the release orchestrator.
 
@@ -3260,12 +3395,14 @@ class ReleaseBuilder:
             containers: Creates the container session of a Linux build.
             guests: Creates the guest session of a Windows build.
             progress: Receives progress parsed from container output.
+            backend: Execution backend to select or force.
 
         """
         self._open_host: Final[HostOpener] = open_host
         self._containers: Final[ContainerOpener] = containers
         self._guests: Final[SshOpener] = guests
         self._progress: Final[ProgressSink | None] = progress
+        self._backend: Final[str] = backend
 
     def build(
         self,
@@ -3313,6 +3450,35 @@ class ReleaseBuilder:
         )
         return tuple(results)
 
+    @staticmethod
+    def _payload(
+        *,
+        configuration: BuildConfiguration,
+        tag: str,
+    ) -> PyzPayload | None:
+        """Describe the ``.pyz`` bundled into one cell's installer.
+
+        Args:
+            configuration: Validated release configuration.
+            tag: Release platform tag.
+
+        Returns:
+            The payload, or ``None`` without a ``[pyz]`` table.
+
+        """
+        if configuration.pyz is None:
+            return None
+        support: ModuleType = import_module(
+            name="tools.stationer.installer_support",
+        )
+        pyz_name, bootstrap = configuration.pyz
+        return support.pyz_payload(
+            pyz_name=pyz_name,
+            version=configuration.project.version,
+            tag=tag,
+            bootstrap=bootstrap,
+        )
+
     def _platform(
         self,
         *,
@@ -3337,167 +3503,280 @@ class ReleaseBuilder:
 
         """
         project: ProjectConfig = configuration.project
-        support: ModuleType = import_module(
-            name="tools.stationer.installer_support",
-        )
-
-        def payload(*, tag: str) -> PyzPayload | None:
-            """Describe the ``.pyz`` bundled into one cell's installer.
-
-            Args:
-                tag: Release platform tag.
-
-            Returns:
-                The payload, or ``None`` without a ``[pyz]`` table.
-
-            """
-            if configuration.pyz is None:
-                return None
-            pyz_name, bootstrap = configuration.pyz
-            return support.pyz_payload(
-                pyz_name=pyz_name,
-                version=project.version,
-                tag=tag,
-                bootstrap=bootstrap,
-            )
-
         match platform_name:
             case "macos":
-                if configuration.macos.guest is not None:
-                    return (
-                        PosixQemuBuilder(
-                            open_session=self._guests,
-                        ).build(
-                            build=PosixBuild(
-                                project=project,
-                                config=configuration.macos.guest,
-                                platform_name="macos",
-                                macos=configuration.macos,
-                                pyz=configuration.pyz,
-                            ),
-                            output=output,
-                        ),
-                    )
-                return tuple(
-                    MacOSBuilder(open_host=self._open_host).build(
-                        project=project,
-                        config=configuration.macos,
-                        output=ArtifactUtilities.folder(
-                            output=output,
-                            platform_name="macos",
-                            architecture=(
-                                machine() if arch == "native" else arch
-                            ),
-                            project=project.name,
-                        ),
-                        architecture=arch,
-                        pyz=payload(
-                            tag="macos-"
-                            + (
-                                ArtifactUtilities.canonical(
-                                    architecture=machine()
-                                    if arch == "native"
-                                    else arch,
-                                )
-                            ),
-                        ),
-                    )
-                    for arch in macos_architectures
+                return self._macos(
+                    project=project,
+                    configuration=configuration,
+                    output=output,
+                    macos_architectures=macos_architectures,
                 )
             case "linux":
-                linux: LinuxConfig = configuration.linux
-                if linux.guest is not None:
-                    return (
-                        PosixQemuBuilder(
-                            open_session=self._guests,
-                        ).build(
-                            build=PosixBuild(
-                                project=project,
-                                config=linux.guest,
-                                platform_name="linux",
-                                linux=linux,
-                                pyz=configuration.pyz,
-                            ),
-                            output=output,
-                        ),
-                    )
-                builder: LinuxDockerBuilder = LinuxDockerBuilder(
-                    open_session=self._containers,
-                    progress=self._progress,
+                return self._linux(
+                    project=project,
+                    configuration=configuration,
+                    output=output,
+                    macos_architectures=macos_architectures,
                 )
-                images: tuple[str, ...] = tuple(
-                    image for image in (linux.image, linux.musl_image) if image
+            case _:
+                return self._windows(
+                    project=project,
+                    configuration=configuration,
+                    output=output,
                 )
-                docker_platforms: tuple[str, ...] = linux.docker_platforms or (
-                    linux.docker_platform,
-                )
-                if "native" not in macos_architectures:
-                    wanted: frozenset[str] = frozenset(
-                        ArtifactUtilities.canonical(architecture=arch)
-                        for arch in macos_architectures
-                    )
-                    docker_platforms = tuple(
-                        platform
-                        for platform in docker_platforms
-                        if ArtifactUtilities.canonical(
-                            architecture=platform.removeprefix("linux/"),
-                        )
-                        in wanted
-                    )
-                return tuple(
-                    builder.build(
-                        project=project,
-                        config=replace(
-                            linux,
-                            image=image,
-                            docker_platform=docker_platform,
+
+    def _macos(
+        self,
+        *,
+        project: ProjectConfig,
+        configuration: BuildConfiguration,
+        output: Path,
+        macos_architectures: tuple[str, ...],
+    ) -> tuple[BuildResult, ...]:
+        """Build the macos platform.
+
+        Args:
+            project: Project being built.
+            configuration: Validated release configuration.
+            output: Release output root.
+            macos_architectures: Architectures to build on macOS.
+
+        Returns:
+            One result per architecture built.
+
+        Raises:
+            BuildError: If the platform build is not configured.
+
+        """
+        self._validate_backend(
+            platform_name="macos",
+            guest_configured=configuration.macos.guest is not None,
+        )
+        if configuration.macos.guest is not None and self._backend in {
+            "auto",
+            "vm",
+        }:
+            return (
+                replace(
+                    PosixQemuBuilder(open_session=self._guests).build(
+                        build=PosixBuild(
+                            project=project,
+                            config=configuration.macos.guest,
+                            platform_name="macos",
+                            macos=configuration.macos,
+                            pyz=configuration.pyz,
                         ),
-                        output=ArtifactUtilities.folder(
-                            output=output,
-                            platform_name="linux",
-                            architecture=docker_platform.removeprefix(
-                                "linux/",
-                            ),
-                            project=project.name,
-                            abi=ArtifactUtilities.abi(
-                                platform_name="linux",
-                                image=image,
-                            ),
-                        ),
-                        pyz=payload(
-                            tag="linux-"
-                            + docker_platform.removeprefix("linux/")
-                            + "-"
-                            + ArtifactUtilities.abi(
-                                platform_name="linux",
-                                image=image,
-                            ),
-                        ),
-                    )
-                    for image in images
-                    for docker_platform in docker_platforms
-                )
-            case "windows":
-                windows: WindowsConfig | None = configuration.windows
-                if windows is None:
-                    msg: str = (
-                        "Windows build requested without a [windows] "
-                        "configuration."
-                    )
-                    raise BuildError(msg)
-                return (
-                    WindowsQemuBuilder(open_session=self._guests).build(
-                        project=project,
-                        config=windows,
-                        output=ArtifactUtilities.folder(
-                            output=output,
-                            platform_name="windows",
-                            architecture="arm64",
-                            project=project.name,
-                        ),
-                        pyz=payload(tag="windows-arm64"),
+                        output=output,
                     ),
+                    backend="vm",
+                ),
+            )
+        return tuple(
+            MacOSBuilder(open_host=self._open_host).build(
+                project=project,
+                config=configuration.macos,
+                output=ArtifactUtilities.folder(
+                    output=output,
+                    platform_name="macos",
+                    architecture=(machine() if arch == "native" else arch),
+                    project=project.name,
+                ),
+                architecture=arch,
+                pyz=self._payload(
+                    configuration=configuration,
+                    tag="macos-"
+                    + (
+                        ArtifactUtilities.canonical(
+                            architecture=machine()
+                            if arch == "native"
+                            else arch,
+                        )
+                    ),
+                ),
+            )
+            for arch in macos_architectures
+        )
+
+    def _linux(
+        self,
+        *,
+        project: ProjectConfig,
+        configuration: BuildConfiguration,
+        output: Path,
+        macos_architectures: tuple[str, ...],
+    ) -> tuple[BuildResult, ...]:
+        """Build the linux platform.
+
+        Args:
+            project: Project being built.
+            configuration: Validated release configuration.
+            output: Release output root.
+            macos_architectures: Architectures to build on macOS.
+
+        Returns:
+            One result per architecture built.
+
+        Raises:
+            BuildError: If the platform build is not configured.
+
+        """
+        linux: LinuxConfig = configuration.linux
+        self._validate_backend(
+            platform_name="linux",
+            guest_configured=linux.guest is not None,
+        )
+        if linux.guest is not None and self._backend in {"auto", "vm"}:
+            return (
+                replace(
+                    PosixQemuBuilder(open_session=self._guests).build(
+                        build=PosixBuild(
+                            project=project,
+                            config=linux.guest,
+                            platform_name="linux",
+                            linux=linux,
+                            pyz=configuration.pyz,
+                        ),
+                        output=output,
+                    ),
+                    backend="vm",
+                ),
+            )
+        builder: LinuxDockerBuilder = LinuxDockerBuilder(
+            open_session=self._containers,
+            progress=self._progress,
+        )
+        images: tuple[str, ...] = tuple(
+            image for image in (linux.image, linux.musl_image) if image
+        )
+        docker_platforms: tuple[str, ...] = linux.docker_platforms or (
+            linux.docker_platform,
+        )
+        if "native" not in macos_architectures:
+            wanted: frozenset[str] = frozenset(
+                ArtifactUtilities.canonical(architecture=arch)
+                for arch in macos_architectures
+            )
+            docker_platforms = tuple(
+                platform
+                for platform in docker_platforms
+                if ArtifactUtilities.canonical(
+                    architecture=platform.removeprefix("linux/"),
                 )
+                in wanted
+            )
+        return tuple(
+            replace(
+                builder.build(
+                    project=project,
+                    config=replace(
+                        linux,
+                        image=image,
+                        docker_platform=docker_platform,
+                    ),
+                    output=ArtifactUtilities.folder(
+                        output=output,
+                        platform_name="linux",
+                        architecture=docker_platform.removeprefix("linux/"),
+                        project=project.name,
+                        abi=ArtifactUtilities.abi(
+                            platform_name="linux",
+                            image=image,
+                        ),
+                    ),
+                    pyz=self._payload(
+                        configuration=configuration,
+                        tag="linux-"
+                        + docker_platform.removeprefix("linux/")
+                        + "-"
+                        + ArtifactUtilities.abi(
+                            platform_name="linux",
+                            image=image,
+                        ),
+                    ),
+                ),
+                backend="docker",
+            )
+            for image in images
+            for docker_platform in docker_platforms
+        )
+
+    def _windows(
+        self,
+        *,
+        project: ProjectConfig,
+        configuration: BuildConfiguration,
+        output: Path,
+    ) -> tuple[BuildResult, ...]:
+        """Build the windows platform.
+
+        Args:
+            project: Project being built.
+            configuration: Validated release configuration.
+            output: Release output root.
+
+        Returns:
+            One result per architecture built.
+
+        Raises:
+            BuildError: If the platform build is not configured.
+
+        """
+        windows: WindowsConfig | None = configuration.windows
+        self._validate_backend(
+            platform_name="windows",
+            guest_configured=windows is not None,
+        )
+        if windows is None:
+            msg: str = (
+                "Windows build requested without a [windows] configuration."
+            )
+            raise BuildError(msg)
+        return (
+            replace(
+                WindowsQemuBuilder(open_session=self._guests).build(
+                    project=project,
+                    config=windows,
+                    output=ArtifactUtilities.folder(
+                        output=output,
+                        platform_name="windows",
+                        architecture="arm64",
+                        project=project.name,
+                    ),
+                    pyz=self._payload(
+                        configuration=configuration,
+                        tag="windows-arm64",
+                    ),
+                ),
+                backend="vm",
+            ),
+        )
+
+    def _validate_backend(
+        self,
+        *,
+        platform_name: PlatformName,
+        guest_configured: bool,
+    ) -> None:
+        """Validate an explicit backend against one target platform.
+
+        Args:
+            platform_name: Target operating system.
+            guest_configured: Whether the manifest provides its VM guest.
+
+        Raises:
+            BuildError: If the backend cannot build the target.
+
+        """
+        if self._backend == "docker" and platform_name != "linux":
+            msg: str = "The docker backend only supports Linux targets."
+            raise BuildError(msg)
+        if (
+            self._backend == "vm"
+            and platform_name != "windows"
+            and not guest_configured
+        ):
+            msg = f"The vm backend needs {platform_name}.guest configuration."
+            raise BuildError(msg)
 
 
 class Cli:
@@ -3538,6 +3817,10 @@ class Cli:
                     "with `python -m tools.stationer.upload`."
                 ),
             )
+        if namespace.output_format != "native" and namespace.backend != "auto":
+            parser.error(message="--backend applies only to --format native.")
+        if namespace.installer and namespace.backend != "portable":
+            parser.error(message="--installer requires --backend portable.")
         cls._validate_remote(namespace=namespace, parser=parser)
         project_root: Path = namespace.project
         manifest: Path = namespace.manifest
@@ -3561,6 +3844,12 @@ class Cli:
                 project_root=project_root,
                 output=output,
             )
+        if namespace.backend == "portable":
+            return cls._portable(
+                namespace=namespace,
+                output=output,
+                invocation=invocation,
+            )
         selected: list[str] | None = namespace.platforms
         platforms: tuple[PlatformName, ...] = cast(
             typ="tuple[PlatformName, ...]",
@@ -3572,7 +3861,10 @@ class Cli:
             platforms=platforms,
         )
         display: ProgressDisplay = ProgressDisplay()
-        _ = ReleaseBuilder(progress=display.update).build(
+        _ = ReleaseBuilder(
+            progress=display.update,
+            backend=namespace.backend,
+        ).build(
             configuration=configuration,
             output=output,
             platforms=platforms,
@@ -3581,13 +3873,15 @@ class Cli:
                 selection=namespace.arch,
             ),
         )
-        if namespace.publish:
-            return cls._publish(
+        return (
+            cls._publish(
                 namespace=namespace,
                 output=output,
                 version=configuration.project.version,
             )
-        return 0
+            if namespace.publish
+            else 0
+        )
 
     @classmethod
     def _configured(cls) -> int:
@@ -3786,6 +4080,54 @@ class Cli:
             )
         return 0
 
+    @classmethod
+    def _portable(
+        cls,
+        *,
+        namespace: CliNamespace,
+        output: Path,
+        invocation: str,
+    ) -> int:
+        """Build launcher containers through Stationer's portable backend.
+
+        Args:
+            namespace: Parsed target selection and paths.
+            output: Build output root.
+            invocation: Command prefix shown in the build report.
+
+        Returns:
+            Process exit status.
+
+        """
+        module: ModuleType = import_module(
+            name="tools.stationer.portable_backend",
+        )
+        configuration: BuildConfiguration = ManifestLoader.load(
+            manifest=namespace.manifest,
+            project_root=namespace.project,
+            platforms=("linux",),
+        )
+        _ = module.PortableBackend().build(
+            request=module.PortableBuildRequest(
+                configuration=configuration,
+                manifest=namespace.manifest,
+                output=output,
+                selection=module.PortableSelection(
+                    platforms=tuple(namespace.platforms or ()),
+                    architecture=namespace.arch,
+                ),
+                invocation=invocation,
+                installer=namespace.installer,
+            ),
+        )
+        if namespace.publish:
+            return cls._publish(
+                namespace=namespace,
+                output=output,
+                version=configuration.project.version,
+            )
+        return 0
+
     @staticmethod
     def _validate_remote(
         *,
@@ -3943,6 +4285,24 @@ class Cli:
             dest="output_format",
         )
         parser.add_argument(
+            "--backend",
+            choices=("auto", "docker", "vm", "portable"),
+            default="auto",
+            help=(
+                "Execution backend for native output: auto chooses the "
+                "configured local, Docker or VM builder; portable embeds "
+                "the PYZ in a launcher."
+            ),
+        )
+        parser.add_argument(
+            "--installer",
+            action="store_true",
+            help=(
+                "With --backend portable, bootstrap Python and PySide, then "
+                "run the manifest's Maire installer zipapp."
+            ),
+        )
+        parser.add_argument(
             "--publish",
             metavar="PROJECT",
             help=(
@@ -4057,6 +4417,10 @@ class Cli:
             f"python -m tools.stationer --project {namespace.project} "
             f"--manifest {namespace.manifest}"
         )
+        if namespace.backend != "auto":
+            invocation += f" --backend {namespace.backend}"
+        if namespace.installer:
+            invocation += " --installer"
         if namespace.remote:
             invocation += (
                 f" --remote {namespace.remote}"
@@ -4100,9 +4464,7 @@ class Cli:
 
         """
         # publisher imports this module, so it is loaded lazily.
-        module: ModuleType = import_module(
-            name="tools.stationer.publisher",
-        )
+        module: ModuleType = import_module(name="tools.stationer.publisher")
         try:
             _ = module.ReleasePublisher(
                 config_path=namespace.release_config,
@@ -4118,12 +4480,7 @@ class Cli:
         return 0
 
     @staticmethod
-    def _pyz(
-        *,
-        namespace: CliNamespace,
-        output: Path,
-        invocation: str,
-    ) -> int:
+    def _pyz(*, namespace: CliNamespace, output: Path, invocation: str) -> int:
         """Build a self-contained ``.pyz`` for every selected matrix cell.
 
         Args:
@@ -4137,9 +4494,7 @@ class Cli:
 
         """
         # pyz_builder imports this module, so it is loaded lazily.
-        module: ModuleType = import_module(
-            name="tools.stationer.pyz_builder",
-        )
+        module: ModuleType = import_module(name="tools.stationer.pyz_builder")
         configuration: BuildConfiguration = ManifestLoader.load(
             manifest=namespace.manifest,
             project_root=namespace.project,
@@ -4204,9 +4559,7 @@ class Cli:
             usable ``[pyz]`` table.
 
         """
-        module: ModuleType = import_module(
-            name="tools.stationer.pyz_builder",
-        )
+        module: ModuleType = import_module(name="tools.stationer.pyz_builder")
         try:
             config: PyzConfig = module.PyzConfig.load(
                 manifest=namespace.manifest,
@@ -4228,12 +4581,7 @@ class Cli:
         )
 
     @staticmethod
-    def _pypi(
-        *,
-        manifest: Path,
-        project_root: Path,
-        output: Path,
-    ) -> int:
+    def _pypi(*, manifest: Path, project_root: Path, output: Path) -> int:
         """Build PyPI distributions for the project and its dependencies.
 
         Args:
@@ -4246,9 +4594,7 @@ class Cli:
 
         """
         # pypi_builder imports this module, so it is loaded lazily.
-        module: ModuleType = import_module(
-            name="tools.stationer.pypi_builder",
-        )
+        module: ModuleType = import_module(name="tools.stationer.pypi_builder")
         configuration: BuildConfiguration = ManifestLoader.load(
             manifest=manifest,
             project_root=project_root,
@@ -4256,7 +4602,7 @@ class Cli:
         )
         _ = module.PypiBuilder().build(
             project=configuration.project,
-            output=output / "pypi",
+            output=output,
         )
         return 0
 
@@ -4291,6 +4637,8 @@ class Cli:
                 argv.extend(("--platform", platform))
             if defaults.arch is not None:
                 argv.extend(("--arch", defaults.arch))
+            if defaults.backend != "auto":
+                argv.extend(("--backend", defaults.backend))
         if defaults.dry_run:
             argv.append("--dry-run")
         return tuple(argv)
@@ -4332,11 +4680,7 @@ class Cli:
         return tuple(argv)
 
     @staticmethod
-    def _publish_configured(
-        *,
-        defaults: BuilderDefaults,
-        version: str,
-    ) -> int:
+    def _publish_configured(*, defaults: BuilderDefaults, version: str) -> int:
         """Publish the GitHub release, wiki, and PyPI distributions.
 
         Args:
@@ -4348,9 +4692,7 @@ class Cli:
 
         """
         # publisher imports this module, so it is loaded lazily.
-        module: ModuleType = import_module(
-            name="tools.stationer.publisher",
-        )
+        module: ModuleType = import_module(name="tools.stationer.publisher")
         try:
             _ = module.ReleasePublisher(
                 config_path=defaults.release_config,
@@ -4363,7 +4705,7 @@ class Cli:
         except BuildError as error:
             sys_stderr.write(f"error: {error}\n")
             return 1
-        distributions: Path = defaults.output / "pypi"
+        distributions: Path = pypi_root(root=defaults.output)
         if defaults.pypi_upload and distributions.is_dir():
             host: JobSession = open_host()
             try:

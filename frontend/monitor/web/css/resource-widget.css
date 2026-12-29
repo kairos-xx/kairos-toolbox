@@ -1,0 +1,78 @@
+/* Single component stylesheet for timed and untimed resource instruments. */
+:root {
+  /* Literal runtime row count is written by ResourceWidget.update(). */
+  --dynamic-resource-rows: 3;
+  --primary-resource-plot-track: 1.5fr;
+  --primary-resource-panel: #191f23;
+  --primary-resource-heading: #22292e;
+  --primary-resource-well: #12171a;
+  --primary-resource-label: #9faab2;
+  --base-resource-plot-track: var(--primary-resource-plot-track);
+  --base-resource-panel: var(--primary-resource-panel);
+  --base-resource-heading: var(--primary-resource-heading);
+  --base-resource-well: var(--primary-resource-well);
+  --base-resource-label: var(--primary-resource-label);
+  --base-resource-rows: var(--dynamic-resource-rows);
+  --base-resource-height: calc(var(--primary-monitor-space-unit) * 21);
+  --base-resource-area-opacity: calc(var(--primary-monitor-one) * 0.25);
+  --base-resource-selected-opacity: calc(var(--primary-monitor-one) * 0.4);
+  --catalog-resource-layout-columns: minmax(var(--base-monitor-zero),var(--base-monitor-track)) minmax(var(--base-monitor-zero),var(--base-resource-plot-track)) minmax(var(--base-monitor-zero),var(--base-monitor-track));
+  --catalog-resource-layout-rows: repeat(var(--base-resource-rows),minmax(var(--base-monitor-line-copy),var(--base-monitor-track)));
+  --catalog-resource-color-panel: var(--base-resource-panel);
+  --catalog-resource-color-heading: var(--base-resource-heading);
+  --catalog-resource-color-well: var(--base-resource-well);
+  --catalog-resource-color-label: var(--base-resource-label);
+  --catalog-resource-measure-height: var(--base-resource-height);
+  --catalog-resource-measure-gap: var(--base-monitor-space-small);
+  --catalog-resource-measure-compact-gap: var(--base-monitor-space-tight);
+  --catalog-resource-measure-padding: var(--base-monitor-space-small);
+  --catalog-resource-measure-compact-padding: var(--base-monitor-control-inset);
+  --catalog-resource-effect-area: var(--base-resource-area-opacity);
+  --catalog-resource-effect-selected-area: var(--base-resource-selected-opacity);
+  --resource-columns: var(--catalog-resource-layout-columns);
+  --resource-rows: var(--catalog-resource-layout-rows);
+  --resource-panel: var(--catalog-resource-color-panel);
+  --resource-heading: var(--catalog-resource-color-heading);
+  --resource-well: var(--catalog-resource-color-well);
+  --resource-label: var(--catalog-resource-color-label);
+  --resource-height: var(--catalog-resource-measure-height);
+  --resource-gap: var(--catalog-resource-measure-gap);
+  --resource-padding: var(--catalog-resource-measure-padding);
+  --resource-area-opacity: var(--catalog-resource-effect-area);
+  --resource-metric: var(--catalog-selection-color-foreground);
+}
+.monitor-resource-widget {
+  container-type: inline-size;
+  min-width: var(--monitor-zero);
+  overflow: hidden;
+  border: var(--monitor-border);
+  border-radius: var(--monitor-radius);
+  background: var(--resource-panel);
+  color: var(--monitor-text);
+  font-family: var(--monitor-font);
+}
+.monitor-resource-widget[data-metric="cpu"] {--resource-metric:var(--catalog-status-color-positive);}
+.monitor-resource-widget[data-metric="memory"] {--resource-metric:var(--catalog-tone-color-memory);}
+.monitor-resource-widget[data-metric="disk"] {--resource-metric:var(--catalog-status-color-warning);}
+.monitor-resource-widget[data-active="true"] {--resource-area-opacity:var(--catalog-resource-effect-selected-area);border-color:var(--resource-metric);}
+.monitor-resource-heading,.monitor-resource-body {display:grid;grid-template-columns:var(--resource-columns);gap:var(--resource-gap);padding:var(--resource-padding);}
+.monitor-resource-heading {align-items:center;border-bottom:var(--monitor-row-border);background:var(--resource-heading);}
+.monitor-resource-heading>span {min-width:var(--monitor-zero);overflow:hidden;text-overflow:var(--monitor-overflow-text);font-size:var(--monitor-caption-size);color:var(--resource-label);white-space:var(--monitor-nowrap);}
+.monitor-resource-window-title {text-align:var(--monitor-align-end);}
+.monitor-resource-heading h3 {margin:var(--monitor-zero);min-width:var(--monitor-zero);font-size:var(--monitor-caption-size);}
+.monitor-resource-widget .monitor-resource-title {display:flex;align-items:center;justify-content:center;gap:var(--monitor-tight);box-sizing:border-box;width:var(--monitor-full);min-height:var(--monitor-icon-slot);padding:var(--monitor-zero);border:var(--monitor-border-none);background:var(--monitor-clear);color:var(--resource-metric);font-family:var(--monitor-font);font-size:var(--monitor-caption-size);font-weight:var(--monitor-strong-weight);text-decoration:var(--monitor-link-decoration);white-space:var(--monitor-nowrap);}
+.monitor-resource-title .monitor-icon {flex:var(--monitor-fixed-flex);width:var(--monitor-control-icon-size);height:var(--monitor-control-icon-size);}
+.monitor-resource-stats {display:grid;grid-template-rows:var(--resource-rows);min-width:var(--monitor-zero);margin:var(--monitor-zero);}
+.monitor-resource-stats>div {display:flex;align-items:baseline;justify-content:space-between;gap:var(--monitor-tight);min-width:var(--monitor-zero);font-size:var(--monitor-caption-size);}
+.monitor-resource-stats dt {min-width:var(--monitor-zero);overflow:hidden;text-overflow:var(--monitor-overflow-text);color:var(--resource-label);font-weight:var(--monitor-weight);white-space:var(--monitor-nowrap);}
+.monitor-resource-stats dd {flex:var(--monitor-fixed-flex);margin:var(--monitor-zero);font-family:var(--monitor-code-font);font-size:var(--monitor-caption-size);font-weight:var(--monitor-medium-weight);font-variant-numeric:var(--monitor-numeric);white-space:var(--monitor-nowrap);}
+.monitor-resource-stats[data-scope="selected"]>div:first-child dd {font-weight:var(--monitor-strong-weight);color:var(--resource-metric);}
+.monitor-resource-chart {min-width:var(--monitor-zero);min-height:var(--resource-height);background:var(--resource-well);}
+.monitor-resource-open {display:block;width:var(--monitor-full);height:var(--monitor-full);}
+.monitor-resource-chart svg {display:block;width:var(--monitor-full);height:var(--resource-height);}
+.monitor-resource-chart polyline {fill:var(--monitor-clear);stroke:var(--resource-metric);stroke-width:var(--monitor-icon-stroke);}
+.monitor-resource-chart polygon {fill:var(--resource-metric);opacity:var(--resource-area-opacity);}
+.monitor-resource-widget :is(a,button):focus-visible {outline:var(--monitor-focus-outline);}
+@container (width < 370px) {
+  .monitor-resource-heading,.monitor-resource-body {--resource-gap:var(--catalog-resource-measure-compact-gap);--resource-padding:var(--catalog-resource-measure-compact-padding);}
+}

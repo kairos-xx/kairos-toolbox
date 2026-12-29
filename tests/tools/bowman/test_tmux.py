@@ -164,7 +164,10 @@ def test_style_render_empty_and_typed_fields() -> None:
     )
     expect(
         actual=style.render(),
-        expected="fg=colour250,bg=black,fill=#010203,width=10,align=centre,range=pane|%1,list=focus",
+        expected=(
+            "fg=colour250,bg=black,fill=#010203,width=10,align=centre,range=pa"
+            "ne|%1,list=focus"
+        ),
     )
 
 

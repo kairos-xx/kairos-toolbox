@@ -4,24 +4,17 @@
 from __future__ import annotations
 
 from json import JSONDecodeError, dumps, loads
-from threading import Thread
-from time import sleep
+from threading import Event, Thread
 from typing import TYPE_CHECKING, Final, Protocol, cast
 
 from .buffer import OutputRingBuffer
-from .conpty import (
-    ConPtyInfo,
-    ConPtyManager,
-    WindowsConPty,
-)
+from .conpty import ConPtyInfo, ConPtyManager, WindowsConPty
 from .core import District, SessionRepository
 from .daemon_control import DaemonControl
-from .events import (
-    DistrictEvent,
-    EventDetails,
-    EventTypes,
-)
+from .events import DistrictEvent, EventDetails, EventTypes
 from .identity import IdentityStore
+from .idle_policy import IdlePolicy
+from .idle_reaper import IdleReaper
 from .ipc import EventServer
 from .monitoring import Monitor, SessionSnapshot
 from .privacy import PrivacyPolicy
@@ -76,10 +69,16 @@ class DistrictDaemon:
         self._buffers: dict[str, OutputRingBuffer] = {}
         self._previous_output: dict[str, str] = {}
         self._previous_state: dict[str, str] = {}
+        self._sampling_stopped: Final[Event] = Event()
         self._identity: IdentityStore = IdentityStore(home=home)
         self.recorder: EventRecorder = EventRecorder(home=home)
         self.service: District = District(
             repository=SessionRepository(home=home),
+        )
+        self._reaper: IdleReaper = IdleReaper(
+            service=self.service,
+            database=self.service.repository.database,
+            policy=IdlePolicy.load(home=home),
         )
         self.conpty: ConPtyManager | None = (
             ConPtyManager(policy=self._policy)
@@ -103,11 +102,14 @@ class DistrictDaemon:
             The daemon exit status.
 
         """
-        _ = Thread(
-            target=self._sample,
-            daemon=True,
-        ).start()
-        self.server.serve()
+        self._sampling_stopped.clear()
+        sampler: Thread = Thread(target=self._sample, daemon=True)
+        sampler.start()
+        try:
+            self.server.serve()
+        finally:
+            self._sampling_stopped.set()
+            sampler.join()
         return 0
 
     def sample_once(self) -> None:
@@ -127,10 +129,7 @@ class DistrictDaemon:
 
         """
         try:
-            value: JsonValue = cast(
-                typ="JsonValue",
-                val=loads(s=payload),
-            )
+            value: JsonValue = cast(typ="JsonValue", val=loads(s=payload))
         except JSONDecodeError:
             return
         if not isinstance(value, dict):
@@ -138,19 +137,13 @@ class DistrictDaemon:
         event_type: JsonValue = value.get("event_type")
         if event_type != EventTypes.output_activity:
             return
-        session_uuid: str = self._json_string(
-            value=value.get("session_uuid"),
-        )
-        output: str = self._json_string(
-            value=value.get("payload"),
-        )
+        session_uuid: str = self._json_string(value=value.get("session_uuid"))
+        output: str = self._json_string(value=value.get("payload"))
         if not session_uuid or not output:
             return
         buffer: OutputRingBuffer = self._buffers.setdefault(
             session_uuid,
-            OutputRingBuffer(
-                limit_bytes=self._policy.output_limit_bytes,
-            ),
+            OutputRingBuffer(limit_bytes=self._policy.output_limit_bytes),
         )
         buffer.append(text=output + "\n")
 
@@ -165,6 +158,9 @@ class DistrictDaemon:
 
         """
         operation: str = request.get("op", "")
+        if operation == "reload-idle":
+            self._reaper.configure(policy=IdlePolicy.load(home=self._home))
+            return "OK"
         buffer_result: str | None = self._handle_buffer(
             operation=operation,
             request=request,
@@ -203,21 +199,13 @@ class DistrictDaemon:
             value=request.get("command", "[]"),
         )
         if not command:
-            command = (
-                "powershell.exe",
-                "-NoLogo",
-            )
+            command = ("powershell.exe", "-NoLogo")
         info: ConPtyInfo = manager.create(
             session_uuid=request.get("session_uuid", ""),
             command=command,
             cwd=request.get("cwd", ""),
         )
-        return dumps(
-            obj={
-                "pid": info.pid,
-                "alive": info.alive,
-            },
-        )
+        return dumps(obj={"pid": info.pid, "alive": info.alive})
 
     @classmethod
     def _command(cls, *, value: str) -> tuple[str, ...]:
@@ -231,19 +219,14 @@ class DistrictDaemon:
 
         """
         try:
-            decoded: JsonValue = cast(
-                typ="JsonValue",
-                val=loads(s=value),
-            )
+            decoded: JsonValue = cast(typ="JsonValue", val=loads(s=value))
         except JSONDecodeError:
             return ()
         if not isinstance(decoded, list):
             return ()
         command: list[str] = []
         for item in decoded:
-            argument: str | None = cls._command_argument(
-                value=item,
-            )
+            argument: str | None = cls._command_argument(value=item)
             if argument is not None:
                 command.append(argument)
         return tuple(command)
@@ -311,9 +294,10 @@ class DistrictDaemon:
 
     def _sample(self) -> None:
         """Continuously emit meaningful state/output changes."""
-        while True:
+        while not self._sampling_stopped.is_set():
             self.sample_once()
-            sleep(0.5)
+            if self._sampling_stopped.wait(timeout=0.5):
+                return
 
     def _sample_entry(self, *, entry: SessionEntry) -> None:
         """Sample one session and record state and output changes.
@@ -323,14 +307,9 @@ class DistrictDaemon:
 
         """
         snapshot: SessionSnapshot = Monitor.snapshot(entry=entry)
-        self._record_state_change(
-            entry=entry,
-            snapshot=snapshot,
-        )
-        self._record_output_change(
-            entry=entry,
-            snapshot=snapshot,
-        )
+        self._record_state_change(entry=entry, snapshot=snapshot)
+        self._record_output_change(entry=entry, snapshot=snapshot)
+        _ = self._reaper.inspect(entry=entry, snapshot=snapshot)
 
     def _record_state_change(
         self,
@@ -345,10 +324,7 @@ class DistrictDaemon:
             snapshot: Current session snapshot.
 
         """
-        previous_state: str = self._previous_state.get(
-            entry.uuid,
-            "",
-        )
+        previous_state: str = self._previous_state.get(entry.uuid, "")
         if previous_state and snapshot.state != previous_state:
             event_type: str = (
                 EventTypes.session_idle
@@ -387,10 +363,7 @@ class DistrictDaemon:
             snapshot: Current session snapshot.
 
         """
-        previous_output: str = self._previous_output.get(
-            entry.uuid,
-            "",
-        )
+        previous_output: str = self._previous_output.get(entry.uuid, "")
         if not snapshot.output or snapshot.output == previous_output:
             return
         self.recorder.record(
@@ -431,9 +404,7 @@ class DistrictDaemon:
         if operation != "buffer":
             return None
         session_uuid: str = request.get("session_uuid", "")
-        buffer: OutputRingBuffer | None = self._buffers.get(
-            session_uuid,
-        )
+        buffer: OutputRingBuffer | None = self._buffers.get(session_uuid)
         return buffer.text() if buffer is not None else ""
 
     def _handle_conpty(
@@ -455,19 +426,11 @@ class DistrictDaemon:
 
         """
         if operation == "conpty-create":
-            return self._conpty_create(
-                manager=manager,
-                request=request,
-            )
+            return self._conpty_create(manager=manager, request=request)
         if operation == "conpty-output":
-            return manager.output(
-                session_uuid=request.get("session_uuid", ""),
-            )
+            return manager.output(session_uuid=request.get("session_uuid", ""))
         if operation == "conpty-write":
-            return self._conpty_write(
-                manager=manager,
-                request=request,
-            )
+            return self._conpty_write(manager=manager, request=request)
         if operation == "conpty-kill":
             killed: bool = manager.kill(
                 session_uuid=request.get("session_uuid", ""),

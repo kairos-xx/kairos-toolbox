@@ -25,16 +25,22 @@ authors = [{ name = "Joao Lopes" }]
 dependencies = [
     "coverage>=7.6",
     "uvicorn>=0.34",
+    "webauthn>=2.2,<3",
     "websockets>=13",
     "pytest>=8.4",
     "fastapi>=0.115,<0.160",
     "starlette>=0.46,<1",
     "httpx>=0.28,<1",
+    "python-multipart>=0.0.9",
     "psutil>=7.1",
+    "pillow>=11",
     "types-psutil",
     "numpy>=2.0",
     "opencv-python>=4.10",
 ]
+
+[dependency-groups]
+dev = ["types-setuptools"]
 
 #
 # LINTING
@@ -98,7 +104,7 @@ root = "plugins/simple_web_server"
 
 [[tool.basedpyright.executionEnvironments]]
 root = "tools/district"
-extraPaths = ["tools"]
+extraPaths = [".", "tools"]
 
 [[tool.basedpyright.executionEnvironments]]
 root = "tools/bowman"
@@ -127,22 +133,40 @@ search-path = [".", "tools"]
 [tool.coverage.run]
 branch = true
 source = ["."]
+omit = [
+    "*/pyscript",
+    "*/signature_bootstrap.py",
+    "*/shibokensupport/*",
+]
 
 [tool.coverage.report]
 fail_under = 90
 show_missing = true
 skip_covered = false
+omit = [
+    "*/pyscript",
+    "*/signature_bootstrap.py",
+    "*/shibokensupport/*",
+]
 
 
 [tool.exactus]
-collect-files = true # bundle FILES/{README,TREE,files.zip} with
-clean = true         # clear reports before running; a list
+collect-files = true  # bundle FILES/{README,TREE,files.zip} with
+clear = true          # clear reports before running; a list
+exclude = [
+    "dev",
+    "dev/**",
+    "artifacts",
+    "artifacts/**",
+]
 
 
 [tool.exactus.coverage_tests]
 fail-under = 90       # overall Python+JS coverage floor
 per-file-minimum = 80 # per-source-file coverage floor
 
+[tool.exactus.kwargs_typehints]
+python = ".venv"
 
 #
 # RELEASE AUTOMATION
@@ -164,8 +188,10 @@ platforms = ["macos", "linux"]
 # native | arm64 | amd64 | all — build both macOS architectures; amd64 runs
 # through the [macos] python_amd64 interpreter under Rosetta.
 arch = "all"
-# native | pyz | pypi
+# native | pyz | pypi. The native format can use backend = "auto", "docker",
+# "vm", or "portable"; portable is the embedded-launcher implementation.
 formats = ["native", "pyz", "pypi"]
+backend = "auto"
 # GitHub release target: a project name from release.toml. Remove the key
 # to build without publishing.
 publish = "district"
@@ -208,10 +234,19 @@ artifacts = []       # publish
 # is driven through the UTM guest agent.
 [tool.stationer.tests]
 windows_vm = "utm:Windows 2"
+# Portable-installer QEMU tests use names from Conjure's VM registry and an
+# explicit Stationer architecture (amd64 or arm64). Configure either these
+# keys or the matching STATIONER_<PLATFORM>_QEMU_{VM,ARCH} environment values.
+# linux_qemu_bundle: set STATIONER_LINUX_QEMU_BUNDLE for a local guest
+linux_qemu_arch = "amd64"
+windows_qemu_vm = "utm:Windows 2"
+windows_qemu_arch = "arm64"
+# windows_qemu_bundle: set STATIONER_WINDOWS_QEMU_BUNDLE for a local guest
 
 # `python -m tools.charter` exposes a local port through ngrok, pinggy,
-# tunnl or runlocal. The stationer's `--remote` workers reuse these
-# settings when their `--expose` selects a charter backend.
+# tunnl or runlocal. The stationer's `--remote` workers and `district
+# --web --expose …` reuse these settings when their `--expose` selects a
+# charter backend.
 [tool.charter]
 backend = "direct"  # direct | ngrok | pinggy | tunnl | runlocal
 json_output = false
@@ -220,21 +255,15 @@ json_output = false
 ssh_executable = "ssh"                         # pinggy and tunnl (they charter over OpenSSH)
 expect_executable = "expect"                   # pinggy
 npx_executable = "npx"                         # runlocal
-url_timeout_seconds = 20.0                     # log-discovered URL wait
+url_timeout_seconds = 45.0                     # log-discovered URL wait
 ngrok_timeout_seconds = 15.0                   # ngrok charter establishment wait
 stop_timeout_seconds = 5.0                     # graceful stop grace period
 shortener = "https://shrtr.top/api/v1/shorten"
 keep_alive = false                             # outlive the process; end with `stop`
 # ttl_seconds = 3600.0          # stop each charter after this long
 # registry_path = "~/.charter/tunnels.json"
-
-# `district --web --expose …` reads its own charter table (the ngrok token and
-# the rest of the backend settings come from [tool.charter]).
-[tool.district.charter]
-backend = "direct" # direct | ngrok | pinggy | tunnl | runlocal
-# ngrok_authtoken = "…"
-# alias = "my-district"
-# shorten = true
+# alias = "my-district"         # requested custom short-link alias
+# shorten = true                # shorten the backend-assigned public URL
 
 # conjure reads configuration from [tool.conjure]. Machine-local settings
 # (user names, home paths, VM disks) belong in ~/.conjure/settings.toml,
@@ -298,3 +327,153 @@ poll_interval_seconds = 0.5
 [tool.conjure.guest]
 # shutdown_command = ["sudo", "shutdown", "-h", "now"]
 ssh_port = 22
+
+# Immutable QEMU/Docker archives can be partitioned without recompression.
+# CLI: --archive-temp-dir on worker `run` and `use` overrides the temporary
+# directory. Python: WorkerRunOptions(temporary_directory=...) and
+# WorkerProject(archive_temporary_directory=...) provide the same control.
+[tool.conjure.archives]
+chunk_size = 67108864
+# temporary_directory = "/path/to/fast-temporary-storage"
+
+# Unattended Windows ISO builds. These values are also available through
+# SettingsLoader overrides and WindowsBuildOptions in the Python API.
+[tool.conjure.windows]
+memory_mib = 4096
+cpu_cores = 2
+disk_size = "64G"
+install_timeout_seconds = 14400.0
+# temporary_directory = "/path/to/fast-temporary-storage"
+# answer_template = "tools/conjure/templates/images/windows/setup/Autounattend.xml"
+# provision_template = "tools/conjure/templates/images/windows/provision/provision.ps1"
+# ARM64 ISO (Windows 11 Client): artifacts/tools_pipelines/conjure/sources/iso/windows/windows-arm64-qemu.iso
+# ARM64 WIM index = 3; language = "en-GB"
+# ARM64 SHA-256 = "500bcb6f272b7c455156470ea06816f558f13b885723f84ee9eab7534c7dee61"
+# AMD64 ISO (Windows 11 IoT LTSC): artifacts/tools_pipelines/conjure/sources/iso/windows/windows-amd64-qemu.iso
+# AMD64 WIM index = 1; language = "en-US"
+# AMD64 SHA-256 = "2cee70bd183df42b92a2e0da08cc2bb7a2a9ce3a3841955a012c0f77aeb3cb29"
+
+# qrpen — dependency-free QR generation for terminals, files, and hooks.
+#
+# Every key below may be set globally in [tool.qrpen] or per-mode inside a
+# [tool.qrpen.<mode>] table; the mode table wins over the global table, and
+# explicit CLI flags / API options win over both. `mode` selects the
+# default output mode (terminal | txt | md | svg | png | hook).
+[tool.qrpen]
+# mode = "terminal"             # default output mode (CLI: --mode)
+# error_correction = "medium"   # low | medium | quartile | high
+# instruction = ""              # text appended to hook output
+# content = "https://example.com"  # payload when the CLI arg is omitted
+# output_file = "qr.txt"        # write the artifact to this path (CLI: --output-file)
+# size = false                  # print produced dimensions and exit (--size)
+# settings = false              # print resolved settings and exit (--settings)
+# border = 2                    # quiet-zone modules around the code
+# invert = false                # swap dark/light modules
+# ratio = 2.6                   # terminal cell height/width compensation (text modes)
+# scale = 8                     # PNG pixels per QR module
+# foreground = "black"          # module color: CSS name, "default", #RRGGBB (svg/png)
+# background = "white"          # quiet-zone color (svg/png)
+# qr_foreground = "black"       # module color (terminal)
+# qr_background = "white"       # quiet-zone color (terminal)
+# compact = true                # half-height cells via upper-half blocks (terminal)
+# ansi = true                   # emit truecolor escape sequences (terminal)
+# frame = false                 # wrap the code in a box-drawing frame (terminal)
+# frame_color = "blue"          # frame color (terminal)
+
+# Terminal rendering to stdout (`qrpen <content>` with no --output-file,
+# or --mode txt without a file).
+[tool.qrpen.terminal]
+# border = 2
+# compact = true
+# invert = false
+# ansi = true
+# frame = false
+# frame_color = "blue"
+# qr_foreground = "black"
+# qr_background = "white"
+
+# UTF-8 text artifact (--mode txt).
+[tool.qrpen.txt]
+# output_file = "qr.txt"
+# border = 2
+# invert = false
+# ratio = 2.6
+
+# Markdown artifact (--mode md): the txt block in a fence.
+[tool.qrpen.md]
+# output_file = "qr.md"
+# border = 2
+# invert = false
+# ratio = 2.6
+
+# Responsive viewBox-only SVG (--mode svg).
+[tool.qrpen.svg]
+# output_file = "qr.svg"
+# border = 2
+# invert = false
+# foreground = "black"
+# background = "white"
+
+# Lossless PNG (--mode png); scale resamples cleanly.
+[tool.qrpen.png]
+# output_file = "qr.png"
+# border = 2
+# invert = false
+# scale = 8
+# foreground = "black"
+# background = "white"
+
+# Session-hook artifact (--mode hook): framed code plus the
+# display instruction consumed by the host session.
+[tool.qrpen.hook]
+# output_file = "qr.txt"
+# border = 2
+# invert = false
+# ratio = 2.6
+
+# Agent/surface calibration corrects host renderer cell proportions without
+# changing the encoded content. Wildcard context supplies an agent fallback.
+[tool.qrpen.calibration.codex.plugin]
+ratio = 2.5
+presentation = "image"
+
+[tool.qrpen.calibration.claude-code.plugin]
+ratio = 2.5
+presentation = "image"
+
+[tool.qrpen.calibration.codex.cli]
+ratio = 2.6
+
+[tool.qrpen.calibration.claude-code.cli]
+ratio = 2.6
+
+[tool.qrpen.calibration.devin.agent]
+ratio = 3.4
+presentation = "image"
+
+[tool.qrpen.calibration.devin.vscode]
+ratio = 3.4
+presentation = "image"
+
+[tool.qrpen.calibration.devin.desktop]
+ratio = 3.4
+presentation = "image"
+
+[tool.qrpen.calibration.devin.plugin]
+ratio = 3.4
+presentation = "image"
+
+[tool.qrpen.calibration.cursor.agent]
+ratio = 3.4
+
+[tool.qrpen.calibration.codex.desktop]
+ratio = 3.1
+presentation = "image"
+
+[tool.qrpen.calibration.claude-code.desktop]
+ratio = 3.2
+presentation = "image"
+
+[tool.bowman]
+# Issue district URIs as "district://s/<code>" short links by default.
+short = false

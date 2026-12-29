@@ -12,27 +12,14 @@ from subprocess import CompletedProcess
 from typing import TYPE_CHECKING
 
 import pytest
+from district import monitoring as monitoring_module
 from district import notifications
-from district.agent import (
-    AgentConfiguration,
-    AgentDetector,
-    AgentType,
-)
+from district.agent import AgentConfiguration, AgentDetector, AgentType
 from district.buffer import OutputRingBuffer
-from district.events import (
-    DistrictEvent,
-    EventDetails,
-    EventTypes,
-)
-from district.identity import (
-    IdentityStore,
-    ProcessIdentity,
-)
+from district.events import DistrictEvent, EventDetails, EventTypes
+from district.identity import IdentityStore, ProcessIdentity
 from district.models import SessionEntry
-from district.monitoring import (
-    Monitor,
-    SessionSnapshot,
-)
+from district.monitoring import Monitor, SessionSnapshot
 from district.notifications import (
     NotificationRule,
     NotificationRules,
@@ -42,9 +29,7 @@ from district.privacy import PrivacyPolicy, Redactor
 from district.process import run
 from district.product import state_directory
 from district.providers import ProviderRegistry
-from district.storage import (
-    Constants as StorageConstants,
-)
+from district.storage import Constants as StorageConstants
 from district.storage import DistrictDatabase
 
 from .helpers import check, expect
@@ -167,15 +152,9 @@ def test_privacy_policy_invalid(tmp_path: Path) -> None:
     directory.mkdir(exist_ok=True)
     path: Path = directory / "privacy.json"
     _ = path.write_text(data="{broken", encoding="utf-8")
-    expect(
-        actual=PrivacyPolicy.load(home=tmp_path).history_days,
-        expected=30,
-    )
+    expect(actual=PrivacyPolicy.load(home=tmp_path).history_days, expected=30)
     _ = path.write_text(data="[]", encoding="utf-8")
-    expect(
-        actual=PrivacyPolicy.load(home=tmp_path).history_days,
-        expected=30,
-    )
+    expect(actual=PrivacyPolicy.load(home=tmp_path).history_days, expected=30)
 
 
 def test_redactor_patterns() -> None:
@@ -296,6 +275,52 @@ def test_monitor_snapshot_hook() -> None:
     expect(actual=snapshot.age_seconds, expected=0)
 
 
+def test_monitor_snapshot_tmux_uses_captured_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Snapshot a tmux session through deterministic command results.
+
+    Args:
+        monkeypatch: Pytest monkeypatch fixture.
+
+    """
+
+    def fake_run(
+        *,
+        args: tuple[str, ...],
+        check: bool,
+        capture_output: bool = False,
+        cwd: Path | None = None,
+    ) -> CompletedProcess[str]:
+        """Return tmux metadata followed by captured output.
+
+        Args:
+            args: Command argument vector.
+            check: Whether failure should raise (unused).
+            capture_output: Whether output was requested (unused).
+            cwd: Requested working directory (unused).
+
+        Returns:
+            Successful deterministic tmux result.
+
+        """
+        _ = (check, capture_output, cwd)
+        output: str = "2\tnode\n" if "display-message" in args else "ready\n"
+        return CompletedProcess(
+            args=args,
+            returncode=0,
+            stdout=output,
+            stderr="",
+        )
+
+    monkeypatch.setattr(target=monitoring_module, name="run", value=fake_run)
+    snapshot: SessionSnapshot = Monitor.snapshot(entry=_entry(backend="tmux"))
+    expect(actual=snapshot.state, expected="ACTIVE")
+    expect(actual=snapshot.clients, expected=2)
+    expect(actual=snapshot.current_command, expected="node")
+    expect(actual=snapshot.output, expected="ready")
+
+
 def test_monitor_snapshot_dead_hook() -> None:
     """Mark dead hook sessions as dead."""
     entry: SessionEntry = _entry(backend="hook", agent_state="DEAD")
@@ -331,10 +356,7 @@ def test_agent_configuration_roundtrip(tmp_path: Path) -> None:
     agents: tuple[AgentType, ...] = AgentConfiguration.load(home=tmp_path)
     names: frozenset[str] = frozenset(agent.identifier for agent in agents)
     check(condition="codex" in names, reason="codex signature written")
-    check(
-        condition="claude-code" in names,
-        reason="claude signature written",
-    )
+    check(condition="claude-code" in names, reason="claude signature written")
     config: Path = tmp_path / ".district" / "agents.json"
     check(condition=config.is_file(), reason="defaults persisted")
     again: tuple[AgentType, ...] = AgentConfiguration.load(home=tmp_path)
@@ -446,10 +468,7 @@ def test_agent_detection_no_markers(
 def test_agent_ancestor_commands() -> None:
     """Walk real process ancestry through ps."""
     commands: tuple[str, ...] = AgentDetector.ancestor_commands()
-    check(
-        condition=len(commands) > 0,
-        reason="ancestor commands discovered",
-    )
+    check(condition=len(commands) > 0, reason="ancestor commands discovered")
 
 
 def test_agent_match_signatures() -> None:
@@ -544,10 +563,7 @@ def test_agent_detection_devin_ide_ancestors(
             "/Applications/Devin.app/Contents/MacOS/Devin",
         ),
     )
-    expect(
-        actual=AgentDetector.detect(),
-        expected=("devin", "process_tree"),
-    )
+    expect(actual=AgentDetector.detect(), expected=("devin", "process_tree"))
 
 
 def test_agent_detection_disable_opt_out(
@@ -610,10 +626,7 @@ def test_event_create_and_json() -> None:
     """Create timestamped redacted events and serialise them."""
     event: DistrictEvent = _event()
     check(condition=event.id != "", reason="event id generated")
-    check(
-        condition=event.occurred_at != "",
-        reason="timestamp generated",
-    )
+    check(condition=event.occurred_at != "", reason="timestamp generated")
     check(
         condition='"agent":"claude"' in event.json(),
         reason="json serialises details",
@@ -652,9 +665,7 @@ def test_notification_rule_matching() -> None:
         expected=False,
     )
     expect(
-        actual=NotificationRule(min_duration_seconds=9.0).matches(
-            event=event,
-        ),
+        actual=NotificationRule(min_duration_seconds=9.0).matches(event=event),
         expected=False,
     )
     expect(
@@ -707,9 +718,7 @@ def test_notification_rules_read(tmp_path: Path) -> None:
     check(condition=loaded[0].failed_only, reason="rule fields parsed")
 
 
-def test_notifier_for_event(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_notifier_for_event(monkeypatch: pytest.MonkeyPatch) -> None:
     """Notify through the platform channel for matching rules.
 
     Args:
@@ -745,15 +754,10 @@ def test_notifier_for_event(
         reason="matching rule delivers",
     )
     check(condition=len(calls) > 0, reason="platform command invoked")
-    expect(
-        actual=Notifier.for_event(event=event, rules=()),
-        expected=False,
-    )
+    expect(actual=Notifier.for_event(event=event, rules=()), expected=False)
 
 
-def test_notifier_send_failure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_notifier_send_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """Return failure when the platform notifier cannot run.
 
     Args:
@@ -784,10 +788,7 @@ def test_notifier_send_failure(
 
     target: ModuleType = notifications
     monkeypatch.setattr(target=target, name="run", value=fake_run)
-    expect(
-        actual=Notifier.send(title="t", message="m"),
-        expected=False,
-    )
+    expect(actual=Notifier.send(title="t", message="m"), expected=False)
 
 
 def test_database_operational_roundtrip(tmp_path: Path) -> None:
@@ -890,10 +891,7 @@ def test_district_state_directory_is_secured(tmp_path: Path) -> None:
     """
     current: Path = state_directory(home=tmp_path)
     expect(actual=current, expected=tmp_path / ".district")
-    check(
-        condition=current.is_dir(),
-        reason="state directory must exist",
-    )
+    check(condition=current.is_dir(), reason="state directory must exist")
 
 
 def test_provider_registry(tmp_path: Path) -> None:

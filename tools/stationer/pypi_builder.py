@@ -20,11 +20,8 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Final, final
 
 from tools.conjure import QemuRunnerError
-from tools.stationer.builder import (
-    ProjectConfig,
-    SourceStaging,
-    job_failure,
-)
+from tools.stationer.builder import ProjectConfig, SourceStaging, job_failure
+from tools.stationer.layout import Kind, kind_of, pypi_cell
 from tools.stationer.sessions import HostConstants, open_host
 
 if TYPE_CHECKING:
@@ -64,7 +61,8 @@ class PypiBuilder:
 
         Args:
             project: Project configuration.
-            output: Directory that receives the ``.whl``/``.tar.gz`` files.
+            output: Build output root; files land in
+                ``bin/pypi/<kind>/<name>``.
 
         Returns:
             The distribution paths produced, dependencies first.
@@ -78,9 +76,7 @@ class PypiBuilder:
         host: JobSession = self._open_host()
         try:
             host.start()
-            with TemporaryDirectory(
-                prefix="stationer-pypi-",
-            ) as temporary:
+            with TemporaryDirectory(prefix="stationer-pypi-") as temporary:
                 dependencies, source = SourceStaging.stage(
                     project=project,
                     directory=Path(temporary) / "staged",
@@ -90,8 +86,15 @@ class PypiBuilder:
                     directory=Path(temporary) / "venv",
                 )
                 for root in (*dependencies, source):
-                    destination: Path = output / (
-                        project.name if root == source else root.name
+                    kind: Kind = (
+                        kind_of(project_path=project.root)
+                        if root == source
+                        else "tools"
+                    )
+                    destination: Path = pypi_cell(
+                        root=output,
+                        kind=kind,
+                        name=project.name if root == source else root.name,
                     )
                     destination.mkdir(parents=True, exist_ok=True)
                     known: set[Path] = set(destination.iterdir())
@@ -142,13 +145,7 @@ class PypiBuilder:
 
         """
         _ = host.run(
-            command=(
-                executable,
-                "-I",
-                "-m",
-                "venv",
-                str(object=directory),
-            ),
+            command=(executable, "-I", "-m", "venv", str(object=directory)),
             check=True,
             timeout_seconds=HostConstants.timeout_seconds,
         )

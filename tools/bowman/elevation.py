@@ -97,25 +97,14 @@ class PrivilegeBroker:
             raise ElevationError(msg)
         if required_capability not in grant.capabilities:
             msg = "Elevation grant does not authorize this capability."
-            raise ElevationError(
-                msg,
-            )
+            raise ElevationError(msg)
         platform_name: str = system()
         if platform_name == "Linux":
-            return cls.linux(
-                executable=executable,
-                arguments=arguments,
-            )
+            return cls.linux(executable=executable, arguments=arguments)
         if platform_name == "Darwin":
-            return cls.macos(
-                executable=executable,
-                arguments=arguments,
-            )
+            return cls.macos(executable=executable, arguments=arguments)
         if name == "nt":
-            return cls.windows(
-                executable=executable,
-                arguments=arguments,
-            )
+            return cls.windows(executable=executable, arguments=arguments)
         msg = f"Unsupported operating system: {platform_name}."
         raise ElevationError(msg)
 

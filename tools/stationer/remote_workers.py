@@ -12,11 +12,7 @@ from tools.stationer.installer_support import render, template
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from tools.stationer.conjure import (
-        Credentials,
-        Payload,
-        RemoteSpec,
-    )
+    from tools.stationer.conjure import Credentials, Payload, RemoteSpec
 
 
 @final

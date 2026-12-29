@@ -36,7 +36,16 @@ class Constants:
         Path.home() / ".conjure" / "settings.toml"
     )
     tables: Final[frozenset[str]] = frozenset(
-        {"general", "local", "docker", "qemu", "ssh", "guest"},
+        {
+            "general",
+            "local",
+            "docker",
+            "qemu",
+            "ssh",
+            "guest",
+            "archives",
+            "windows",
+        },
     )
 
 
@@ -81,6 +90,15 @@ class Settings:
         ssh_poll_interval_seconds: Readiness polling delay.
         guest_shutdown_command: Graceful guest shutdown command.
         guest_ssh_port: SSH service port inside the guest.
+        archives_temporary_directory: Temporary chunk reconstruction root.
+        archives_chunk_size: Default generated archive chunk size.
+        windows_memory_mib: Windows installer memory allocation.
+        windows_cpu_cores: Windows installer virtual CPU count.
+        windows_disk_size: Windows guest disk size.
+        windows_install_timeout_seconds: Windows SSH readiness deadline.
+        windows_temporary_directory: Optional Windows build workspace root.
+        windows_answer_template: Optional unattended XML template.
+        windows_provision_template: Optional provisioning script template.
 
     """
 
@@ -119,6 +137,15 @@ class Settings:
     ssh_poll_interval_seconds: float = 0.5
     guest_shutdown_command: tuple[str, ...] | None = None
     guest_ssh_port: int = 22
+    archives_temporary_directory: Path | None = None
+    archives_chunk_size: int = 64 * 1024 * 1024
+    windows_memory_mib: int = 4096
+    windows_cpu_cores: int = 2
+    windows_disk_size: str = "64G"
+    windows_install_timeout_seconds: float = 7200.0
+    windows_temporary_directory: Path | None = None
+    windows_answer_template: Path | None = None
+    windows_provision_template: Path | None = None
 
 
 @final
@@ -162,6 +189,15 @@ class SettingsLoader:
             "ssh_poll_interval_seconds",
             "guest_shutdown_command",
             "guest_ssh_port",
+            "archives_temporary_directory",
+            "archives_chunk_size",
+            "windows_memory_mib",
+            "windows_cpu_cores",
+            "windows_disk_size",
+            "windows_install_timeout_seconds",
+            "windows_temporary_directory",
+            "windows_answer_template",
+            "windows_provision_template",
         },
     )
 
@@ -312,10 +348,7 @@ class SettingsLoader:
                 key="docker_executable",
                 default=Path("docker"),
             ),
-            docker_image=cls._optional_str(
-                raw=raw,
-                key="docker_image",
-            ),
+            docker_image=cls._optional_str(raw=raw, key="docker_image"),
             docker_working_directory=cls._optional_str(
                 raw=raw,
                 key="docker_working_directory",
@@ -324,10 +357,7 @@ class SettingsLoader:
                 raw=raw,
                 key="docker_create_arguments",
             ),
-            docker_command=cls._strings(
-                raw=raw,
-                key="docker_command",
-            ),
+            docker_command=cls._strings(raw=raw, key="docker_command"),
             docker_remove_on_close=cls._boolean(
                 raw=raw,
                 key="docker_remove_on_close",
@@ -343,14 +373,8 @@ class SettingsLoader:
                 key="docker_owns_container",
                 default=True,
             ),
-            qemu_executable=cls._optional_path(
-                raw=raw,
-                key="qemu_executable",
-            ),
-            qemu_arguments=cls._strings(
-                raw=raw,
-                key="qemu_arguments",
-            ),
+            qemu_executable=cls._optional_path(raw=raw, key="qemu_executable"),
+            qemu_arguments=cls._strings(raw=raw, key="qemu_arguments"),
             qemu_network_device=cls._string(
                 raw=raw,
                 key="qemu_network_device",
@@ -399,23 +423,13 @@ class SettingsLoader:
                 key="qemu_process_executable",
                 default=Path("ps"),
             ),
-            qemu_image_roots=cls._paths(
-                raw=raw,
-                key="qemu_image_roots",
-            ),
-            ssh_username=cls._optional_str(
-                raw=raw,
-                key="ssh_username",
-            ),
+            qemu_image_roots=cls._paths(raw=raw, key="qemu_image_roots"),
+            ssh_username=cls._optional_str(raw=raw, key="ssh_username"),
             ssh_identity_file=cls._optional_path(
                 raw=raw,
                 key="ssh_identity_file",
             ),
-            ssh_host=cls._string(
-                raw=raw,
-                key="ssh_host",
-                default="127.0.0.1",
-            ),
+            ssh_host=cls._string(raw=raw, key="ssh_host", default="127.0.0.1"),
             ssh_port=cls._optional_int(raw=raw, key="ssh_port"),
             ssh_executable=cls._path(
                 raw=raw,
@@ -450,6 +464,47 @@ class SettingsLoader:
                 key="guest_ssh_port",
                 default=22,
             ),
+            archives_temporary_directory=cls._optional_path(
+                raw=raw,
+                key="archives_temporary_directory",
+            ),
+            archives_chunk_size=cls._integer(
+                raw=raw,
+                key="archives_chunk_size",
+                default=64 * 1024 * 1024,
+            ),
+            windows_memory_mib=cls._integer(
+                raw=raw,
+                key="windows_memory_mib",
+                default=4096,
+            ),
+            windows_cpu_cores=cls._integer(
+                raw=raw,
+                key="windows_cpu_cores",
+                default=2,
+            ),
+            windows_disk_size=cls._string(
+                raw=raw,
+                key="windows_disk_size",
+                default="64G",
+            ),
+            windows_install_timeout_seconds=cls._number(
+                raw=raw,
+                key="windows_install_timeout_seconds",
+                default=7200.0,
+            ),
+            windows_temporary_directory=cls._optional_path(
+                raw=raw,
+                key="windows_temporary_directory",
+            ),
+            windows_answer_template=cls._optional_path(
+                raw=raw,
+                key="windows_answer_template",
+            ),
+            windows_provision_template=cls._optional_path(
+                raw=raw,
+                key="windows_provision_template",
+            ),
         )
 
     @classmethod
@@ -469,10 +524,7 @@ class SettingsLoader:
         """
         if key not in raw:
             return ()
-        value: tuple[str, ...] | None = cls._sequence(
-            raw=raw,
-            key=key,
-        )
+        value: tuple[str, ...] | None = cls._sequence(raw=raw, key=key)
         if value is None:
             msg: str = f"{key} must be a string list."
             raise TypeError(msg)
@@ -500,10 +552,7 @@ class SettingsLoader:
         """
         if raw.get(key) is None:
             return None
-        value: tuple[str, ...] | None = cls._sequence(
-            raw=raw,
-            key=key,
-        )
+        value: tuple[str, ...] | None = cls._sequence(raw=raw, key=key)
         if value is None:
             msg: str = f"{key} must be a string list or null."
             raise TypeError(msg)
@@ -693,11 +742,7 @@ class SettingsLoader:
         return Path(value)
 
     @staticmethod
-    def _sequence(
-        *,
-        raw: SettingTable,
-        key: str,
-    ) -> tuple[str, ...] | None:
+    def _sequence(*, raw: SettingTable, key: str) -> tuple[str, ...] | None:
         """Return a string-sequence field or ``None`` when malformed.
 
         Args:

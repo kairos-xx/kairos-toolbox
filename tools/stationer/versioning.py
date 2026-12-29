@@ -20,7 +20,11 @@ class Constants:
     """
 
     version: Final[Pattern[str]] = regex_compile(
-        pattern="^(?P<major>0|[1-9]\\d*)\\.(?P<minor>0|[1-9]\\d*)\\.(?P<patch>0|[1-9]\\d*)(?:-(?P<prerelease>[0-9A-Za-z.-]+))?(?:\\+(?P<build>[0-9A-Za-z.-]+))?$",
+        pattern=(
+            "^(?P<major>0|[1-9]\\d*)\\.(?P<minor>0|[1-9]\\d*)\\.(?P<patch>0|[1"
+            "-9]\\d*)(?:-(?P<prerelease>[0-9A-Za-z.-]+))?(?:\\+(?P<build>[0-9A"
+            "-Za-z.-]+))?$"
+        ),
     )
 
 

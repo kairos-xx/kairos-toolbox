@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from io import StringIO
 from pathlib import Path
+from textwrap import dedent
 from typing import TYPE_CHECKING, cast, final
 
 import pytest
@@ -13,17 +14,16 @@ from district import cli as cli_module
 from district import exposure as exposure_module
 from district import web as web_module
 from district.cli import Cli
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.exposure import (
     Exposure,
     ExposureConstants,
     ExposureError,
     PublicEndpoint,
     discover_pyproject,
+    fixed_port,
     load_exposure,
+    multitunnel_route,
     open_exposure,
 )
 from district.web import WebDashboard
@@ -86,12 +86,7 @@ class FakeCharterError(Exception):
 class FakeApi:
     """A minimal ``tools.charter`` module stand-in."""
 
-    def __init__(
-        self,
-        *,
-        charter: FakeCharter,
-        fails: bool = False,
-    ) -> None:
+    def __init__(self, *, charter: FakeCharter, fails: bool = False) -> None:
         """Initialize the fake module.
 
         Args:
@@ -199,10 +194,8 @@ def test_exposure_defaults_to_direct() -> None:
     expect(actual=exposure.backend, expected="direct")
 
 
-def test_exposure_reads_the_district_charter_table(
-    tmp_path: Path,
-) -> None:
-    """``[tool.district.charter]`` feeds the resolved exposure.
+def test_exposure_reads_the_charter_table(tmp_path: Path) -> None:
+    """``[tool.charter]`` feeds the resolved exposure.
 
     Args:
         tmp_path: Temporary home directory.
@@ -211,11 +204,15 @@ def test_exposure_reads_the_district_charter_table(
     pyproject: Path = tmp_path / "pyproject.toml"
     _ = pyproject.write_text(
         data=(
-            "[tool.district.charter]\n"
-            'backend = "ngrok"\n'
-            'ngrok_authtoken = "tok"\n'
-            'alias = "district"\n'
-            "shorten = true\n"
+            dedent(
+                text="""\
+    [tool.charter]
+    backend = "ngrok"
+    ngrok_authtoken = "tok"
+    alias = "district"
+    shorten = true
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -235,7 +232,7 @@ def test_exposure_overrides_win_over_pyproject(tmp_path: Path) -> None:
     """
     pyproject: Path = tmp_path / "pyproject.toml"
     _ = pyproject.write_text(
-        data='[tool.district.charter]\nbackend = "pinggy"\n',
+        data='[tool.charter]\nbackend = "pinggy"\n',
         encoding="utf-8",
     )
     exposure: Exposure = load_exposure(
@@ -247,7 +244,7 @@ def test_exposure_overrides_win_over_pyproject(tmp_path: Path) -> None:
 
 
 def test_exposure_rejects_unknown_keys(tmp_path: Path) -> None:
-    """Typos in the table or overrides fail fast.
+    """Foreign table keys are ignored; bad overrides fail fast.
 
     Args:
         tmp_path: Temporary home directory.
@@ -255,16 +252,13 @@ def test_exposure_rejects_unknown_keys(tmp_path: Path) -> None:
     """
     pyproject: Path = tmp_path / "pyproject.toml"
     _ = pyproject.write_text(
-        data='[tool.district.charter]\nbakcend = "ngrok"\n',
+        data='[tool.charter]\nbakcend = "ngrok"\nkeep_alive = true\n',
         encoding="utf-8",
     )
+    exposure: Exposure = load_exposure(pyproject=pyproject)
+    expect(actual=exposure.backend, expected="direct")
     with pytest.raises(expected_exception=ValueError, match="Unknown"):
-        _ = load_exposure(pyproject=pyproject)
-    with pytest.raises(expected_exception=ValueError, match="Unknown"):
-        _ = load_exposure(
-            pyproject=pyproject,
-            overrides={"bogus": "x"},
-        )
+        _ = load_exposure(pyproject=pyproject, overrides={"bogus": "x"})
 
 
 def test_exposure_rejects_bad_values(tmp_path: Path) -> None:
@@ -276,27 +270,24 @@ def test_exposure_rejects_bad_values(tmp_path: Path) -> None:
     """
     pyproject: Path = tmp_path / "pyproject.toml"
     _ = pyproject.write_text(
-        data='[tool.district.charter]\nbackend = "bogus"\n',
+        data='[tool.charter]\nbackend = "bogus"\n',
         encoding="utf-8",
     )
     with pytest.raises(expected_exception=ValueError, match="backend"):
         _ = load_exposure(pyproject=pyproject)
     _ = pyproject.write_text(
-        data="[tool.district.charter]\nshorten = 1\n",
+        data="[tool.charter]\nshorten = 1\n",
         encoding="utf-8",
     )
     with pytest.raises(expected_exception=TypeError, match="boolean"):
         _ = load_exposure(pyproject=pyproject)
-    _ = pyproject.write_text(
-        data="[tool.district]\ncharter = 1\n",
-        encoding="utf-8",
-    )
+    _ = pyproject.write_text(data="[tool]\ncharter = 1\n", encoding="utf-8")
     with pytest.raises(expected_exception=TypeError, match="table"):
         _ = load_exposure(pyproject=pyproject)
 
 
 def test_exposure_ignores_unrelated_tables(tmp_path: Path) -> None:
-    """Projects without ``[tool.district.charter]`` get defaults.
+    """Projects without ``[tool.charter]`` get defaults.
 
     Args:
         tmp_path: Temporary home directory.
@@ -308,18 +299,12 @@ def test_exposure_ignores_unrelated_tables(tmp_path: Path) -> None:
         actual=load_exposure(pyproject=pyproject).backend,
         expected="direct",
     )
-    _ = pyproject.write_text(
-        data='[tool]\nother = "x"\n',
-        encoding="utf-8",
-    )
+    _ = pyproject.write_text(data='[tool]\nother = "x"\n', encoding="utf-8")
     expect(
         actual=load_exposure(pyproject=pyproject).backend,
         expected="direct",
     )
-    _ = pyproject.write_text(
-        data='[tool]\ndistrict = "x"\n',
-        encoding="utf-8",
-    )
+    _ = pyproject.write_text(data='[tool]\ndistrict = "x"\n', encoding="utf-8")
     expect(
         actual=load_exposure(pyproject=pyproject).backend,
         expected="direct",
@@ -335,13 +320,13 @@ def test_exposure_rejects_non_string_fields(tmp_path: Path) -> None:
     """
     pyproject: Path = tmp_path / "pyproject.toml"
     _ = pyproject.write_text(
-        data="[tool.district.charter]\nbackend = 1\n",
+        data="[tool.charter]\nbackend = 1\n",
         encoding="utf-8",
     )
     with pytest.raises(expected_exception=TypeError, match="string"):
         _ = load_exposure(pyproject=pyproject)
     _ = pyproject.write_text(
-        data="[tool.district.charter]\nalias = 1\n",
+        data="[tool.charter]\nalias = 1\n",
         encoding="utf-8",
     )
     with pytest.raises(expected_exception=TypeError, match="string"):
@@ -357,7 +342,7 @@ def test_exposure_override_none_is_ignored(tmp_path: Path) -> None:
     """
     pyproject: Path = tmp_path / "pyproject.toml"
     _ = pyproject.write_text(
-        data='[tool.district.charter]\nbackend = "ngrok"\n',
+        data='[tool.charter]\nbackend = "ngrok"\n',
         encoding="utf-8",
     )
     exposure: Exposure = load_exposure(
@@ -576,11 +561,7 @@ def test_web_options_fold_cli_flags_into_exposure(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    monkeypatch.setattr(
-        target=cli_module,
-        name="load_exposure",
-        value=_direct,
-    )
+    monkeypatch.setattr(target=cli_module, name="load_exposure", value=_direct)
     parsed: tuple[str, int, bool, Exposure] | None = Cli.web_options(
         args=(
             "--expose",
@@ -603,6 +584,41 @@ def test_web_options_fold_cli_flags_into_exposure(
     _ = port
 
 
+def test_web_options_select_a_permanent_multitunnel_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The CLI names the multitunnel file and service without a pyproject.
+
+    Args:
+        monkeypatch: Pytest monkeypatch fixture.
+
+    """
+    monkeypatch.setattr(target=cli_module, name="load_exposure", value=_direct)
+    parsed: tuple[str, int, bool, Exposure] | None = Cli.web_options(
+        args=(
+            "--expose",
+            "multitunnel",
+            "--multitunnel-config",
+            "/etc/tunnels.toml",
+            "--multitunnel-service",
+            "district",
+        ),
+    )
+    exposure: Exposure = present(value=parsed)[3]
+    expect(actual=exposure.backend, expected="multitunnel")
+    expect(actual=exposure.multitunnel_config, expected="/etc/tunnels.toml")
+    expect(actual=exposure.multitunnel_service, expected="district")
+
+
+def test_multitunnel_without_a_service_is_a_clear_error() -> None:
+    """Choosing the backend with no service explains what is missing."""
+    with pytest.raises(
+        expected_exception=ExposureError,
+        match="--multitunnel",
+    ):
+        _ = multitunnel_route(exposure=Exposure(backend="multitunnel"))
+
+
 def test_web_options_reject_bad_exposure_input(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -612,16 +628,8 @@ def test_web_options_reject_bad_exposure_input(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    monkeypatch.setattr(
-        target=cli_module,
-        name="stderr",
-        value=StringIO(),
-    )
-    monkeypatch.setattr(
-        target=cli_module,
-        name="load_exposure",
-        value=_direct,
-    )
+    monkeypatch.setattr(target=cli_module, name="stderr", value=StringIO())
+    monkeypatch.setattr(target=cli_module, name="load_exposure", value=_direct)
     check(
         condition=Cli.web_options(args=("--expose", "bogus")) is None,
         reason="unknown backend",
@@ -644,11 +652,7 @@ def test_web_options_reject_bad_exposure_input(
         msg: str = "bad"
         raise ValueError(msg)
 
-    monkeypatch.setattr(
-        target=cli_module,
-        name="load_exposure",
-        value=broken,
-    )
+    monkeypatch.setattr(target=cli_module, name="load_exposure", value=broken)
     check(
         condition=Cli.web_options(args=()) is None,
         reason="invalid pyproject",
@@ -696,16 +700,8 @@ def test_web_cli_dispatches_exposure_to_the_dashboard(
 
     """
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
-    monkeypatch.setattr(
-        target=cli_module,
-        name="stderr",
-        value=StringIO(),
-    )
-    monkeypatch.setattr(
-        target=cli_module,
-        name="load_exposure",
-        value=_direct,
-    )
+    monkeypatch.setattr(target=cli_module, name="stderr", value=StringIO())
+    monkeypatch.setattr(target=cli_module, name="load_exposure", value=_direct)
     dashboard: FakeDashboard = FakeDashboard()
 
     def fake_dashboard(**kwargs: object) -> FakeDashboard:
@@ -740,9 +736,7 @@ def test_web_cli_dispatches_exposure_to_the_dashboard(
         reason="the CLI exposure reaches the dashboard",
     )
     dashboard.fails = True
-    status = cli.run(
-        arguments=("--web", "--expose", "ngrok"),
-    )
+    status = cli.run(arguments=("--web", "--expose", "ngrok"))
     expect(actual=status, expected=1)
 
 
@@ -757,8 +751,143 @@ def _direct() -> Exposure:
 
 
 def test_exposure_constants_cover_every_backend() -> None:
-    """All four real backends plus ``direct`` are exposed."""
+    """Every charter backend plus the permanent ``multitunnel`` is exposed."""
     expect(
         actual=ExposureConstants.backends,
-        expected={"direct", "ngrok", "pinggy", "tunnl", "runlocal"},
+        expected={
+            "direct",
+            "ngrok",
+            "pinggy",
+            "tunnl",
+            "runlocal",
+            "multitunnel",
+        },
     )
+
+
+def _tunnels(*, directory: Path) -> Path:
+    """Write a multitunnel file with one permanent Tailscale service.
+
+    Args:
+        directory: Directory that receives the file.
+
+    Returns:
+        The written configuration path.
+
+    """
+    path: Path = directory / "tunnels.toml"
+    _ = path.write_text(
+        data=dedent(
+            text="""\
+            [manager]
+            state_dir = "state"
+
+            [services.district]
+            provider = "tailscale"
+            hostname = "studio.tail1234.ts.net"
+            port = 8765
+            policy = "public"
+            """,
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _multitunnel(*, path: Path, service: str = "district") -> Exposure:
+    """Select the multitunnel backend for one service.
+
+    Args:
+        path: Multitunnel configuration file.
+        service: Service name to publish through.
+
+    Returns:
+        The exposure choices.
+
+    """
+    return Exposure(
+        backend="multitunnel",
+        multitunnel_config=str(object=path),
+        multitunnel_service=service,
+    )
+
+
+def test_multitunnel_publishes_the_permanent_url_and_port(
+    tmp_path: Path,
+) -> None:
+    """The host keeps one URL, and the dashboard binds the gateway's port.
+
+    Args:
+        tmp_path: Isolated workspace.
+
+    """
+    exposure: Exposure = _multitunnel(path=_tunnels(directory=tmp_path))
+    route: exposure_module.MultitunnelRoute = present(
+        value=multitunnel_route(exposure=exposure),
+    )
+    expect(actual=route.url, expected="https://studio.tail1234.ts.net")
+    expect(actual=fixed_port(exposure=exposure), expected=8765)
+    endpoint: PublicEndpoint = present(
+        value=open_exposure(port=8765, exposure=exposure),
+    )
+    expect(actual=endpoint.url, expected="https://studio.tail1234.ts.net")
+    endpoint.charter.close()
+
+
+def test_multitunnel_refuses_a_port_the_gateway_does_not_forward_to(
+    tmp_path: Path,
+) -> None:
+    """Listening elsewhere would publish a URL that reaches nothing.
+
+    Args:
+        tmp_path: Isolated workspace.
+
+    """
+    exposure: Exposure = _multitunnel(path=_tunnels(directory=tmp_path))
+    with pytest.raises(expected_exception=ExposureError, match="8765"):
+        _ = open_exposure(port=9000, exposure=exposure)
+
+
+def test_multitunnel_reports_unusable_configuration(tmp_path: Path) -> None:
+    """A missing file or service is an error, never a silent fallback.
+
+    Args:
+        tmp_path: Isolated workspace.
+
+    """
+    with pytest.raises(expected_exception=ExposureError, match="unusable"):
+        _ = multitunnel_route(
+            exposure=_multitunnel(path=tmp_path / "absent.toml"),
+        )
+    with pytest.raises(expected_exception=ExposureError, match="nope"):
+        _ = multitunnel_route(
+            exposure=_multitunnel(
+                path=_tunnels(directory=tmp_path),
+                service="nope",
+            ),
+        )
+
+
+def test_other_backends_have_no_fixed_port() -> None:
+    """Only a permanent route dictates the dashboard port."""
+    expect(actual=fixed_port(exposure=Exposure()), expected=0)
+    expect(
+        actual=multitunnel_route(exposure=Exposure(backend="ngrok")),
+        expected=None,
+    )
+
+
+def test_multitunnel_backend_needs_its_service(tmp_path: Path) -> None:
+    """Selecting the backend without a service is rejected at load time.
+
+    Args:
+        tmp_path: Isolated workspace.
+
+    """
+    project: Path = tmp_path / "pyproject.toml"
+    _ = project.write_text(
+        data='[tool.charter]\nbackend = "multitunnel"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(expected_exception=ValueError, match="multitunnel"):
+        _ = load_exposure(pyproject=project)

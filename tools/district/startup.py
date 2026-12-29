@@ -96,16 +96,8 @@ class WebStartup:
         path.parent.mkdir(parents=True, exist_ok=True)
         module: str = __package__ or "district"
         if command is None:
-            command = (
-                executable,
-                "-m",
-                module,
-                "--web",
-                "--no-browser",
-            )
-        source_root: str = str(
-            object=Path(__file__).resolve().parents[2],
-        )
+            command = (executable, "-m", module, "--web", "--no-browser")
+        source_root: str = str(object=Path(__file__).resolve().parents[2])
         if self.runtime.os == "macos":
             with path.open(mode="wb") as stream:
                 dump(

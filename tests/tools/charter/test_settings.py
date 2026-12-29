@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from textwrap import dedent
 from typing import TYPE_CHECKING
 
 import pytest
@@ -56,18 +57,22 @@ def test_the_charter_table_configures_backends(tmp_path: Path) -> None:
     pyproject: Path = _pyproject(
         tmp_path=tmp_path,
         body=(
-            "[tool.charter]\n"
-            'backend = "pinggy"\n'
-            'ngrok_authtoken = "tok"\n'
-            'ngrok_executable = "/opt/ngrok"\n'
-            'ssh_executable = "/usr/bin/ssh"\n'
-            'expect_executable = "expect5"\n'
-            'npx_executable = "npx19"\n'
-            "url_timeout_seconds = 7\n"
-            "ngrok_timeout_seconds = 3.5\n"
-            "stop_timeout_seconds = 1\n"
-            'shortener = "https://s.example/api"\n'
-            "json_output = true\n"
+            dedent(
+                text="""\
+    [tool.charter]
+    backend = "pinggy"
+    ngrok_authtoken = "tok"
+    ngrok_executable = "/opt/ngrok"
+    ssh_executable = "/usr/bin/ssh"
+    expect_executable = "expect5"
+    npx_executable = "npx19"
+    url_timeout_seconds = 7
+    ngrok_timeout_seconds = 3.5
+    stop_timeout_seconds = 1
+    shortener = "https://s.example/api"
+    json_output = true
+    """,
+            )
         ),
     )
     settings: Settings = SettingsLoader.load(pyproject=pyproject)
@@ -202,10 +207,7 @@ def test_discovery_walks_upwards(tmp_path: Path) -> None:
     nested.mkdir(parents=True)
     discovered: Path | None = SettingsLoader.discover_pyproject(start=nested)
     expect(actual=discovered, expected=pyproject)
-    expect(
-        actual=SettingsLoader.load().backend,
-        expected="direct",
-    )
+    expect(actual=SettingsLoader.load().backend, expected="direct")
     file_start: Path = nested / "notes.txt"
     expect(
         actual=SettingsLoader.discover_pyproject(start=file_start),
@@ -217,3 +219,28 @@ def test_this_repository_configures_the_default_backend() -> None:
     """The workspace ``pyproject.toml`` resolves through plain discovery."""
     settings: Settings = SettingsLoader.load()
     expect(actual=settings.backend, expected="direct")
+
+
+def test_multitunnel_keys_are_accepted(tmp_path: Path) -> None:
+    """District and charter share the ``multitunnel_*`` keys.
+
+    Args:
+        tmp_path: Pytest temporary directory.
+
+    """
+    settings: Settings = SettingsLoader.load(
+        pyproject=_pyproject(
+            tmp_path=tmp_path,
+            body=(
+                dedent(
+                    text="""\
+    [tool.charter]
+    multitunnel_config = "tunnels.toml"
+    multitunnel_service = "dashboard"
+    """,
+                )
+            ),
+        ),
+    )
+    expect(actual=settings.multitunnel_config, expected="tunnels.toml")
+    expect(actual=settings.multitunnel_service, expected="dashboard")

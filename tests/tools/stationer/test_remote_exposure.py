@@ -77,9 +77,7 @@ class _Recorder:
             The canned charter.
 
         """
-        self.calls.append(
-            _Call(port=port, backend=backend, settings=settings),
-        )
+        self.calls.append(_Call(port=port, backend=backend, settings=settings))
         return self.charter
 
     def start_ngrok(

@@ -69,7 +69,7 @@ test("copying uses the clipboard when the page may", async () => {
 	assert.deepEqual(written, ["district://x"]);
 });
 test("copying falls back when the clipboard refuses, and says so when nothing works", async () => {
-	const refusing = /** @type {Navigator} */ (/** @type {unknown} */ ({
+	const refusing = /** @type {Navigator} */ ( /** @type {unknown} */ ({
 		clipboard: {
 			writeText: async () => {
 				throw new DOMException("denied", "NotAllowedError");
@@ -84,8 +84,7 @@ test("the legacy path selects a hidden field, copies and cleans up", async () =>
 	const steps = [];
 	const original = document.execCommand;
 	Object.assign(document, {
-		execCommand: /** @param {string} command */
-	command => {
+		execCommand: /** @param {string} command */ command => {
 			steps.push(command);
 			return true;
 		}

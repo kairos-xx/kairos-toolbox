@@ -113,11 +113,7 @@ class PrivacyPolicy:
         return max(minimum, value)
 
     @staticmethod
-    def _boolean(
-        *,
-        value: PrivacyValue | None,
-        default: bool,
-    ) -> bool:
+    def _boolean(*, value: PrivacyValue | None, default: bool) -> bool:
         """Normalize a boolean privacy setting.
 
         Args:
@@ -133,10 +129,7 @@ class PrivacyPolicy:
         return value
 
     @staticmethod
-    def _patterns(
-        *,
-        value: PrivacyValue | None,
-    ) -> tuple[str, ...]:
+    def _patterns(*, value: PrivacyValue | None) -> tuple[str, ...]:
         """Normalize custom redaction patterns.
 
         Args:
@@ -205,15 +198,10 @@ class Redactor:
                     string=result,
                 )
             else:
-                result = pattern.sub(
-                    repl=cls.replacement,
-                    string=result,
-                )
+                result = pattern.sub(repl=cls.replacement, string=result)
         for expression in extra_patterns:
             try:
-                result = compile_pattern(
-                    pattern=expression,
-                ).sub(
+                result = compile_pattern(pattern=expression).sub(
                     repl=cls.replacement,
                     string=result,
                 )

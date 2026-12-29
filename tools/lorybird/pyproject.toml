@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lorybird"
+version = "0.1.0a5"
+description = "Local client and native source for a consent-bound Apple Silicon VM workspace"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Joao Lopes"}]
+dependencies = []
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: System :: Emulators",
+]
+
+[project.scripts]
+lorybird = "lorybird.cli:main"
+
+[tool.setuptools]
+packages = ["lorybird"]
+package-dir = {lorybird = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+lorybird = [
+    "native/Package.swift", "native/__init__.py", "native/*.entitlements", "native/Sources/*/*.swift",
+    "native/Tests/*/*.swift", "native/scripts/*", "native/Resources/*", "native/*.md", "native/provision/*.py",
+    "native/provision/*.json", "native/provision/*.md", "skills/*.md", "skills/*/*.md",
+    "README.md", "VALIDATION.md", "LICENSE",
+]

@@ -21,22 +21,20 @@ from sys import argv, executable, stdin, stdout
 from typing import TYPE_CHECKING, Final, Protocol, TypedDict, cast, final
 from zipfile import is_zipfile
 
-from .claude import ClaudeHooks
-from .claude import Constants as ClaudeConstants
-from .codex import CodexHooks
-from .codex import Constants as CodexConstants
-from .cursor import Constants as CursorConstants
-from .cursor import CursorHooks
-from .devin import Constants as DevinConstants
-from .devin import DevinHooks
+from hook.tools.district.claude import ClaudeHooks
+from hook.tools.district.claude import Constants as ClaudeConstants
+from hook.tools.district.codex import CodexHooks
+from hook.tools.district.codex import Constants as CodexConstants
+from hook.tools.district.cursor import Constants as CursorConstants
+from hook.tools.district.cursor import CursorHooks
+from hook.tools.district.devin import Constants as DevinConstants
+from hook.tools.district.devin import DevinHooks
+from mcp.tools.district.registration import McpRegistration
+
 from .lifecycle import LifecycleInstaller
-from .mcp_registration import McpRegistration
 from .process import run
 from .product import Product
-from .startup import (
-    StartupState,
-    WebStartup,
-)
+from .startup import StartupState, WebStartup
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -114,6 +112,7 @@ class Constants:
         routing_end: Routing end.
         alias_pattern: Alias pattern.
         uri_app_name: URI handler app bundle name.
+        uri_bundle_identifier: URI handler macOS bundle identifier.
         default_payload: Default archive payload file name.
         url_scheme: Url scheme.
         launch_services: Launch services.
@@ -140,6 +139,7 @@ class Constants:
         pattern=r"[A-Za-z0-9][A-Za-z0-9._+-]*",
     )
     uri_app_name: Final[str] = "DistrictURI.app"
+    uri_bundle_identifier: Final[str] = "com.kairos.DistrictURI"
     url_scheme: Final[str] = "district"
     launch_services: Final[Path] = (
         Path("/System/Library/Frameworks/CoreServices.framework/Frameworks")
@@ -844,9 +844,7 @@ def powershell_installed(*, layout: Layout) -> bool:
         The resulting value.
 
     """
-    return _lifecycle_installed(
-        path=_powershell_profile(home=layout.home),
-    )
+    return _lifecycle_installed(path=_powershell_profile(home=layout.home))
 
 
 def remove_zsh(*, layout: Layout) -> None:
@@ -876,9 +874,7 @@ def remove_powershell(*, layout: Layout) -> None:
         layout: Layout.
 
     """
-    LifecycleInstaller.remove_file(
-        path=_powershell_profile(home=layout.home),
-    )
+    LifecycleInstaller.remove_file(path=_powershell_profile(home=layout.home))
 
 
 def routing_block(*, launcher: Path) -> str:
@@ -1030,10 +1026,7 @@ def install_claude(*, layout: Layout) -> str:
 
     """
     return str(
-        object=ClaudeHooks.install(
-            home=layout.home,
-            launcher=layout.launcher,
-        ),
+        object=ClaudeHooks.install(home=layout.home, launcher=layout.launcher),
     )
 
 
@@ -1048,10 +1041,7 @@ def install_codex(*, layout: Layout) -> str:
 
     """
     return str(
-        object=CodexHooks.install(
-            home=layout.home,
-            launcher=layout.launcher,
-        ),
+        object=CodexHooks.install(home=layout.home, launcher=layout.launcher),
     )
 
 
@@ -1066,10 +1056,7 @@ def install_cursor(*, layout: Layout) -> str:
 
     """
     return str(
-        object=CursorHooks.install(
-            home=layout.home,
-            launcher=layout.launcher,
-        ),
+        object=CursorHooks.install(home=layout.home, launcher=layout.launcher),
     )
 
 
@@ -1084,10 +1071,7 @@ def install_devin(*, layout: Layout) -> str:
 
     """
     return str(
-        object=DevinHooks.install(
-            home=layout.home,
-            launcher=layout.launcher,
-        ),
+        object=DevinHooks.install(home=layout.home, launcher=layout.launcher),
     )
 
 
@@ -1263,7 +1247,15 @@ def _install_web(*, layout: Layout) -> str:
 
     """
     state: StartupState = WebStartup(home=layout.home).enable(
-        command=(str(object=layout.launcher), "--web", "--no-browser"),
+        command=(
+            str(object=layout.launcher),
+            "--web",
+            "--no-browser",
+            "--qr",
+            "--expose",
+            "pinggy",
+            "--charter-short",
+        ),
     )
     return f"{state.mechanism} · {state.location}"
 
@@ -1351,10 +1343,7 @@ def _install_macos_uri_handler(*, layout: Layout) -> str:
     if app.exists():
         rmtree(path=app)
     app.parent.mkdir(parents=True, exist_ok=True)
-    shell_command: str = handler_command(
-        layout=layout,
-        uri_argument="",
-    )
+    shell_command: str = handler_command(layout=layout, uri_argument="")
     apple_command: str = shell_command.replace("\\", "\\\\").replace(
         '"',
         '\\"',
@@ -1379,6 +1368,7 @@ def _install_macos_uri_handler(*, layout: Layout) -> str:
     source.unlink()
     plist_path: Path = app / "Contents" / "Info.plist"
     additions: tuple[str, ...] = (
+        f"Add :CFBundleIdentifier string {Constants.uri_bundle_identifier}",
         "Add :CFBundleURLTypes array",
         "Add :CFBundleURLTypes:0 dict",
         "Add :CFBundleURLTypes:0:CFBundleURLName string District Bowman",
@@ -1633,9 +1623,7 @@ def components(*, layout: Layout) -> tuple[Component, ...]:
         Component(
             key="claude",
             title="Claude hooks",
-            summary=str(
-                object=ClaudeHooks.config_path(home=layout.home),
-            ),
+            summary=str(object=ClaudeHooks.config_path(home=layout.home)),
             available=True,
             selected=agent_dirs["claude"].exists(),
             required=False,
@@ -1700,7 +1688,7 @@ def components(*, layout: Layout) -> tuple[Component, ...]:
             title="Web autostart",
             summary="dashboard at login · district --web --no-browser",
             available=True,
-            selected=False,
+            selected=True,
             required=False,
             install=_install_web,
             remove=_remove_web,
@@ -1731,10 +1719,7 @@ def windows_root(*, home: Path) -> Path:
 
     """
     base: Path = Path(
-        environ.get(
-            "LOCALAPPDATA",
-            str(object=home / "AppData" / "Local"),
-        ),
+        environ.get("LOCALAPPDATA", str(object=home / "AppData" / "Local")),
     )
     return base / "district"
 
@@ -1934,14 +1919,8 @@ def read_key() -> str:
         return first
     if not stdin.isatty():
         return stdin.read(1)
-    module: _Termios = cast(
-        typ="_Termios",
-        val=import_module(name="termios"),
-    )
-    tty: _Tty = cast(
-        typ="_Tty",
-        val=import_module(name="tty"),
-    )
+    module: _Termios = cast(typ="_Termios", val=import_module(name="termios"))
+    tty: _Tty = cast(typ="_Tty", val=import_module(name="tty"))
     descriptor: int = stdin.fileno()
     saved: TerminalAttributes = module.tcgetattr(descriptor)
     try:
@@ -2059,16 +2038,10 @@ def wizard_edit(*, layout: Layout, key: str) -> Layout:
 
     """
     if key == "a":
-        return replace(
-            layout,
-            alias=prompt_alias(current=layout.alias),
-        )
+        return replace(layout, alias=prompt_alias(current=layout.alias))
     if layout.mode == "pyz":
         return layout
-    return replace(
-        layout,
-        mode="copy" if layout.mode == "live" else "live",
-    )
+    return replace(layout, mode="copy" if layout.mode == "live" else "live")
 
 
 def wizard(
@@ -2458,9 +2431,7 @@ class Installer:
 
         """
         self._reporter.done(text="installed")
-        self._reporter.note(
-            text="restart your shell or run: exec $SHELL",
-        )
+        self._reporter.note(text="restart your shell or run: exec $SHELL")
         self._reporter.line(text="")
         for hint in (
             f"{layout.alias} --status",
@@ -2532,8 +2503,7 @@ def resolve_selection(
     known: frozenset[str] = frozenset(
         component.key for component in components
     )
-    unknown: frozenset[str] = (with_keys | without_keys) - known
-    if unknown:
+    if unknown := (with_keys | without_keys) - known:
         msg: str = (
             f"Unknown components: {', '.join(sorted(unknown))}. "
             f"Valid keys: {', '.join(sorted(known))}."
@@ -2732,7 +2702,7 @@ def main(
         source_root=(
             archive
             if archive is not None
-            else Path(__file__).resolve().parents[2]
+            else Path(__file__).resolve().parents[1]
         ),
         home=home,
         reporter=reporter,
@@ -2761,9 +2731,7 @@ def main(
         )
         if action == "status":
             return installer.status(layout=layout)
-        components: tuple[Component, ...] = installer.components(
-            layout=layout,
-        )
+        components: tuple[Component, ...] = installer.components(layout=layout)
         selected: frozenset[str] = resolve_selection(
             components=components,
             preset=cast(typ="str", val=namespace.preset),

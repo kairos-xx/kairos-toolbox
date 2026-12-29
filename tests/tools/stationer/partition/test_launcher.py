@@ -10,17 +10,8 @@ from typing import TYPE_CHECKING, NoReturn, cast
 
 import pytest
 from stationer.partition import launcher as launcher_module
-from stationer.partition.launcher import (
-    Runtime,
-    cache_lock,
-    closure,
-    main,
-)
-from stationer.partition.store import (
-    FormatError,
-    ObjectStore,
-    Recipe,
-)
+from stationer.partition.launcher import Runtime, cache_lock, closure, main
+from stationer.partition.store import FormatError, ObjectStore, Recipe
 
 from tests.tools.stationer.helpers import check, expect
 from tests.tools.stationer.partition.test_store import (
@@ -69,7 +60,7 @@ def _lock_worker(root: str, tag: str, output: str) -> None:
             _ = stream.write(f"{tag}-{index}\n")
 
 
-def _catalog_with_tool(
+def catalog_with_tool(
     *,
     tmp_path: Path,
     metadata: dict[str, object],
@@ -106,11 +97,7 @@ def test_closure_orders_dependencies_first() -> None:
     """Return dependency-first resolution for a linear chain."""
     expect(
         actual=closure(
-            components={
-                "a": ("b",),
-                "b": ("c",),
-                "c": (),
-            },
+            components={"a": ("b",), "b": ("c",), "c": ()},
             requested=("a",),
         ),
         expected=("c", "b", "a"),
@@ -121,12 +108,7 @@ def test_closure_is_deterministic_and_rejects_cycles() -> None:
     """Order diamonds deterministically and reject cycles and ghosts."""
     expect(
         actual=closure(
-            components={
-                "a": ("c", "b"),
-                "b": ("d",),
-                "c": ("d",),
-                "d": (),
-            },
+            components={"a": ("c", "b"), "b": ("d",), "c": ("d",), "d": ()},
             requested=("a",),
         ),
         expected=("d", "b", "c", "a"),
@@ -135,10 +117,7 @@ def test_closure_is_deterministic_and_rejects_cycles() -> None:
         expected_exception=FormatError,
         match="Missing/cyclic component",
     ):
-        closure(
-            components={"x": ("y",), "y": ("x",)},
-            requested=("x",),
-        )
+        closure(components={"x": ("y",), "y": ("x",)}, requested=("x",))
     with pytest.raises(
         expected_exception=FormatError,
         match="Missing/cyclic component",
@@ -199,7 +178,7 @@ def test_cache_root_falls_back_when_shared_root_unwritable(
         base=base,
         identity=identity,
     )
-    owner: object = _private(owner=launcher_module, name="_cache_owner")
+    owner: object = _private(owner=launcher_module, name="owner_tag")
     expect(actual=root, expected=base / f"{identity}.{owner}")
 
 
@@ -218,13 +197,9 @@ def test_main_replaces_process_via_injected_boundary(
         name="KAIROS_TOOLS_CACHE",
         value=str(object=tmp_path / "cache"),
     )
-    output: Path = _catalog_with_tool(
+    output: Path = catalog_with_tool(
         tmp_path=tmp_path,
-        metadata={
-            "tools": {
-                "run": {"kind": "binary", "target": "bin/run"},
-            },
-        },
+        metadata={"tools": {"run": {"kind": "binary", "target": "bin/run"}}},
     )
     recorded: dict[str, object] = {}
 
@@ -284,7 +259,7 @@ def test_runtime_reuses_ready_component(
         name="KAIROS_TOOLS_CACHE",
         value=str(object=tmp_path / "cache"),
     )
-    output: Path = _catalog_with_tool(tmp_path=tmp_path, metadata={})
+    output: Path = catalog_with_tool(tmp_path=tmp_path, metadata={})
     runtime: Runtime = Runtime(catalog_path=output / "catalog.json")
     first: Path = runtime.ensure(name="core")
     second: Path = runtime.ensure(name="core")
@@ -315,6 +290,7 @@ def test_environment_merges_dependency_paths(
         name="KAIROS_TOOLS_CACHE",
         value=str(object=tmp_path / "cache"),
     )
+    monkeypatch.delenv(name="LD_LIBRARY_PATH", raising=False)
     objects: ObjectStore = ObjectStore(root=tmp_path / "build" / "objects")
     base_tree: Path = tmp_path / "base-src"
     (base_tree / "libs").mkdir(parents=True)
@@ -337,10 +313,7 @@ def test_environment_merges_dependency_paths(
         name="tool",
         metadata=cast(
             typ="dict[str, Json]",
-            val={
-                "requires": ["base"],
-                "env": {"LD_LIBRARY_PATH": ["lib"]},
-            },
+            val={"requires": ["base"], "env": {"LD_LIBRARY_PATH": ["lib"]}},
         ),
     )
     output: Path = tmp_path / "dist"

@@ -5,18 +5,14 @@ from __future__ import annotations
 
 from json import dumps
 from pathlib import Path
+from textwrap import dedent
 from typing import TYPE_CHECKING, Final, final
 
 import pytest
 
 from tests.tools.stationer.fake_hosts import Opening
 from tools.conjure import CommandResult
-from tools.stationer import (
-    BuildConfiguration,
-    BuildError,
-    Cli,
-    ReleaseBuilder,
-)
+from tools.stationer import BuildConfiguration, BuildError, Cli, ReleaseBuilder
 from tools.stationer.publisher import ReleasePublisher
 
 from .helpers import check, expect
@@ -104,8 +100,16 @@ def _repository(*, root: Path, version: str = "1.2.3") -> Path:
     path: Path = root / "release.toml"
     path.write_text(
         data=(
-            '[repository]\nowner="o"\nname="r"\n'
-            '[projects.demo]\npath="p"\nversion_files=["p/product.py"]\n'
+            dedent(
+                text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.demo]
+    path="p"
+    version_files=["p/product.py"]
+    """,
+            )
         ),
         encoding="utf-8",
     )
@@ -175,9 +179,7 @@ def _publish(
     )
 
 
-def test_creates_the_release_with_binaries_and_report(
-    tmp_path: Path,
-) -> None:
+def test_creates_the_release_with_binaries_and_report(tmp_path: Path) -> None:
     """A missing release is created with executables, installers, BUILD.md.
 
     Args:
@@ -279,12 +281,7 @@ def test_requires_something_to_publish(tmp_path: Path) -> None:
             open_host=Opening(
                 answers=GhRunner(tags=("demo/v1.2.3",), exists=False),
             ),
-        ).publish(
-            output=empty,
-            project="demo",
-            version="1.2.3",
-            dry_run=False,
-        )
+        ).publish(output=empty, project="demo", version="1.2.3", dry_run=False)
 
 
 def test_cli_publishes_after_building(
@@ -304,8 +301,14 @@ def test_cli_publishes_after_building(
     manifest: Path = tmp_path / "m.toml"
     manifest.write_text(
         data=(
-            '[project]\nname = "demo"\nversion = "1.2.3"\n'
-            'entrypoint = "app.py"\n'
+            dedent(
+                text="""\
+    [project]
+    name = "demo"
+    version = "1.2.3"
+    entrypoint = "app.py"
+    """,
+            )
         ),
         encoding="utf-8",
     )

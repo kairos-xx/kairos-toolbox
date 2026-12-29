@@ -20,6 +20,7 @@ class _Provider:
         sessions: Native session variables, strongest first.
         markers: Variables whose presence alone identifies the provider.
         entrypoint: Variable naming the invocation surface, when any.
+        desktop_markers: Variables whose value identifies a desktop host.
 
     """
 
@@ -27,6 +28,7 @@ class _Provider:
     sessions: tuple[str, ...]
     markers: tuple[str, ...] = ()
     entrypoint: str = ""
+    desktop_markers: tuple[tuple[str, str], ...] = ()
 
 
 class Constants:
@@ -53,7 +55,10 @@ class Constants:
         _Provider(
             agent="codex",
             sessions=("CODEX_SESSION_ID", "CODEX_THREAD_ID"),
-            markers=("CODEX_SANDBOX",),
+            markers=("CODEX_SANDBOX", "CODEX_INTERNAL_ORIGINATOR_OVERRIDE"),
+            desktop_markers=(
+                ("CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "codex desktop"),
+            ),
         ),
         _Provider(
             agent="cursor",
@@ -171,12 +176,7 @@ class AgentIdentity:
         return {name: value for name, value in values.items() if value}
 
     @classmethod
-    def _explicit(
-        cls,
-        *,
-        env: Mapping[str, str],
-        agent: str,
-    ) -> AgentIdentity:
+    def _explicit(cls, *, env: Mapping[str, str], agent: str) -> AgentIdentity:
         """Build an identity from an explicit ``DISTRICT_AGENT`` declaration.
 
         Args:
@@ -231,6 +231,35 @@ class AgentIdentity:
             source=source,
         )
 
+    @classmethod
+    def _surface(
+        cls,
+        *,
+        env: Mapping[str, str],
+        provider: _Provider | None,
+    ) -> str:
+        """Return the explicit or provider-derived invocation surface.
+
+        Args:
+            env: Variables to inspect.
+            provider: Provider whose entrypoint variable applies, if any.
+
+        Returns:
+            Normalized surface, or empty when unknown.
+
+        """
+        if explicit := env.get(Constants.surface_variable, "").strip().lower():
+            return explicit
+        if provider is None or not provider.entrypoint:
+            return cls._marked_surface(env=env, provider=provider)
+        entrypoint: str = env.get(provider.entrypoint, "").strip().lower()
+        if entrypoint.startswith("sdk"):
+            return "sdk"
+        return Constants.surfaces.get(entrypoint) or cls._marked_surface(
+            env=env,
+            provider=provider,
+        )
+
     @staticmethod
     def _first(
         *,
@@ -274,27 +303,28 @@ class AgentIdentity:
         return ""
 
     @staticmethod
-    def _surface(
+    def _marked_surface(
         *,
         env: Mapping[str, str],
         provider: _Provider | None,
     ) -> str:
-        """Return the explicit or provider-derived invocation surface.
+        """Return a surface inferred from provider-native host markers.
 
         Args:
             env: Variables to inspect.
-            provider: Provider whose entrypoint variable applies, if any.
+            provider: Provider whose host markers apply, if any.
 
         Returns:
-            Normalized surface, or empty when unknown.
+            ``desktop`` when a native marker matches, otherwise empty.
 
         """
-        explicit: str = env.get(Constants.surface_variable, "").strip().lower()
-        if explicit:
-            return explicit
-        if provider is None or not provider.entrypoint:
+        if provider is None:
             return ""
-        entrypoint: str = env.get(provider.entrypoint, "").strip().lower()
-        if entrypoint.startswith("sdk"):
-            return "sdk"
-        return Constants.surfaces.get(entrypoint, "")
+        return next(
+            (
+                "desktop"
+                for name, expected in provider.desktop_markers
+                if env.get(name, "").strip().lower() == expected
+            ),
+            "",
+        )

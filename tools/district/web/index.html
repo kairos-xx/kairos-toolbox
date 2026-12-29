@@ -7,29 +7,68 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="color-scheme" content="dark light" />
-    <title>District Terminal</title>
+    <title>District</title>
+    <link
+      rel="preload"
+      href="/assets/fonts/manrope-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/assets/css/styles.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/foundation.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/workspace.css" />
     <script type="module" src="/assets/js/app.js"></script>
   </head>
   <body>
     <div class="app">
       <header class="topbar">
-        <a class="brand" href="#/">District Terminal</a>
-        <div class="connection" role="status" aria-live="polite">
-          <span class="connection-dot" aria-hidden="true"></span>
-          <span id="connection-label">Connecting</span>
+        <a class="brand" href="#/">District</a>
+        <div class="topbar-actions">
+          <div class="global-uri-actions" aria-label="Arrow exchange">
+            <button
+              id="global-uri-new"
+              type="button"
+              aria-label="Create Arrow"
+              title="Create share"
+            >
+              <span aria-hidden="true">➶</span>
+            </button>
+            <button
+              id="global-uri-open"
+              type="button"
+              aria-label="Open Arrow"
+              title="Open share"
+            >
+              <span aria-hidden="true">➶</span>
+            </button>
+          </div>
+          <div class="connection" role="status" aria-live="polite">
+            <span class="connection-dot" aria-hidden="true"></span>
+            <span id="connection-label">Connecting</span>
+          </div>
+          <a class="console-link" href="/console" target="district-console"
+            >Open console</a
+          >
         </div>
       </header>
       <main>
         <header class="view-head">
           <p class="crumb" id="crumb" hidden></p>
-          <h1 id="view-title">Overview</h1>
+          <h1 id="view-title">Home</h1>
           <p class="view-sub" id="view-sub" hidden></p>
         </header>
         <section class="stats" id="stats" aria-label="Totals">
           <a class="stat" data-stat="sessions" href="#/sessions">
             <span class="stat-value" id="stat-sessions">0</span>
-            <span class="stat-label">sessions</span>
+            <span class="stat-label">shells</span>
           </a>
           <a class="stat" data-stat="active" href="#/sessions">
             <span class="stat-value" id="stat-active">0</span>
@@ -65,14 +104,14 @@
             <input
               id="filter"
               type="search"
-              placeholder="Search agent, session, folder, command"
+              placeholder="Search shells, folders, commands"
               aria-label="Search"
             />
-            <select id="agent-filter" aria-label="Filter by agent">
-              <option value="">All agents</option>
+            <select id="agent-filter" aria-label="Filter by owner">
+              <option value="">Owner</option>
             </select>
             <select id="state-filter" aria-label="Filter by state">
-              <option value="">All states</option>
+              <option value="">State</option>
               <option value="live">Live</option>
               <option value="EXECUTING">Executing</option>
               <option value="IDLE">Idle</option>
@@ -94,22 +133,27 @@
           ></nav>
         </section>
         <section class="view" data-view="overview" hidden>
+          <div class="home-actions" aria-label="Create and manage">
+            <button type="button" class="new-shell-trigger">New shell</button>
+            <a href="#/shares">Manage shares</a>
+          </div>
           <div class="block">
             <div class="block-head">
-              <h2 class="block-title">Agents</h2>
+              <h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#terminal"></use></svg><span>Running shells</span></h2>
+              <a class="more-link" href="#/sessions">All shells</a>
             </div>
             <ol class="agent-list" id="agent-list"></ol>
           </div>
           <div class="block">
             <div class="block-head">
-              <h2 class="block-title">Recent activity</h2>
-              <a class="more-link" href="#/activity">All activity</a>
+              <h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#activity"></use></svg><span>Recent activity</span></h2>
+              <a class="more-link" href="/activity">All activity</a>
             </div>
             <ol class="activity-feed" id="overview-activity"></ol>
           </div>
           <div class="block">
             <div class="block-head">
-              <h2 class="block-title">Latest commands</h2>
+              <h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#code"></use></svg><span>Latest commands</span></h2>
               <a class="more-link" href="#/commands">All commands</a>
             </div>
             <ol class="command-feed" id="overview-commands"></ol>
@@ -122,32 +166,222 @@
           </p>
         </section>
         <section class="view" data-view="sessions" hidden>
-          <ol class="session-list" id="session-list"></ol>
+          <div class="sessions-anchor">
+            <div class="sessions-actions">
+              <button type="button" class="new-shell-trigger">New shell</button>
+            </div>
+          </div>
+          <div class="sessions-workspace">
+            <ol class="session-list" id="session-list"></ol>
+            <aside
+              class="shell-inspector"
+              id="shell-inspector"
+              aria-label="Selected shell"
+            >
+              <header class="shell-inspector-head">
+                <div>
+                  <h2 id="shell-inspector-title">—</h2>
+                  <p id="shell-inspector-id">—</p>
+                </div>
+                <span class="shell-inspector-state" id="shell-inspector-state"
+                  >—</span
+                >
+              </header>
+              <div
+                class="shell-inspector-tabs"
+                role="tablist"
+                aria-label="Shell inspector"
+              >
+                <button
+                  class="shell-inspector-tab"
+                  id="shell-tab-terminal"
+                  type="button"
+                  role="tab"
+                  data-inspector-tab="terminal"
+                  aria-controls="shell-pane-terminal"
+                  aria-selected="true"
+                >
+                  Terminal
+                </button>
+                <button
+                  class="shell-inspector-tab"
+                  id="shell-tab-processes"
+                  type="button"
+                  role="tab"
+                  data-inspector-tab="processes"
+                  aria-controls="shell-pane-processes"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  Processes
+                </button>
+                <button
+                  class="shell-inspector-tab"
+                  id="shell-tab-ports"
+                  type="button"
+                  role="tab"
+                  data-inspector-tab="ports"
+                  aria-controls="shell-pane-ports"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  Ports
+                </button>
+                <button
+                  class="shell-inspector-tab"
+                  id="shell-tab-uris"
+                  type="button"
+                  role="tab"
+                  data-inspector-tab="uris"
+                  aria-controls="shell-pane-uris"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <span aria-hidden="true">➶</span
+                  ><span class="visually-hidden">Share</span>
+                </button>
+                <button class="shell-inspector-tab" id="shell-tab-context" type="button" role="tab" data-inspector-tab="context" aria-controls="shell-pane-context" aria-selected="false" tabindex="-1">Context</button>
+              </div>
+              <section
+                class="shell-inspector-pane shell-terminal-pane"
+                id="shell-pane-terminal"
+                data-inspector-pane="terminal"
+                role="tabpanel"
+                aria-labelledby="shell-tab-terminal"
+              >
+                <p class="shell-inspector-command" id="shell-inspector-command">
+                  —
+                </p>
+                <pre
+                  class="shell-inspector-preview"
+                  id="shell-inspector-preview"
+                >
+—</pre>
+                <dl class="shell-inspector-metrics">
+                  <div>
+                    <dt>CPU</dt>
+                    <dd id="shell-inspector-cpu">—</dd>
+                  </div>
+                  <div>
+                    <dt>Memory</dt>
+                    <dd id="shell-inspector-memory">—</dd>
+                  </div>
+                  <div>
+                    <dt>Processes</dt>
+                    <dd id="shell-inspector-processes">—</dd>
+                  </div>
+                  <div>
+                    <dt>Attached</dt>
+                    <dd id="shell-inspector-clients">—</dd>
+                  </div>
+                </dl>
+                <div
+                  class="shell-inspector-trends"
+                  aria-label="Performance history"
+                >
+                  <div>
+                    <span>CPU over time</span
+                    ><span
+                      class="sparkline"
+                      id="shell-inspector-cpu-trend"
+                    ></span>
+                  </div>
+                  <div>
+                    <span>Memory over time</span
+                    ><span
+                      class="sparkline rss-spark"
+                      id="shell-inspector-memory-trend"
+                    ></span>
+                  </div>
+                </div>
+              </section>
+              <section class="shell-inspector-pane" id="shell-pane-context" data-inspector-pane="context" role="tabpanel" aria-labelledby="shell-tab-context" hidden><div id="shell-context-host" class="monitor-session-context" hidden>
+                <div id="shell-hook-actions"></div>
+                <details><summary>Hook context</summary><aside id="hook-inspector" class="monitor-inspector" aria-labelledby="hook-inspector-title"></aside></details>
+                <div id="hook-resource-history"></div>
+                <section class="monitor-hook-feed"><h2>Recent command runs</h2><ol id="hook-command-feed"></ol></section>
+              </div></section>
+              <section
+                class="shell-inspector-pane"
+                id="shell-pane-processes"
+                data-inspector-pane="processes"
+                role="tabpanel"
+                aria-labelledby="shell-tab-processes"
+                hidden
+              >
+                <header class="inspector-pane-head">
+                  <h3>Process tree</h3>
+                  <span id="shell-process-count">0 running</span>
+                </header>
+                <ol class="shell-process-list" id="shell-process-list"></ol>
+              </section>
+              <section
+                class="shell-inspector-pane"
+                id="shell-pane-ports"
+                data-inspector-pane="ports"
+                role="tabpanel"
+                aria-labelledby="shell-tab-ports"
+                hidden
+              >
+                <header class="inspector-pane-head">
+                  <h3>Open ports</h3>
+                  <span id="shell-port-count">0 listening</span>
+                </header>
+                <ol class="shell-port-list" id="shell-port-list"></ol>
+                <h3 class="inspector-subhead">Connections</h3>
+                <ol
+                  class="shell-connection-list"
+                  id="shell-connection-list"
+                ></ol>
+              </section>
+              <section
+                class="shell-inspector-pane shell-uri-pane"
+                id="shell-pane-uris"
+                data-inspector-pane="uris"
+                role="tabpanel"
+                aria-labelledby="shell-tab-uris"
+                hidden
+              >
+                <h3>Share this shell</h3>
+                <p>
+                  Create a signed share with an expiry and exact permissions.
+                </p>
+                <div class="shell-uri-actions">
+                  <a id="shell-uri-create" href="#/shares"
+                    ><span aria-hidden="true">➶</span
+                    ><span class="visually-hidden">Create Arrow</span></a
+                  >
+                  <a id="shell-uri-manage" href="#/shares">Manage shares</a>
+                </div>
+              </section>
+              <p class="shell-inspector-meta" id="shell-inspector-meta">—</p>
+              <footer class="shell-inspector-actions">
+                <a id="shell-inspector-open" href="/console">Open console</a>
+                <a id="shell-inspector-details" href="#/sessions"
+                  >Full details</a
+                >
+              </footer>
+            </aside>
+          </div>
           <p class="empty-state" id="empty-state" hidden>
             <span id="empty-text"
-              >No sessions. Start one with <code>district --new</code>.</span
+              >No shells yet. Create one here or run
+              <code>district</code>.</span
             >
             <a id="empty-clear" href="#/sessions" hidden>Clear filters</a>
           </p>
         </section>
-        <section class="view" data-view="agent" hidden>
-          <div class="block">
-            <div class="block-head">
-              <h2 class="block-title">Sessions</h2>
+        <section class="view monitor-agent-view" data-view="agent" hidden>
+          <div id="agent-metrics"></div>
+          <div class="monitor-agent-workbench">
+            <div class="monitor-agent-primary">
+              <section class="block monitor-agent-block"><header class="block-head"><h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#terminal"></use></svg><span>Sessions</span></h2><a href="#/sessions">All shells</a></header><div class="monitor-agent-table-scroll"><table class="monitor-table monitor-agent-session-table"><thead><tr><th scope="col">Session</th><th scope="col">Command</th><th scope="col">CPU</th><th scope="col">Memory</th><th scope="col">State</th></tr></thead><tbody id="agent-sessions"></tbody></table></div></section>
+              <section class="block monitor-agent-block"><header class="block-head"><h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#code"></use></svg><span>Command history</span></h2></header><ol class="command-feed" id="agent-commands"></ol></section>
             </div>
-            <ol class="session-list" id="agent-sessions"></ol>
-          </div>
-          <div class="block">
-            <div class="block-head">
-              <h2 class="block-title">Activity</h2>
+            <div class="monitor-agent-secondary">
+              <section class="monitor-agent-block"><header class="block-head"><h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#cpu"></use></svg><span>Resource history</span></h2><label class="monitor-agent-chooser">Session<select id="agent-resource-session"></select></label></header><div id="agent-resources"></div></section>
+              <section class="block monitor-agent-block"><header class="block-head"><h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#activity"></use></svg><span>Activity log</span></h2></header><ol class="activity-feed" id="agent-activity"></ol></section>
             </div>
-            <ol class="activity-feed" id="agent-activity"></ol>
-          </div>
-          <div class="block">
-            <div class="block-head">
-              <h2 class="block-title">Commands</h2>
-            </div>
-            <ol class="command-feed" id="agent-commands"></ol>
           </div>
         </section>
         <section class="view" data-view="session" hidden>
@@ -172,19 +406,323 @@
           <ol class="activity-feed" id="activity-feed"></ol>
         </section>
         <section class="view" data-view="commands" hidden>
-          <ol class="command-feed" id="command-feed"></ol>
+          <div class="command-palette" id="command-palette"></div>
+          <div class="block command-history">
+            <div class="block-head">
+              <h2 class="block-title"><svg class="monitor-icon" aria-hidden="true"><use href="/monitor-assets/resources/icons.svg#code"></use></svg><span>Recent runs</span></h2>
+            </div>
+            <ol class="command-feed" id="command-feed"></ol>
+          </div>
+        </section>
+        <section class="view" data-view="shares" hidden>
+          <p class="view-intro">
+            Signed, expiring shares for a shell or action. Open, scan, or revoke
+            each one.
+          </p>
+          <div id="shares-root"></div>
+        </section>
+        <section class="view" data-view="devices" hidden>
+          <div class="trust-panel">
+            <div>
+              <h2 class="trust-title">This browser</h2>
+              <p class="trust-status" id="device-status">Connecting</p>
+            </div>
+            <span class="trust-kind">Paired session</span>
+          </div>
+          <div class="block">
+            <div class="block-head">
+              <h2 class="block-title">Pair another device</h2>
+            </div>
+            <p class="device-help">
+              Run <code>district --web --qr</code> on this computer, then scan
+              or copy its time-limited link.
+            </p>
+          </div>
+          <details class="block trust-details">
+            <summary>How access works</summary>
+            <ul class="trust-list">
+              <li>Pairing trusts a device, not every resource.</li>
+              <li>Each share has its own rights and expiry.</li>
+              <li>Rotate the pairing key to revoke every device.</li>
+            </ul>
+          </details>
+        </section>
+        <section class="view" data-view="settings" hidden>
+          <div class="settings-list">
+            <section
+              class="settings-group"
+              aria-labelledby="settings-console-title"
+            >
+              <div class="settings-copy">
+                <h2 id="settings-console-title">Console</h2>
+                <p>Defaults stored only in this browser.</p>
+              </div>
+              <label class="setting-row">
+                <span>
+                  <strong>Terminal text</strong>
+                  <small>Fit full lines or keep a readable size.</small>
+                </span>
+                <select id="setting-terminal-mode">
+                  <option value="fit">Fit lines</option>
+                  <option value="read">Readable</option>
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>
+                  <strong>Open console</strong>
+                  <small>Choose where shell consoles open.</small>
+                </span>
+                <select id="setting-console-target">
+                  <option value="window">New window</option>
+                  <option value="same">This tab</option>
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>
+                  <strong>Shell previews</strong>
+                  <small>Show recent output in the shell list.</small>
+                </span>
+                <select id="setting-previews">
+                  <option value="shown">Shown</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </label>
+            </section>
+            <section
+              class="settings-group"
+              aria-labelledby="settings-interface-title"
+            >
+              <div class="settings-copy">
+                <h2 id="settings-interface-title">Interface</h2>
+                <p>Tune density and separation without changing the service.</p>
+              </div>
+              <label class="setting-row">
+                <span>
+                  <strong>Density</strong>
+                  <small
+                    >Comfortable touch spacing or a compact desktop list.</small
+                  >
+                </span>
+                <select id="setting-density">
+                  <option value="comfortable">Comfortable</option>
+                  <option value="compact">Compact</option>
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>
+                  <strong>Contrast</strong>
+                  <small
+                    >Increase separation between surfaces and text
+                    levels.</small
+                  >
+                </span>
+                <select id="setting-contrast">
+                  <option value="standard">Standard</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+            </section>
+            <section
+              class="settings-group"
+              aria-labelledby="settings-sharing-title"
+            >
+              <div class="settings-copy">
+                <h2 id="settings-sharing-title">URI sharing</h2>
+                <p>Defaults for newly signed Bowman links.</p>
+              </div>
+              <label class="setting-row">
+                <span>
+                  <strong>Default expiry</strong>
+                  <small
+                    >Every generated URI remains independently revocable.</small
+                  >
+                </span>
+                <select id="setting-uri-ttl">
+                  <option value="600">10 minutes</option>
+                  <option value="3600">1 hour</option>
+                  <option value="86400">1 day</option>
+                  <option value="604800">7 days</option>
+                </select>
+              </label>
+              <label class="setting-row">
+                <span>
+                  <strong>After generation</strong>
+                  <small>Show the signed URI or open its scannable form.</small>
+                </span>
+                <select id="setting-uri-result">
+                  <option value="uri">Show URI</option>
+                  <option value="qr">Show QR</option>
+                </select>
+              </label>
+            </section>
+            <section
+              class="settings-group"
+              aria-labelledby="settings-security-title"
+            >
+              <div class="settings-copy">
+                <h2 id="settings-security-title">Security</h2>
+                <p>Enforced by the local FastAPI control plane.</p>
+              </div>
+              <dl class="settings-facts">
+                <div>
+                  <dt>Browser</dt>
+                  <dd id="settings-browser">Paired</dd>
+                </div>
+                <div>
+                  <dt>Bowman URIs</dt>
+                  <dd>Signed · expiring · single use</dd>
+                </div>
+                <div>
+                  <dt>Service</dt>
+                  <dd id="settings-service">Local</dd>
+                </div>
+              </dl>
+            </section>
+            <button class="settings-reset" id="settings-reset" type="button">
+              Reset browser settings
+            </button>
+          </div>
+        </section>
+        <section class="view" data-view="more" hidden>
+          <nav class="more-list" aria-label="More District controls">
+            <a href="#/commands"
+              ><strong>Tools</strong><span>Run reusable commands</span></a
+            >
+            <a href="/activity"
+              ><strong>History</strong
+              ><span>Search commands and lifecycle events</span></a
+            >
+            <a href="#/devices"
+              ><strong>Devices</strong><span>Pair and review access</span></a
+            >
+            <a href="#/settings"
+              ><strong>Settings</strong
+              ><span>Console and security defaults</span></a
+            >
+          </nav>
         </section>
       </main>
       <nav class="tabbar" aria-label="Sections">
-        <a class="tab-link" data-tab="overview" href="#/">Overview</a>
-        <a class="tab-link" data-tab="sessions" href="#/sessions">Sessions</a>
-        <a class="tab-link" data-tab="activity" href="#/activity">Activity</a>
-        <a class="tab-link" data-tab="commands" href="#/commands">Commands</a>
-        <a class="console-link" href="/console" target="district-console"
-          >Console</a
+        <a class="nav-brand" href="#/"
+          ><span class="brand-mark" aria-hidden="true">D</span
+          ><span>District</span></a
+        >
+        <a class="tab-link" data-tab="overview" href="#/"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#home"
+              ></use></svg></span
+          ><span>Home</span></a
+        >
+        <a class="tab-link" data-tab="sessions" href="#/sessions"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#terminal"
+              ></use></svg></span
+          ><span>Shells</span></a
+        >
+        <a class="tab-link" data-tab="hooks" href="#/hooks"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#hook"
+              ></use></svg></span
+          ><span>Hooks</span></a
+        >
+        <a class="tab-link desktop-only" data-tab="commands" href="#/commands"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#code"
+              ></use></svg></span
+          ><span>Tools</span></a
+        >
+        <a class="tab-link desktop-only" data-tab="activity" href="/activity"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#activity"
+              ></use></svg></span
+          ><span>History</span></a
+        >
+        <a class="tab-link" data-tab="shares" href="#/shares"
+          ><span class="nav-icon arrow-mark" aria-hidden="true">➶</span
+          ><span>Shares</span></a
+        >
+        <a class="tab-link desktop-only" data-tab="devices" href="#/devices"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#server"
+              ></use></svg></span
+          ><span>Devices</span></a
+        >
+        <a class="tab-link desktop-only" data-tab="settings" href="#/settings"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#settings"
+              ></use></svg></span
+          ><span>Settings</span></a
+        >
+        <a class="tab-link mobile-more" data-tab="more" href="#/more"
+          ><span class="nav-icon" aria-hidden="true"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#more"
+              ></use></svg></span
+          ><span>More</span></a
         >
       </nav>
-      <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+      <dialog class="sheet new-shell-sheet" id="new-shell-sheet">
+        <form class="f-form" id="new-shell-form">
+          <div>
+            <h2 class="sheet-title">New shell</h2>
+            <p class="sheet-summary">
+              Start a persistent local shell for yourself, a tool, or an agent.
+            </p>
+          </div>
+          <label class="f-field">
+            <span class="f-name">Directory</span>
+            <input
+              class="f-input"
+              id="new-shell-cwd"
+              name="cwd"
+              type="text"
+              placeholder="Home directory"
+              autocapitalize="off"
+              autocomplete="off"
+            />
+          </label>
+          <label class="f-field">
+            <span class="f-name">Run first</span>
+            <input
+              class="f-input"
+              id="new-shell-command"
+              name="command"
+              type="text"
+              placeholder="Optional command, e.g. htop"
+              autocapitalize="off"
+              autocomplete="off"
+            />
+            <span class="f-hint">Leave empty for an interactive shell.</span>
+          </label>
+          <p class="sheet-error" id="new-shell-error" role="status" hidden></p>
+          <div class="sheet-actions">
+            <button type="button" id="new-shell-cancel">Cancel</button>
+            <button
+              type="submit"
+              class="sheet-button"
+              data-tone="primary"
+              id="new-shell-create"
+            >
+              Create shell
+            </button>
+          </div>
+        </form>
+      </dialog>
       <template id="session-template">
         <article class="session-card">
           <header class="session-header">
@@ -201,60 +739,82 @@
             ><span class="badge badge-editor"></span>
           </div>
           <div class="metadata"></div>
-          <div class="metrics">
-            <div class="metric">
-              <div class="metric-head">
-                <span>CPU</span><span class="cpu-value"></span>
-              </div>
-              <meter
-                class="cpu-meter"
-                min="0"
-                max="100"
-                low="60"
-                high="85"
-                optimum="0"
-                value="0"
-                aria-label="CPU percent"
-              ></meter>
-              <div
-                class="sparkline cpu-spark"
-                role="img"
-                aria-label="CPU history"
-              ></div>
-            </div>
-            <div class="metric">
-              <div class="metric-head">
-                <span>Memory</span><span class="rss-value"></span>
-              </div>
-              <div class="io-text"></div>
-              <div
-                class="sparkline rss-spark"
-                role="img"
-                aria-label="Memory history"
-              ></div>
-            </div>
+          <div class="terminal-label">
+            <span>Live pane</span><code class="command"></code>
           </div>
-          <div class="ports" aria-label="Listening ports"></div>
+          <div
+            class="terminal"
+            role="log"
+            aria-label="Terminal output"
+            tabindex="0"
+          ></div>
+          <form class="type" aria-label="Type input in session">
+            <input
+              class="type-input"
+              type="text"
+              placeholder="Type to shell"
+              aria-label="Text to type"
+            />
+            <button type="submit" class="type-send">Send</button>
+            <details class="more type-keys">
+              <summary>Keys</summary>
+              <div class="more-menu type-menu">
+                <button
+                  type="button"
+                  class="type-key key-enter"
+                  aria-label="Enter"
+                >
+                  ⏎</button
+                ><button
+                  type="button"
+                  class="type-key key-escape"
+                  aria-label="Escape"
+                >
+                  Esc</button
+                ><button
+                  type="button"
+                  class="type-key key-tab"
+                  aria-label="Tab"
+                >
+                  ⇥</button
+                ><button
+                  type="button"
+                  class="type-key key-interrupt"
+                  aria-label="Interrupt"
+                >
+                  ⌃C</button
+                ><button
+                  type="button"
+                  class="type-key key-up"
+                  aria-label="Bowman up"
+                >
+                  ↑</button
+                ><button
+                  type="button"
+                  class="type-key key-down"
+                  aria-label="Bowman down"
+                >
+                  ↓
+                </button>
+              </div>
+            </details>
+          </form>
           <div class="terminal-toolbar">
-            <code class="command"></code>
-            <div class="actions">
-              <details class="more">
-                <summary>More</summary>
-                <div class="more-menu">
-                  <button type="button" class="copy">Copy</button
-                  ><button type="button" class="view">View</button
-                  ><button type="button" class="history">History</button
-                  ><button type="button" class="attach-command">
-                    Attach command
-                  </button>
-                </div>
-              </details>
-              <button type="button" class="attach">Attach</button
-              ><button type="button" class="kill">Kill</button>
-            </div>
+            <button type="button" class="attach">Open console</button>
+            <details class="more terminal-actions">
+              <summary>Actions</summary>
+              <div class="more-menu">
+                <button type="button" class="copy">Copy command</button
+                ><button type="button" class="view">View command</button
+                ><button type="button" class="history">History</button
+                ><button type="button" class="attach-command">
+                  Attach command</button
+                ><button type="button" class="kill">Kill session</button>
+              </div>
+            </details>
           </div>
-          <details class="session-tools" open>
-            <summary>Run &amp; type</summary>
+          <details class="session-tools">
+            <summary>Run a separate command</summary>
             <form class="exec" aria-label="Run command in session">
               <input
                 class="exec-input"
@@ -264,72 +824,53 @@
               />
               <button type="submit" class="exec-run">Run</button>
             </form>
-            <form class="type" aria-label="Type input in session">
-              <input
-                class="type-input"
-                type="text"
-                placeholder="Type into the pane"
-                aria-label="Text to type"
-              />
-              <button type="submit" class="type-send">Type</button>
-              <details class="more type-keys">
-                <summary>Keys</summary>
-                <div class="more-menu type-menu">
-                  <button
-                    type="button"
-                    class="type-key key-enter"
-                    aria-label="Enter"
-                  >
-                    ⏎</button
-                  ><button
-                    type="button"
-                    class="type-key key-escape"
-                    aria-label="Escape"
-                  >
-                    Esc</button
-                  ><button
-                    type="button"
-                    class="type-key key-tab"
-                    aria-label="Tab"
-                  >
-                    ⇥</button
-                  ><button
-                    type="button"
-                    class="type-key key-interrupt"
-                    aria-label="Interrupt"
-                  >
-                    ⌃C</button
-                  ><button
-                    type="button"
-                    class="type-key key-up"
-                    aria-label="Bowman up"
-                  >
-                    ↑</button
-                  ><button
-                    type="button"
-                    class="type-key key-down"
-                    aria-label="Bowman down"
-                  >
-                    ↓
-                  </button>
-                </div>
-              </details>
-            </form>
             <pre class="exec-output" hidden></pre>
           </details>
-          <div class="resources"></div>
-          <details class="process-details">
-            <summary>Process tree / sockets</summary>
-            <pre class="process-tree"></pre>
+          <details class="session-insights">
+            <summary>Session details</summary>
+            <div class="metrics">
+              <div class="metric">
+                <div class="metric-head">
+                  <span>CPU</span><span class="cpu-value"></span>
+                </div>
+                <meter
+                  class="cpu-meter"
+                  min="0"
+                  max="100"
+                  low="60"
+                  high="85"
+                  optimum="0"
+                  value="0"
+                  aria-label="CPU percent"
+                ></meter>
+                <div
+                  class="sparkline cpu-spark"
+                  role="img"
+                  aria-label="CPU history"
+                ></div>
+              </div>
+              <div class="metric">
+                <div class="metric-head">
+                  <span>Memory</span><span class="rss-value"></span>
+                </div>
+                <div class="io-text"></div>
+                <div
+                  class="sparkline rss-spark"
+                  role="img"
+                  aria-label="Memory history"
+                ></div>
+              </div>
+            </div>
+            <div class="ports" aria-label="Listening ports"></div>
+            <div class="resources"></div>
+            <details class="process-details">
+              <summary>Process tree / sockets</summary>
+              <pre class="process-tree"></pre>
+            </details>
           </details>
-          <div
-            class="terminal"
-            role="log"
-            aria-label="Terminal output"
-            tabindex="0"
-          ></div>
         </article>
       </template>
     </div>
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
   </body>
 </html>

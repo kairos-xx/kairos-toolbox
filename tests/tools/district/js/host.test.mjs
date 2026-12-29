@@ -82,8 +82,7 @@ test("processor, memory and disk are gauges with their own words", () => {
 	const gauges = HostPanel.widgets(host())[0];
 	assert.ok(gauges !== undefined);
 	assert.equal(gauges.type, "metrics");
-	if (gauges.type !== "metrics")
-		throw new Error("Expected metrics widget.");
+	if (gauges.type !== "metrics") throw new Error("Expected metrics widget.");
 	const [cpu, memory, disk] = /** @type {MetricItem[]} */ (gauges.items ?? []);
 	assert.ok(cpu !== undefined);
 	assert.ok(memory !== undefined);
@@ -104,9 +103,8 @@ test("a gauge warns from three quarters full and turns critical from nine tenths
 	const gauges = HostPanel.widgets(host())[0];
 	assert.ok(gauges !== undefined);
 	assert.equal(gauges.type, "metrics");
-	if (gauges.type !== "metrics")
-		throw new Error("Expected metrics widget.");
-	assert.equal(/** @type {MetricItem[]} */ (gauges.items ?? [])[2]?.tone, "warn");
+	if (gauges.type !== "metrics") throw new Error("Expected metrics widget.");
+	assert.equal( /** @type {MetricItem[]} */ (gauges.items ?? [])[2]?.tone, "warn");
 });
 test("a battery appears only on a machine that has one", () => {
 	assert.equal(HostPanel.widgets(host())[0]?.items?.length, 3);
@@ -120,8 +118,7 @@ test("a battery appears only on a machine that has one", () => {
 	const batteryWidget = HostPanel.widgets(withBattery)[0];
 	assert.ok(batteryWidget !== undefined);
 	assert.equal(batteryWidget.type, "metrics");
-	if (batteryWidget.type !== "metrics")
-		throw new Error("Expected metrics widget.");
+	if (batteryWidget.type !== "metrics") throw new Error("Expected metrics widget.");
 	const items = /** @type {MetricItem[]} */ (batteryWidget.items ?? []);
 	assert.equal(items.length, 4);
 	assert.equal(items[3]?.label, "Battery");
@@ -132,15 +129,20 @@ test("a battery appears only on a machine that has one", () => {
 			plugged: true,
 			secondsLeft: null
 		}
-	}))[0]?.type === "metrics" ? /** @type {MetricItem[]} */ (HostPanel.widgets(host({battery: {percent: 100, plugged: true, secondsLeft: null}}))[0]?.items ?? [])[3]?.detail : undefined, "plugged in");
+	}))[0]?.type === "metrics" ? /** @type {MetricItem[]} */ (HostPanel.widgets(host({
+		battery: {
+			percent: 100,
+			plugged: true,
+			secondsLeft: null
+		}
+	}))[0]?.items ?? [])[3]?.detail : undefined, "plugged in");
 });
 test("the busiest processes read name on the left and size on the right", () => {
 	const widgets = HostPanel.widgets(host());
 	const processes = widgets.find(widget => widget.type === "facts" && widget.title === "Busiest processes");
 	assert.ok(processes !== undefined);
-	if (processes.type !== "facts")
-		throw new Error("Expected facts widget.");
-	assert.deepEqual(/** @type {FactItem[]} */ (processes.items ?? []).map(item => [item.label, item.value]), [
+	if (processes.type !== "facts") throw new Error("Expected facts widget.");
+	assert.deepEqual( /** @type {FactItem[]} */ (processes.items ?? []).map(item => [item.label, item.value]), [
 		["node · 10", "2.0 GiB"],
 		["python · 20", "512 MiB"]
 	]);
@@ -149,9 +151,8 @@ test("the district block says whether the daemon runs and where the state lives"
 	const widgets = HostPanel.widgets(host());
 	const district = widgets.find(widget => widget.type === "facts" && widget.title === "This district");
 	assert.ok(district !== undefined);
-	if (district.type !== "facts")
-		throw new Error("Expected facts widget.");
-	const byLabel = new Map(/** @type {FactItem[]} */ (district.items ?? []).map(item => [item.label, item]));
+	if (district.type !== "facts") throw new Error("Expected facts widget.");
+	const byLabel = new Map( /** @type {FactItem[]} */ (district.items ?? []).map(item => [item.label, item]));
 	assert.equal(byLabel.get("Version")?.value, "1.0.1");
 	assert.equal(byLabel.get("Daemon")?.value, "running");
 	assert.equal(byLabel.get("Daemon")?.tone, "good");
@@ -163,22 +164,20 @@ test("the district block says whether the daemon runs and where the state lives"
 		}
 	})).find(widget => widget.type === "facts" && widget.title === "This district");
 	assert.ok(stopped !== undefined);
-	if (stopped.type !== "facts")
-		throw new Error("Expected facts widget.");
-	assert.equal(/** @type {FactItem[]} */ (stopped.items ?? []).find(item => item.label === "Daemon")?.value, "stopped");
+	if (stopped.type !== "facts") throw new Error("Expected facts widget.");
+	assert.equal( /** @type {FactItem[]} */ (stopped.items ?? []).find(item => item.label === "Daemon")?.value, "stopped");
 });
 test("every private network address is listed with its interface", () => {
 	const network = HostPanel.widgets(host()).find(widget => widget.type === "facts" && widget.title === "Network");
 	assert.ok(network !== undefined);
-	if (network.type !== "facts")
-		throw new Error("Expected facts widget.");
-	assert.deepEqual(/** @type {FactItem[]} */ (network.items ?? []).map(item => [item.label, item.value]), [
+	if (network.type !== "facts") throw new Error("Expected facts widget.");
+	assert.deepEqual( /** @type {FactItem[]} */ (network.items ?? []).map(item => [item.label, item.value]), [
 		["en0", "192.168.1.5"]
 	]);
 });
 test("the header names the machine and sums up the lakes in one line", () => {
 	const root = document.createElement("section");
-	HostPanel.render(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), host(), fleet, 0);
+	HostPanel.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), host(), fleet, 0);
 	assert.equal(root.querySelector(".h-name")?.textContent, "Mac");
 	assert.equal(root.querySelector(".h-meta")?.textContent, "macos 26.3 · arm64 · up 2d 3h");
 	const summary = root.querySelector(".h-fleet");
@@ -188,18 +187,18 @@ test("the header names the machine and sums up the lakes in one line", () => {
 });
 test("drawing the same facts again leaves the page untouched", () => {
 	const root = document.createElement("section");
-	HostPanel.render(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), host(), fleet, 0);
+	HostPanel.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), host(), fleet, 0);
 	const first = root.children[0];
-	HostPanel.render(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), host(), fleet, 0);
+	HostPanel.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), host(), fleet, 0);
 	assert.equal(root.children[0], first);
-	HostPanel.render(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), host({
+	HostPanel.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), host({
 		hostname: "Other"
 	}), fleet, 0);
 	assert.equal(root.querySelector(".h-name")?.textContent, "Other");
 });
 test("a single district is not pluralised", () => {
 	const root = document.createElement("section");
-	HostPanel.render(/** @type {HTMLElement} */ (/** @type {unknown} */ (root)), host(), {
+	HostPanel.render( /** @type {HTMLElement} */ ( /** @type {unknown} */ (root)), host(), {
 		sessions: 1,
 		active: 1,
 		idle: 0,

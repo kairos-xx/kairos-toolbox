@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
@@ -37,20 +38,23 @@ def test_pyproject_overrides_defaults(tmp_path: Path) -> None:
     """
     project: Path = tmp_path / "pyproject.toml"
     project.write_text(
-        data="[tool.conjure.docker]\nimage='python:3.13'\n"
-        "stop_timeout_seconds=30\n"
-        "[tool.conjure.ssh]\nhost='localhost'\n"
-        "scp_executable='custom-scp'\n",
+        data=dedent(
+            text="""\
+    [tool.conjure.docker]
+    image='python:3.13'
+    stop_timeout_seconds=30
+    [tool.conjure.ssh]
+    host='localhost'
+    scp_executable='custom-scp'
+    """,
+        ),
         encoding="utf-8",
     )
     settings: Settings = SettingsLoader.load(pyproject=project)
     expect(actual=settings.docker_image, expected="python:3.13")
     expect(actual=settings.docker_stop_timeout_seconds, expected=30)
     expect(actual=settings.ssh_host, expected="localhost")
-    expect(
-        actual=settings.scp_executable,
-        expected=Path("custom-scp"),
-    )
+    expect(actual=settings.scp_executable, expected=Path("custom-scp"))
 
 
 def test_cli_overrides_pyproject(tmp_path: Path) -> None:
@@ -72,9 +76,7 @@ def test_cli_overrides_pyproject(tmp_path: Path) -> None:
     expect(actual=settings.ssh_port, expected=3300)
 
 
-def test_none_cli_override_does_not_replace_project(
-    tmp_path: Path,
-) -> None:
+def test_none_cli_override_does_not_replace_project(tmp_path: Path) -> None:
     """An omitted CLI option never overwrites a project value.
 
     Args:
@@ -102,18 +104,22 @@ def test_user_settings_apply_without_project(tmp_path: Path) -> None:
     """
     user: Path = tmp_path / "settings.toml"
     user.write_text(
-        data="[tool.conjure.qemu]\nsnapshot_image='/disk.qcow2'\n"
-        "baseline_snapshot='baseline'\n[tool.conjure.ssh]\nhost='vm'\n",
+        data=dedent(
+            text="""\
+    [tool.conjure.qemu]
+    snapshot_image='/disk.qcow2'
+    baseline_snapshot='baseline'
+    [tool.conjure.ssh]
+    host='vm'
+    """,
+        ),
         encoding="utf-8",
     )
     settings: Settings = SettingsLoader.load(
         pyproject=tmp_path / "pyproject.toml",
         user_settings=user,
     )
-    expect(
-        actual=settings.qemu_snapshot_image,
-        expected=Path("/disk.qcow2"),
-    )
+    expect(actual=settings.qemu_snapshot_image, expected=Path("/disk.qcow2"))
     expect(actual=settings.qemu_baseline_snapshot, expected="baseline")
     expect(actual=settings.ssh_host, expected="vm")
 
@@ -268,14 +274,8 @@ def test_conjure_must_be_a_table(tmp_path: Path) -> None:
 
     """
     project: Path = tmp_path / "pyproject.toml"
-    project.write_text(
-        data="[tool]\nconjure='x'\n",
-        encoding="utf-8",
-    )
-    with pytest.raises(
-        expected_exception=TypeError,
-        match="must be a table",
-    ):
+    project.write_text(data="[tool]\nconjure='x'\n", encoding="utf-8")
+    with pytest.raises(expected_exception=TypeError, match="must be a table"):
         SettingsLoader.load(pyproject=project)
 
 
@@ -296,10 +296,7 @@ def test_non_table_section_is_rejected(tmp_path: Path) -> None:
 
     """
     project: Path = tmp_path / "pyproject.toml"
-    project.write_text(
-        data="[tool.conjure]\ngeneral='x'\n",
-        encoding="utf-8",
-    )
+    project.write_text(data="[tool.conjure]\ngeneral='x'\n", encoding="utf-8")
     with pytest.raises(
         expected_exception=ValueError,
         match="Unknown conjure setting",
@@ -322,9 +319,7 @@ def test_integer_field_must_be_integer() -> None:
         expected_exception=TypeError,
         match="must be an integer",
     ):
-        SettingsLoader.load(
-            overrides={"docker_stop_timeout_seconds": "x"},
-        )
+        SettingsLoader.load(overrides={"docker_stop_timeout_seconds": "x"})
 
 
 def test_optional_integer_field_must_be_integer() -> None:
@@ -338,21 +333,13 @@ def test_optional_integer_field_must_be_integer() -> None:
 
 def test_numeric_field_must_be_numeric() -> None:
     """Non-numeric values are rejected for float fields."""
-    with pytest.raises(
-        expected_exception=TypeError,
-        match="must be numeric",
-    ):
-        SettingsLoader.load(
-            overrides={"qemu_startup_timeout_seconds": "x"},
-        )
+    with pytest.raises(expected_exception=TypeError, match="must be numeric"):
+        SettingsLoader.load(overrides={"qemu_startup_timeout_seconds": "x"})
 
 
 def test_string_field_must_be_string() -> None:
     """Non-string values are rejected for string fields."""
-    with pytest.raises(
-        expected_exception=TypeError,
-        match="must be a string",
-    ):
+    with pytest.raises(expected_exception=TypeError, match="must be a string"):
         SettingsLoader.load(overrides={"qemu_network_device": 1})
 
 
@@ -374,18 +361,9 @@ def test_path_field_accepts_strings_and_paths() -> None:
             "local_working_directory": "work",
         },
     )
-    expect(
-        actual=settings.registry_path,
-        expected=Path("registry.json"),
-    )
-    expect(
-        actual=settings.docker_executable,
-        expected=Path("podman"),
-    )
-    expect(
-        actual=settings.local_working_directory,
-        expected=Path("work"),
-    )
+    expect(actual=settings.registry_path, expected=Path("registry.json"))
+    expect(actual=settings.docker_executable, expected=Path("podman"))
+    expect(actual=settings.local_working_directory, expected=Path("work"))
 
 
 def test_path_field_must_be_string_or_path() -> None:
@@ -410,14 +388,8 @@ def test_string_sequences_must_be_lists_of_strings() -> None:
             "guest_shutdown_command": ["poweroff"],
         },
     )
-    expect(
-        actual=settings.docker_command,
-        expected=("sleep", "infinity"),
-    )
-    expect(
-        actual=settings.guest_shutdown_command,
-        expected=("poweroff",),
-    )
+    expect(actual=settings.docker_command, expected=("sleep", "infinity"))
+    expect(actual=settings.guest_shutdown_command, expected=("poweroff",))
     with pytest.raises(
         expected_exception=TypeError,
         match="must be a string list",
@@ -440,10 +412,7 @@ def test_path_sequences_accept_strings_and_paths() -> None:
     settings: Settings = SettingsLoader.load(
         overrides={"qemu_image_roots": ["a", Path("b")]},
     )
-    expect(
-        actual=settings.qemu_image_roots,
-        expected=(Path("a"), Path("b")),
-    )
+    expect(actual=settings.qemu_image_roots, expected=(Path("a"), Path("b")))
     with pytest.raises(
         expected_exception=TypeError,
         match="must be a string list",

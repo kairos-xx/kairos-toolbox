@@ -3,11 +3,7 @@
 from stationer.versioning import is_newer
 
 from tools.stationer.models import Bump
-from tools.stationer.versioning import (
-    Version,
-    read_version,
-    replace_version,
-)
+from tools.stationer.versioning import Version, read_version, replace_version
 
 from .helpers import check, expect
 
@@ -15,18 +11,9 @@ from .helpers import check, expect
 def test_parse_and_bump() -> None:
     """Versions parse and bump deterministically."""
     version: Version = Version.parse(value="1.2.3")
-    expect(
-        actual=str(object=version.bump(kind=Bump.major)),
-        expected="2.0.0",
-    )
-    expect(
-        actual=str(object=version.bump(kind=Bump.minor)),
-        expected="1.3.0",
-    )
-    expect(
-        actual=str(object=version.bump(kind=Bump.patch)),
-        expected="1.2.4",
-    )
+    expect(actual=str(object=version.bump(kind=Bump.major)), expected="2.0.0")
+    expect(actual=str(object=version.bump(kind=Bump.minor)), expected="1.3.0")
+    expect(actual=str(object=version.bump(kind=Bump.patch)), expected="1.2.4")
 
 
 def test_read_and_replace_version_in_toml_and_python_forms() -> None:
@@ -45,11 +32,7 @@ def test_read_and_replace_version_in_toml_and_python_forms() -> None:
         condition='version: Final[str] = "1.0.1"' in updated,
         reason="annotated assignment must be rewritten",
     )
-    untouched, missed = replace_version(
-        text=toml,
-        old="9.9.9",
-        new="1.0.1",
-    )
+    untouched, missed = replace_version(text=toml, old="9.9.9", new="1.0.1")
     expect(actual=missed, expected=0)
     expect(actual=untouched, expected=toml)
 

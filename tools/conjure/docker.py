@@ -13,6 +13,7 @@ from subprocess import (
 from threading import Timer
 from typing import TYPE_CHECKING, Self
 
+from tools.conjure.bounded_output import capture
 from tools.conjure.errors import (
     QemuRunnerError,
     RemoteCommandError,
@@ -102,6 +103,7 @@ class DockerRunner:
         command: tuple[str, ...],
         check: bool = False,
         timeout_seconds: float | None = None,
+        output_limit_bytes: int | None = None,
         on_output: Callable[[str], None] | None = None,
     ) -> CommandResult:
         """Execute a command inside the container.
@@ -110,6 +112,8 @@ class DockerRunner:
             command: Container executable and its arguments.
             check: Raise for a non-zero exit status.
             timeout_seconds: Optional command timeout.
+            output_limit_bytes: Optional hard combined-output bound; requires
+                a deadline and cannot be combined with ``on_output``.
             on_output: Receives each output line as the command prints it;
                 standard error is then merged into standard output so the
                 two streams keep their order.
@@ -118,7 +122,8 @@ class DockerRunner:
             Captured command result.
 
         Raises:
-            ValueError: If command is empty.
+            ValueError: If command or output-bound options are invalid.
+            RuntimeError: If bounded capture exceeds its output or deadline.
             QemuRunnerError: If the runner has not been started.
             RemoteCommandError: If check is enabled and execution fails.
 
@@ -137,20 +142,37 @@ class DockerRunner:
             self._require_container(),
             *command,
         )
-        result: CommandResult = (
-            self._stream(
-                command=command,
-                arguments=arguments,
+        result: CommandResult
+        if output_limit_bytes is not None:
+            if timeout_seconds is None or on_output is not None:
+                msg = "Bounded output needs a deadline and no streaming hook"
+                raise ValueError(msg)
+            captured: CommandResult = capture(
+                argv=arguments,
                 timeout_seconds=timeout_seconds,
-                on_output=on_output,
+                max_bytes=output_limit_bytes,
             )
-            if on_output is not None
-            else self._capture(
+            result = CommandResult(
                 command=command,
-                arguments=arguments,
-                timeout_seconds=timeout_seconds,
+                return_code=captured.return_code,
+                stdout=captured.stdout,
+                stderr=captured.stderr,
             )
-        )
+        else:
+            result = (
+                self._stream(
+                    command=command,
+                    arguments=arguments,
+                    timeout_seconds=timeout_seconds,
+                    on_output=on_output,
+                )
+                if on_output is not None
+                else self._capture(
+                    command=command,
+                    arguments=arguments,
+                    timeout_seconds=timeout_seconds,
+                )
+            )
         if check and result.return_code != 0:
             raise RemoteCommandError(result=result)
         return result
@@ -207,34 +229,56 @@ class DockerRunner:
         )
 
     def close(self) -> None:
-        """Stop and optionally remove an owned container."""
+        """Stop an owned container, retaining handles when cleanup fails.
+
+        Raises:
+            QemuRunnerError: When required stop or removal fails.
+
+        """
         container_id: str | None = self._container_id
-        self._container_id = None
-        if container_id is None or not self._owns_container:
+        if container_id is None:
             return
-        run(
-            args=(
-                str(object=self._config.docker_executable),
-                "stop",
-                "-t",
-                str(object=self._config.stop_timeout_seconds),
-                container_id,
-            ),
-            capture_output=True,
-            check=False,
-            text=True,
-        )
-        if self._config.remove_on_close:
-            run(
+        if not self._owns_container:
+            self._container_id = None
+            return
+        stopped: CompletedProcess[str] | None = None
+        try:
+            stopped = run(
                 args=(
                     str(object=self._config.docker_executable),
-                    "rm",
+                    "stop",
+                    "-t",
+                    str(object=self._config.stop_timeout_seconds),
                     container_id,
                 ),
                 capture_output=True,
                 check=False,
                 text=True,
+                timeout=self._config.stop_timeout_seconds + 5.0,
             )
+        except (OSError, TimeoutExpired):
+            if not self._config.remove_on_close:
+                raise
+        if self._config.remove_on_close:
+            removed: CompletedProcess[str] = run(
+                args=(
+                    str(object=self._config.docker_executable),
+                    "rm",
+                    "-f",
+                    container_id,
+                ),
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=5.0,
+            )
+            if removed.returncode != 0:
+                msg: str = "Docker could not confirm container removal"
+                raise QemuRunnerError(msg)
+        elif stopped is None or stopped.returncode != 0:
+            msg = "Docker could not stop the owned container"
+            raise QemuRunnerError(msg)
+        self._container_id = None
 
     def __enter__(self) -> Self:
         """Start and return this runner.
@@ -393,11 +437,7 @@ class DockerRunner:
             raise QemuRunnerError(msg)
         return self._container_id
 
-    def _execute(
-        self,
-        *,
-        arguments: tuple[str, ...],
-    ) -> CompletedProcess[str]:
+    def _execute(self, *, arguments: tuple[str, ...]) -> CompletedProcess[str]:
         """Run one Docker command and normalize failure.
 
         Args:

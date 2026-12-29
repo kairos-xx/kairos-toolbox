@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "charter"
+version = "0.1.0"
+description = "Public HTTPS tunnel backends used by District."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Joao Lopes" }]
+dependencies = [
+    "anyio>=4,<5",
+    "httpx>=0.27,<1",
+    "starlette>=0.45,<1",
+    "uvicorn>=0.34,<1",
+    "websockets>=15,<17",
+    "PyJWT[crypto]>=2.9,<3",
+]
+
+[project.optional-dependencies]
+credentials = ["keyring>=25,<27"]
+
+[project.scripts]
+charter = "tools.charter.cli:main"
+multitunnel = "tools.charter.multitunnel.cli:main"
+multitunnel-admin = "tools.charter.multitunnel.admin:main"
+
+[tool.setuptools]
+package-dir = { "tools.charter" = "." }
+packages = ["tools.charter", "tools.charter.multitunnel"]
+
+[tool.distutils.bdist_wheel]
+bdist-dir = "../../build/.work/charter/bdist"
+
+[tool.distutils.build]
+build-base = "../../build/.work/charter/build"
+
+[tool.setuptools.package-data]
+"tools.charter.multitunnel" = ["web/*", "tunnels.example.toml"]

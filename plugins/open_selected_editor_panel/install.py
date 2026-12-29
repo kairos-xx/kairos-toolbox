@@ -8,8 +8,10 @@ from dataclasses import dataclass
 from json import loads
 from pathlib import Path
 from shutil import copytree, rmtree, which
-from sys import stdout
+from subprocess import run
+from sys import executable, stdout
 from typing import Final, cast
+from zipfile import ZipFile
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +36,8 @@ class Constants:
     """Group immutable installer metadata.
 
     Attributes:
+        stale_package: Verification exit status for stale source contents.
+        manifest_bytes: Maximum package manifest size.
         reset: ANSI reset sequence.
         bold: ANSI bold sequence.
         dim: ANSI dim sequence.
@@ -45,6 +49,8 @@ class Constants:
 
     """
 
+    stale_package: Final[int] = 3
+    manifest_bytes: Final[int] = 512 * 1024
     reset: Final[str] = "\033[0m"
     bold: Final[str] = "\033[1m"
     dim: Final[str] = "\033[2m"
@@ -75,15 +81,22 @@ class Constants:
 class Installer:
     """Discover editors and manage extension installation."""
 
-    def __init__(self, *, project: Path) -> None:
+    def __init__(
+        self,
+        *,
+        project: Path,
+        package_path: Path | None = None,
+    ) -> None:
         """Initialize the installer.
 
         Args:
             project: Extension project root.
+            package_path: Optional explicitly selected VSIX archive.
 
         """
         self.project: Path = project.resolve()
         self.manifest: dict[str, str] = self._manifest()
+        self.package_path: Path | None = package_path
 
     @classmethod
     def select(cls, *, editors: tuple[Editor, ...]) -> tuple[Editor, ...]:
@@ -195,6 +208,25 @@ class Installer:
             bold=True,
         )
 
+    def package(self) -> None:
+        """Build release archives without discovering or modifying editors."""
+        root: Path = self.project.parent.parent
+        output: Path = root / "artifacts" / "plugins" / self.project.name
+        _ = run(
+            args=(
+                executable,
+                "-m",
+                "tools.stationer.vsix",
+                "--project",
+                str(object=self.project),
+                "--output",
+                str(object=output),
+            ),
+            cwd=root,
+            check=True,
+            timeout=120,
+        )
+
     def install(self, *, editor: Editor) -> None:
         """Install into one editor.
 
@@ -205,8 +237,24 @@ class Installer:
             RuntimeError: If the editor has no known extension directory.
 
         """
+        archive: Path | None = self._archive()
+        if archive is not None:
+            if editor.command is None:
+                msg: str = "VSIX installation requires the selected editor CLI"
+                raise RuntimeError(msg)
+            _ = run(
+                args=(
+                    editor.command,
+                    "--install-extension",
+                    str(object=archive),
+                    "--force",
+                ),
+                check=True,
+                timeout=120,
+            )
+            return
         if editor.extensions is None:
-            msg: str = f"No extension directory known for {editor.label}"
+            msg = f"No extension directory known for {editor.label}"
             raise RuntimeError(msg)
         target: Path = (
             editor.extensions
@@ -244,6 +292,83 @@ class Installer:
             symbol="-",
         )
 
+    def _archive(self) -> Path | None:
+        """Locate an existing VSIX and refresh automatic selections if stale.
+
+        Returns:
+            Selected current archive, or None for source-directory installs.
+
+        Raises:
+            ValueError: When an archive is missing, stale or unrelated.
+            RuntimeError: When source freshness cannot be checked successfully.
+
+        """
+        root: Path = self.project.parent.parent
+        output: Path = root / "artifacts" / "plugins" / self.project.name
+        expected: Path = output / (
+            f"{self.manifest['name']}-{self.manifest['version']}.vsix"
+        )
+        candidates: list[Path] = sorted(
+            output.glob(pattern=f"{self.manifest['name']}-*.vsix"),
+            key=lambda path: (path.stat().st_mtime_ns, path.name),
+        )
+        selected: Path | None = self.package_path or (
+            expected
+            if expected.is_file()
+            else candidates[-1]
+            if candidates
+            else None
+        )
+        if selected is None:
+            return None
+        if not selected.is_file() or selected.suffix.lower() != ".vsix":
+            msg: str = "--package must select an existing VSIX file"
+            raise ValueError(msg)
+        if (self.project / "src").is_dir():
+            status: int = run(
+                args=(
+                    executable,
+                    "-m",
+                    "tools.stationer.vsix",
+                    "--project",
+                    str(object=self.project),
+                    "--verify",
+                    str(object=selected.resolve()),
+                ),
+                cwd=root,
+                check=False,
+                timeout=120,
+            ).returncode
+            if status == Constants.stale_package:
+                if self.package_path is not None:
+                    msg = "Selected VSIX is stale; rebuild with --package-only"
+                    raise ValueError(msg)
+                self.package()
+                selected = expected
+            elif status != 0:
+                msg = "Could not verify VSIX source freshness"
+                raise RuntimeError(msg)
+        else:
+            self.report(
+                message="Source unavailable; package freshness unverified.",
+                color=Constants.yellow,
+            )
+        with ZipFile(file=selected) as archive:
+            if (
+                archive.getinfo(name="extension/package.json").file_size
+                > Constants.manifest_bytes
+            ):
+                msg = "VSIX manifest exceeds its size limit"
+                raise ValueError(msg)
+            metadata: dict[str, str] = cast(
+                typ="dict[str, str]",
+                val=loads(s=archive.read(name="extension/package.json")),
+            )
+        if metadata.get("name") != self.manifest["name"]:
+            msg = "Selected VSIX belongs to another extension"
+            raise ValueError(msg)
+        return selected.resolve()
+
     def _manifest(self) -> dict[str, str]:
         """Read the minimal manifest fields required by the installer.
 
@@ -251,6 +376,8 @@ class Installer:
             Extension name and version.
 
         """
+        if not (self.project / "src" / "package.json").is_file():
+            return {"name": self.project.name.replace("_", "-"), "version": ""}
         raw: dict[str, str] = cast(
             typ="dict[str, str]",
             val=loads(
@@ -273,6 +400,16 @@ def _arguments(*, arguments: tuple[str, ...] | None = None) -> Namespace:
 
     """
     parser: ArgumentParser = ArgumentParser(description=__doc__)
+    _ = parser.add_argument(
+        "--package",
+        type=Path,
+        help="Install this VSIX instead of an automatically located archive.",
+    )
+    _ = parser.add_argument(
+        "--package-only",
+        action="store_true",
+        help="Build artifacts/plugins archives without installing extensions.",
+    )
     _ = parser.add_argument(
         "--uninstall",
         action="store_true",
@@ -313,7 +450,13 @@ def main(*, arguments: tuple[str, ...] | None = None) -> int:
     parsed: Namespace = (
         _arguments() if arguments is None else _arguments(arguments=arguments)
     )
-    installer: Installer = Installer(project=Path(__file__).parent)
+    installer: Installer = Installer(
+        project=Path(__file__).parent,
+        package_path=cast(typ="Path | None", val=parsed.package),
+    )
+    if cast(typ="bool", val=parsed.package_only):
+        installer.package()
+        return 0
     editors: tuple[Editor, ...] = installer.discover()
     if cast(typ="bool", val=parsed.list):
         for editor in editors:

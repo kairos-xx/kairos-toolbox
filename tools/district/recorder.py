@@ -8,10 +8,7 @@ from typing import TYPE_CHECKING
 
 from .events import DistrictEvent, EventTypes
 from .ipc import EventPublisher
-from .notifications import (
-    NotificationRules,
-    Notifier,
-)
+from .notifications import NotificationRules, Notifier
 from .privacy import PrivacyPolicy, Redactor
 from .storage import DistrictDatabase
 

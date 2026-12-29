@@ -350,7 +350,7 @@ class GitService {
 		const lines = [];
 		/** @type {{hash: string, line: number, author: string, time: number, text: string} | null} */
 		let current = null;
-		for (const line of result.stdout.split("\n")) {
+		for (const line of result.stdout.split("\n"))
 			if (/^[0-9a-f]{40} /u.test(line)) {
 				const parts = line.split(" ");
 				current = {
@@ -367,7 +367,6 @@ class GitService {
 				lines.push(current);
 				current = null;
 			}
-		}
 		return lines.slice(0, 5000);
 	}
 	/**

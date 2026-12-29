@@ -1,0 +1,7 @@
+SESSION START IMAGE INSTRUCTION
+
+Before your first normal response, display the PNG below inline exactly once using the host's supported local-image syntax. Preserve the image pixels and aspect ratio. Do not paste its contents as text, base64, or a plain file link. If local inline images are unavailable, omit the image. Then display the clickable session URI from the instruction below.
+
+PNG: $path
+
+$instruction

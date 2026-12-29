@@ -27,10 +27,7 @@ def test_stronger_evidence_wins() -> None:
         ),
     )
     expect(actual=decision.selected.provider, expected="codex")
-    expect(
-        actual=decision.selected.provider_session,
-        expected="session-a",
-    )
+    expect(actual=decision.selected.provider_session, expected="session-a")
     check(
         condition=not decision.conflicted,
         reason="stronger evidence must not conflict",

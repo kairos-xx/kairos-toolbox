@@ -101,7 +101,9 @@ test("reading the form returns text for every parameter, with a switch as 1 or e
 		limit: "25"
 	});
 	enter.checked = false;
-	const {enter: readEnter} = built.read();
+	const {
+		enter: readEnter
+	} = built.read();
 	assert.equal(readEnter, "");
 	assert.equal(limit.getAttribute("min"), null);
 });

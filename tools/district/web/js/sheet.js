@@ -39,7 +39,7 @@ class Sheet {
 		foot.append(...buttons);
 		this.dialog.replaceChildren(title, Kit.el("p", "sheet-summary", content.summary), content.body, error, foot);
 		this.dialog.removeAttribute("aria-busy");
-		if (typeof /** @type {HTMLDialogElement} */ (this.dialog).showModal === "function") /** @type {HTMLDialogElement} */ (this.dialog).showModal();
+		if (typeof /** @type {HTMLDialogElement} */(this.dialog).showModal === "function") /** @type {HTMLDialogElement} */ (this.dialog).showModal();
 		else this.dialog.setAttribute("open", "");
 	}
 	/**
@@ -95,7 +95,7 @@ class Sheet {
 	 * @returns {void}
 	 */
 	close() {
-		if (typeof /** @type {HTMLDialogElement} */ (this.dialog).close === "function") /** @type {HTMLDialogElement} */ (this.dialog).close();
+		if (typeof /** @type {HTMLDialogElement} */(this.dialog).close === "function") /** @type {HTMLDialogElement} */ (this.dialog).close();
 		else this.dialog.removeAttribute("open");
 		this.closed();
 	}

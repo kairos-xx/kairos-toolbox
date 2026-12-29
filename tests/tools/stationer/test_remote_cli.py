@@ -508,10 +508,7 @@ def test_a_failing_remote_build_stops_the_configured_run(
         monkeypatch: Pytest monkeypatch fixture.
 
     """
-    _configured_root(
-        root=tmp_path,
-        extra='remote = ["windows", "linux"]\n',
-    )
+    _configured_root(root=tmp_path, extra='remote = ["windows", "linux"]\n')
     recorder: Recorder = Recorder(output=tmp_path / "out", fail=True)
     recorder.install(monkeypatch=monkeypatch)
     monkeypatch.setattr(

@@ -108,11 +108,7 @@ class AttributionResolver:
 
         """
         ordered: tuple[AttributionEvidence, ...] = tuple(
-            sorted(
-                evidence,
-                key=cls._sort_key,
-                reverse=True,
-            ),
+            sorted(evidence, key=cls._sort_key, reverse=True),
         )
         candidates: tuple[AttributionEvidence, ...] = tuple(
             item

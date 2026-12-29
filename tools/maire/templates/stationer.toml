@@ -1,0 +1,21 @@
+# Manifest for tools.stationer. Build the frozen executable with:
+#
+#   python -m tools.stationer --project tools/maire \
+#       --manifest tools/maire/templates/stationer.toml \
+#       --output build --platform macos
+#
+# The self-contained .pyz format needs a generic bootstrap that stationer
+# will provide (Task 21 of the maire plan); until then only native builds
+# are declared here.
+
+[project]
+name = "maire"
+# Read from product.py so the version has a single source.
+version_file = "product.py"
+entrypoint = "maire_entry.py"
+identifier = "dev.kairos-xx.maire"
+console = true
+pyinstaller_args = [
+    "--collect-submodules", "maire",
+]
+pip_args = []

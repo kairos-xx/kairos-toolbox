@@ -13,19 +13,18 @@ Four kinds of credential exist:
   a charter reaches the server from the loopback interface, so it can never
   redeem one, however the token leaked.
 * ``local`` tokens open the dashboard in a browser on the host itself.
-* ``handoff`` tokens are minted by the server after a LAN device proved its
-  proximity; they carry that device on to the public (charter) origin, where
-  cookies cannot be shared.
-* ``session`` values are what the browser keeps in its cookie afterwards.
+* ``session`` values are owner-browser cookies.
+* ``viewer`` values are read-only cookies bound to one District session.
 
-Pairing and handoff tokens are single use and expire in minutes; a session
-lasts :attr:`PairingConstants.session_seconds`. Deleting the key file revokes
-everything at once.
+Pairing tokens are single use and expire in minutes. Owner cookies
+last :attr:`PairingConstants.session_seconds`; approved phone cookies last
+:attr:`PairingConstants.viewer_seconds`. Deleting the key file revokes every
+credential at once.
 """
 
 from __future__ import annotations
 
-from base64 import urlsafe_b64encode
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from dataclasses import dataclass
 from enum import StrEnum
 from hashlib import sha256
@@ -59,11 +58,12 @@ class PairingConstants:
         mac_bytes: Length of the truncated HMAC carried by a token.
         nonce_bytes: Entropy of a token's unique part.
         pairing_seconds: How long a QR code or local link stays redeemable.
-        handoff_seconds: How long a redirect to the public origin works.
         session_seconds: How long a paired browser stays signed in.
+        viewer_seconds: How long an approved read-only phone stays paired.
         cookie: Name of the session cookie.
         base: Radix of the encoded expiry time.
         parts: Dot-separated fields of a token.
+        viewer_parts: Dot-separated fields of a session-bound viewer token.
         burned_limit: Most single-use nonces remembered at once.
         private_networks: The RFC 1918 ranges a home or office LAN uses.
             Python's ``is_private`` is wider (documentation and benchmark
@@ -77,11 +77,12 @@ class PairingConstants:
     mac_bytes: Final[int] = 16
     nonce_bytes: Final[int] = 9
     pairing_seconds: Final[float] = 300.0
-    handoff_seconds: Final[float] = 60.0
     session_seconds: Final[float] = 12 * 3600.0
+    viewer_seconds: Final[float] = 30 * 24 * 3600.0
     cookie: Final[str] = "district_session"
     base: Final[int] = 36
     parts: Final[int] = 4
+    viewer_parts: Final[int] = 5
     burned_limit: Final[int] = 4096
     private_networks: Final[tuple[IPv4Network, ...]] = (
         IPv4Network(address="10.0.0.0/8"),
@@ -100,15 +101,15 @@ class PairingKind(StrEnum):
     Attributes:
         local: Opens the dashboard in a browser on the host itself.
         lan: Printed in the QR code; redeemable only on the host's network.
-        handoff: Carries a proven-nearby device on to the public origin.
         session: The signed-in browser's cookie value.
+        viewer: A read-only browser cookie bound to one district session.
 
     """
 
     local = "l"
     lan = "n"
-    handoff = "h"
     session = "s"
+    viewer = "v"
 
 
 class PeerKind(StrEnum):
@@ -245,6 +246,30 @@ class PairingAuth:
         body: str = f"{kind.value}.{expiry}.{nonce}"
         return f"{body}.{self._mac(body=body)}"
 
+    def mint_viewer(self, *, session_id: str, ttl: float | None = None) -> str:
+        """Create a read-only browser credential bound to one session.
+
+        Args:
+            session_id: District session the browser may observe.
+            ttl: Lifetime in seconds; the normal browser lifetime when omitted.
+
+        Returns:
+            A signed cookie value that carries no control capability.
+
+        """
+        seconds: float = (
+            PairingConstants.viewer_seconds if ttl is None else ttl
+        )
+        expiry: str = self._encode_time(value=int(self._clock() + seconds))
+        nonce: str = token_urlsafe(nbytes=PairingConstants.nonce_bytes)
+        subject: str = (
+            urlsafe_b64encode(s=session_id.encode(encoding="utf-8"))
+            .decode(encoding="ascii")
+            .rstrip("=")
+        )
+        body: str = f"{PairingKind.viewer.value}.{expiry}.{nonce}.{subject}"
+        return f"{body}.{self._mac(body=body)}"
+
     def redeem(
         self,
         *,
@@ -268,7 +293,10 @@ class PairingAuth:
         if verified is None:
             return None
         kind, nonce, expiry = verified
-        if kind not in kinds or kind is PairingKind.session:
+        if kind not in kinds or kind in {
+            PairingKind.session,
+            PairingKind.viewer,
+        }:
             return None
         with self._lock:
             self._forget_expired()
@@ -296,6 +324,37 @@ class PairingAuth:
         )
         return verified is not None and verified[0] is PairingKind.session
 
+    def viewer_session(self, *, cookie: str | None) -> str | None:
+        """Return the one session carried by a valid read-only cookie.
+
+        Args:
+            cookie: Browser cookie value, if present.
+
+        Returns:
+            Bound session identifier, or ``None`` for another/invalid token.
+
+        """
+        if not cookie:
+            return None
+        fields: list[str] = cookie.split(sep=".")
+        if len(fields) != PairingConstants.viewer_parts:
+            return None
+        letter, expiry_text, nonce, subject, mac = fields
+        body: str = f"{letter}.{expiry_text}.{nonce}.{subject}"
+        if not compare_digest(self._mac(body=body), mac):
+            return None
+        try:
+            if PairingKind(letter) is not PairingKind.viewer:
+                return None
+            expiry: float = float(int(expiry_text, base=PairingConstants.base))
+            padding: str = "=" * (-len(subject) % 4)
+            session_id: str = urlsafe_b64decode(
+                s=(subject + padding).encode(encoding="ascii"),
+            ).decode(encoding="utf-8")
+        except (UnicodeDecodeError, ValueError):
+            return None
+        return session_id if expiry >= self._clock() and session_id else None
+
     @staticmethod
     def _lifetime(*, kind: PairingKind) -> float:
         """Return a kind's default lifetime.
@@ -307,10 +366,8 @@ class PairingAuth:
             Lifetime in seconds.
 
         """
-        if kind is PairingKind.session:
+        if kind in {PairingKind.session, PairingKind.viewer}:
             return PairingConstants.session_seconds
-        if kind is PairingKind.handoff:
-            return PairingConstants.handoff_seconds
         return PairingConstants.pairing_seconds
 
     @staticmethod
@@ -352,9 +409,7 @@ class PairingAuth:
             return None
         try:
             kind: PairingKind = PairingKind(letter)
-            expiry: float = float(
-                int(expiry_text, base=PairingConstants.base),
-            )
+            expiry: float = float(int(expiry_text, base=PairingConstants.base))
         except ValueError:
             return None
         if expiry < self._clock():

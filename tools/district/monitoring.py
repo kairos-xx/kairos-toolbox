@@ -13,10 +13,7 @@ from typing import TYPE_CHECKING, Final
 from .conpty import ConPtyClient
 from .identity import ProcessIdentity
 from .process import run
-from .process_tree import (
-    ProcessInspector,
-    ProcessNode,
-)
+from .process_tree import ProcessInspector, ProcessNode
 
 if TYPE_CHECKING:
     from subprocess import CompletedProcess
@@ -94,7 +91,6 @@ class Monitor:
                     ),
                     check=False,
                     capture_output=True,
-                    text=True,
                 )
                 if state.returncode == 0 and state.stdout:
                     live = True
@@ -118,7 +114,6 @@ class Monitor:
                         ),
                         check=False,
                         capture_output=True,
-                        text=True,
                     )
                     output = (
                         captured.stdout.rstrip()

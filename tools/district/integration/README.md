@@ -37,15 +37,24 @@ prompted provider is the observed provider.
 Run real tests separately for distinct surfaces where available, e.g. Claude
 Desktop vs Claude in VS Code, or Codex Desktop vs its editor/CLI surface.
 
-## Linux qualification with Docker
+## Qualification through Conjure on Linux, Windows, and macOS
 
 ```bash
-tools/district/integration/run_docker.sh
+python -m tools_pipelines.conjure.district_qualification
 ```
 
-The image installs only Linux runtime dependencies needed by District (Python,
-tmux, procps, iproute2, lsof, shells, curl, git). It intentionally does not
-install graphical editors.
+Run from the repository root with Python 3.13+ and District's dependencies
+installed. The pipeline uses Conjure's native runner on each OS and propagates
+District's failure status. CI runs it on Linux, Windows, and both macOS runner
+architectures and uploads `artifacts/district-qualification.json` containing
+the OS, architecture, command, exit status, and captured output. Use `--output`
+to choose another report path and `--timeout` to bound execution (300 seconds
+by default). Qualification no longer uses a Docker image or Compose service.
+
+This qualifies synthetic provider contracts on native hosts. It does not
+claim real-provider qualification or VM-image qualification. Install native
+runtime prerequisites separately when testing real sessions. Reports contain
+probe output; retain CI artifacts according to the repository's CI policy.
 
 ## Docker Sandboxes
 
@@ -99,13 +108,10 @@ surface, editor, workspace, process identity, and confidence classification.
 
 ### Files
 
-- [`run_docker.sh`](run_docker.sh) — Provide run docker sh content.
 - [`run_sandboxes.sh`](run_sandboxes.sh) — Provide run sandboxes sh content.
 
 ### Subdirectories
 
-- [`docker/`](docker/README.md) — Provide Dockerfile project content.
-- [`providers/`](providers/README.md) — No direct files besides this README.
-- [`scenarios/`](scenarios/README.md) — No direct files besides this README.
+No subdirectories.
 
 <!-- exactus:inventory:end -->

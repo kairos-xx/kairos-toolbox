@@ -1,16 +1,23 @@
-# maire and evocator — design
+# maire (installer, updates, skin) — design
+
+> **Revision, 2026-10-25 (owner decision).** `evocator` is merged into `maire`: there is no `tools/evocator`. Updates are `maire.updates` and the `maire update` command; launching an installed app is the skin (`maire.shell`). The section titled "Updates" below keeps the original evocator requirements, now owned by `maire.updates`. The plan's file name still contains `evocator`; it is kept so links and history stay valid.
+
+> **District application integration.** The app lifecycle, mobile control
+> surface, pairing, and Bowman capability URI architecture that Maire packages
+> are specified in
+> [`2026-10-25-district-local-fastapi-ecosystem.md`](2026-10-25-district-local-fastapi-ecosystem.md).
 
 Date: 2026-10-24. Status: maire approved by the owner; the rest drafted.
 Scope **[decided]**, one plan covering all of:
 1. `tools/maire` (installer engine, wizard, Python provisioning).
-2. `tools/evocator` (updates for releases and for non-bundled dependencies).
+2. `maire.updates` and the `maire update` command, inside `tools/maire` (updates for releases and for non-bundled dependencies), plus the skin (`maire.shell`).
 3. Stationer installer integration (the four native package formats built
    around a frozen `maire`).
 4. A partition engine inside `tools/stationer`, ported from the owner's
    Exactus package and made agnostic (see "Partitioned tool bundles").
-5. The `build/bin` + `build/lib` layout, for all 11 projects: the 5 existing
-   tools (bowman, charter, conjure, district, stationer), the 2 new tools
-   (`maire`, `evocator`) and the 4 plugins.
+5. The `build/bin` + `build/lib` layout, for all 10 projects: the 5 existing
+   tools (bowman, charter, conjure, district, stationer), the new tool
+   `maire` and the 4 plugins.
 
 Marking convention: **[decided]** was stated by the owner. **[call]** is a
 design call made while writing this and open to change. **[verify]** needs a
@@ -58,10 +65,11 @@ thin shells that carry a frozen `maire` and call it.
 ## Non-goals
 
 - Not a package manager. No dependency resolution, no repositories.
-- No release fetching. Finding and downloading new tool or plugin releases
-  is `evocator`'s job; it calls `maire` to install what it downloaded. The
-  only network access `maire` has is downloading a Python interpreter when
-  none qualifies (see "Python-free host and Python provisioning").
+- No release fetching in the install core. Finding and downloading new tool
+  or plugin releases is `maire.updates`, a separate module that calls the
+  install core to install what it downloaded. The install core's only
+  network access is downloading a Python interpreter when none qualifies
+  (see "Python-free host and Python provisioning").
 - Does not replace `dpkg`/`apk`/`installer`; it is called by them.
 - No custom theming or branding system for the wizard.
 
@@ -233,7 +241,7 @@ one exists.
 - Otherwise download a python-build-standalone build (Linux and macOS) or the
   NuGet package (Windows) into the install directory, using the pinned
   versions already in `InstallConstants`. **[call]**
-- The download follows the same rules as `evocator`: HTTPS only, timeouts and
+- The download follows the same rules as `maire.updates`: HTTPS only, timeouts and
   size bounds, and a SHA-256 check against a digest `maire` already knows
   before anything is unpacked. Digests are pinned in `maire` and bumped with
   its releases. **[call]** **[verify]** that the upstream release publishes
@@ -245,14 +253,92 @@ one exists.
 
 **Two frozen flavors.** **[call]** `maire` (core, terminal and
 answers-file renderers) is small and is what `.deb`/`.apk` maintainer
-scripts, the Windows and macOS native wizards, and `evocator` call.
+scripts, the Windows and macOS native wizards, and the scheduler entry call.
 `maire-wizard` adds PySide6 and exists only for the Linux GUI. This keeps
-PySide6 out of every package that does not show a Qt window. `evocator` is
-frozen the same way, so it too runs without Python.
+PySide6 out of every package that does not show a Qt window. Updates and the skin
+live in the small flavor, so they run without Python too.
 
 **Linux libc.** Frozen binaries are per libc, as stationer already builds
 them (glibc and musl). The Qt flavor on musl is unproven (see Linux
 packages), so `.apk` ships the small flavor first.
+
+## The skin: one thin shell, three modes **[proposed, owner idea 2026-10-25]**
+
+The thin layer that carries the pre-installer can also wrap the finished
+application, so the app itself becomes version aware and downloads what it
+is missing. Call that thin layer the **skin**. It is not a new binary: it is
+the small `maire` flavor started in one of three modes, so there is one code
+path for installing, launching and updating.
+
+| Mode | When | What it does |
+|---|---|---|
+| install (the pre-installer) | first run of a package or web stub | shows the wizard (or runs silently), runs `EnsurePython`, downloads the payload it does not carry, places everything through maire actions, leaves a copy of itself as the app's launcher |
+| launch (the wrapper) | every run of the installed command | resolves the version to run, repairs anything missing, then starts the app and forwards arguments, standard streams, signals and the exit code |
+| update | scheduled by the OS scheduler (`maire update --all`), or `app --skin update` | stages a newer version beside the current one and switches the `current` pointer when it is verified |
+
+**How the pieces already fit.** The partition launcher
+(`tools/stationer/partition/launcher.py`) already resolves a component's
+dependency closure, takes a cross-process lock, materializes what is missing
+and runs the tool. `EnsurePython` provisions the interpreter, and
+`maire.updates` finds, verifies and applies releases. The skin is the thin
+composition of those three; it adds no engine of its own. **[call]**
+
+**Launch behavior.** **[call]**
+- *Fast path.* If the wanted version is installed and verified, start it
+  immediately. No network, no wizard, no output.
+- *Update check.* When the policy cadence says a check is due, run it in the
+  background and never delay the launch. A newer version is staged and takes
+  effect on the next launch, or on `--skin update`. A project may opt into a
+  blocking check (`always-latest`) for tools that must not run stale.
+- *Missing payload.* If the installed version is incomplete (first run after
+  a web stub, a pruned cache, a deleted interpreter), download only the
+  missing closure, show progress on the terminal (or a small window when
+  there is no terminal), then start. Offline with nothing installed fails
+  with a clear message; offline with an installed version just runs it.
+- *Versions.* Versions live side by side in versioned directories with a
+  `current` pointer, so a running instance is never disturbed by an update.
+  The user can pin (`--skin pin 1.4.2`), list, switch and roll back.
+  A manifest may also declare a minimum version for dependents.
+- *Pass-through.* Everything after the command name belongs to the app. The
+  skin reserves one prefix, `--skin-…`, plus the `MAIRE_SKIN_*` environment
+  variables, and nothing else.
+
+**What each platform's pre-installer is.** On Linux the `.deb`/`.apk` carry
+the skin and call it. On Windows and macOS the native Inno and `.pkg`
+wizards stay the pre-installer (they are the only thing a user can run
+without any helper) and their job shrinks to: deploy the skin and its small
+config, then call it in install mode. Everything after that is the skin, so
+the three platforms behave identically after the first screen.
+
+**Configuration.** A tiny `skin.json` beside the skin holds only: project
+name, channel, update policy, the app's entry (a `.pyz` plus a Python
+requirement, or a frozen executable), and the release source. It is
+generated by stationer from the manifest's `[skin]` section and recorded in
+the receipt. One shared skin binary serves many apps: each command is a small
+copy or hardlink of it named after the command, found by the shared-copy rule
+in Task 14, reference counted like the shared `maire`. **[call]**
+
+**Scope.** Tools get all three modes. Plugins (editor extensions) only need
+install and update, because the editor starts them. District and any tool
+with a `.pyz` replace their own bootstrap (`district/pyz_main.py`) with the
+skin.
+
+**Constraints and honest limits.** **[call]**
+- A one-file PyInstaller executable unpacks itself on every start, which is
+  too slow for a wrapper that runs on every command. The skin therefore ships
+  as an unpacked directory (`onedir`) in the shared location; the spike in
+  Task 24A measures the fast-path overhead and sets a budget.
+- Windows cannot replace a running executable, and has no `exec`: the skin
+  starts the app as a child, forwards signals and the exit code, and
+  updates itself with a swap on the next start.
+- Downloader stubs are often flagged by antivirus software on Windows; signed
+  releases are the real mitigation (the Developer ID and code-signing open
+  items already in the plan).
+- The digests that guard a download come from the same host as the download.
+  That detects corruption and tampering with a single asset, not a
+  compromised release. Signing the catalog's `root_sha256` with a key held
+  outside GitHub is a follow-up decision, not assumed solved; it plugs into
+  the single trust seam described under Updates.
 
 ## Stationer installer integration **[decided]**
 
@@ -260,7 +346,7 @@ Today `tools/stationer` builds native, `.pyz` and PyPI formats and its
 installers (DEB, APK, PKG, Inno Setup) share the payload in
 `installer_support.py`. Changes:
 
-- Stationer builds `maire` (both flavors where needed) and `evocator` first,
+- Stationer builds `maire` (both flavors where needed) first,
   because every other package embeds them. Build order follows
   dependencies. **[call]**
 - Each package contains the frozen `maire`, the generated `install.json`, and
@@ -275,7 +361,7 @@ installers (DEB, APK, PKG, Inno Setup) share the payload in
 - `[tool.stationer.builder]` in `pyproject.toml` moves from a single project
   (`district`) to all eleven by default. `release.toml` gains the other
   projects so every one publishes with the existing `<project>/v<version>`
-  tag, which `evocator` uses to find its releases.
+  tag, which `maire.updates` uses to find its releases.
 - The hand-written plugin `install.py` files and `installer_support.py`'s
   python-provisioning logic are removed once the new path is verified.
 - Output reports (`artifacts.json`, `SHA256SUMS`, `BUILD.md`) are produced in
@@ -303,7 +389,7 @@ build/
 - `build/lib` holds, per project and per version, the **frozen release
   snapshot**: the immutable set of artifacts of one release with its
   `SHA256SUMS.txt` and `artifacts.json`. It is the local source that
-  publishing uploads from; `evocator` reads what publishing put on GitHub
+  publishing uploads from; `maire.updates` reads what publishing put on GitHub
   Releases, not `build/lib` itself. It is written at release time, not on
   every build, and holds copies of the `build/bin` outputs. Rebuilding an
   existing version fails if any digest would differ (it is immutable) unless
@@ -342,7 +428,7 @@ per user, and recorded in that user's receipt.
 package from the existing stationer manifest: name, version, CLI commands,
 module path, extension folder, payload file names, and a `dependencies`
 list for everything the install fetches that is not in the release (see
-"Dependencies not bundled in a release" under evocator). `InstallRequest` is built
+"Dependencies not bundled in a release" under Updates). `InstallRequest` is built
 from that manifest plus the user's `Answers`.
 
 **RegisterModules.** The `.pth` points at the directory the `.pyz` bootstrap
@@ -380,7 +466,37 @@ wizard do not depend on either spike.
 clean slate. The four `plugins/*/install.py` copies are replaced by `maire`
 once it ships; machines that used them are not adopted automatically.
 
-# evocator
+# Updates (`maire.updates`)
+
+> **Revision, 2026-10-25 (owner decisions): updates live in `maire`, and
+> `evocator` is merged into it.** Checking for updates and managing them is
+> an easy-to-use Python API in `maire` itself (`maire.updates`) and a
+> `maire update` command. Everything below that older text calls
+> "`evocator`" (policy, state, source, verification, apply, rollback,
+> dependency logic, scheduling, self-update) is implemented in
+> `tools/maire/updates/` and `tools/maire/actions/schedule.py`. There is no
+> separate tool, manifest, installer or release stream for it. **[decided]**
+> Reasons: once the engine moved into `maire` and the skin drives it, the
+> remaining separate tool was a command and a scheduler entry; install,
+> stage, switch and roll back are one flow; and one tool means one set of
+> docs, tests and releases. The risk (an update-path bug reaching the
+> installer) is contained by layering: `maire.updates` and `maire.shell` may
+> not import the wizard, renderers or exporters (checked by the architecture
+> test).
+>
+> The public API (design call): `Updater(project=...)` with the verbs
+> `check()`, `plan()`, `apply()`, plus `stage()` and `ensure()` for the skin;
+> typed, frozen results; a never-raising `check()`.
+>
+> **Trust seam.** **[call]** One function, `trust.check_root`, decides
+> whether a release may be installed or a pointer switched. In v1 it accepts
+> the catalog's `root_sha256` when it matches the published checksum file.
+> The partition engine already makes that root cover every recipe, pack
+> digest and pack membership, and `verify`/`deep_verify` recompute it, so a
+> later signature only has to sign that one value (a detached signature
+> checked against a pinned public key). Adding it changes `trust`, not the
+> updater or the skin. Whether Bowman's signing can be reused for it is
+> checked before any new crypto code is written.
 
 ## Why
 
@@ -403,7 +519,7 @@ swap; `platform_tag()`.
 
 ## Goals
 
-- A package-agnostic library and CLI (`evocator`) that checks and applies
+- A package-agnostic library and CLI (`maire.updates`, `maire update`) that checks and applies
   updates for any tool or plugin published as releases in the monorepo.
 - Auto-install **[decided]**: the default is to download, verify and install;
   the owner can set a cadence or turn it off per project.
@@ -414,9 +530,9 @@ swap; `platform_tag()`.
 - Updates itself.
 - Also checks and updates **dependencies that are not bundled in the
   release** and downloads them automatically **[decided]**.
-- Full tool: tests, docs, builds, its own installer (through `maire`).
+- Part of `maire`: the same tests, docs, builds and installer.
 - District's `--update` / `--check-updates` become thin calls into
-  `evocator`; `tools/district/update.py` is removed.
+  `maire.updates`; `tools/district/update.py` is removed.
 
 ## Non-goals
 
@@ -441,23 +557,24 @@ swap; `platform_tag()`.
 ## Shape **[call]**
 
 ```
-tools/evocator/
-  __init__.py  __main__.py  cli.py
+tools/maire/updates/
+  __init__.py  api.py  models.py  errors.py  trust.py  cli.py
   policy/     policy file, env overrides, per-project overrides
   state/      cache and notice throttling
   source/     GitHub releases client (the extracted fetch/release/asset code)
   verify/     checksum manifest handling
   apply/      update via maire, rollback, detached swap helper
-  schedule/   OS scheduler integration
-  templates/stationer.toml
-docs/tools/evocator/    tests/tools/evocator/
+  deps/       non-bundled dependency updates
+tools/maire/actions/schedule.py   OS scheduler integration
+docs/tools/maire/       tests/tools/maire/updates/
 ```
 
-CLI sketch: `evocator check [name]`, `evocator update [name] [--version V]`,
-`evocator list`, `evocator policy`, `evocator self-update`.
+CLI sketch: `maire update check [name]`, `maire update [name] [--version V]`,
+`maire update list`, `maire update policy`, `maire update self-update`,
+`maire update --all`.
 
 **Running automatically.** Updates need something to run them. Call: `maire`
-installs an OS scheduler entry that runs `evocator check --apply` at the
+installs an OS scheduler entry that runs `maire update --all --apply` at the
 policy cadence (launchd agent on macOS, systemd user timer on Linux, Task
 Scheduler on Windows), recorded in the receipt like any other effect. Tools
 may also still trigger a detached refresh when run, as District does today.
@@ -482,7 +599,7 @@ source, a version constraint and where it was installed:
 | Kind | Real example in this plan | Update source |
 |---|---|---|
 | `python` | the private interpreter `maire` downloaded | python-build-standalone (Linux, macOS), NuGet (Windows) |
-| `release` | the shared `maire` and `evocator` copies every package relies on | this repo's releases |
+| `release` | the shared `maire` copy every package relies on | this repo's releases |
 
 These are the only two kinds, both implemented end to end. **[call]**
 Sibling Python packages such as `bowman` for `district` are bundled into the
@@ -491,12 +608,12 @@ this sense. PyPI-format installs use `pip` directly and never go through
 `maire`, so there is no `pypi` kind. The source interface is small enough
 that a new kind can be added later.
 
-`evocator` checks each declared dependency against its source on the same
+`maire.updates` checks each declared dependency against its source on the same
 cadence as releases and downloads and installs newer matches automatically.
 
 Rules **[call]**:
 - Version constraints bound the jump. A private Python stays on its declared
-  minor series (for example 3.13.x); evocator never moves it to 3.14.
+  minor series (for example 3.13.x); `maire.updates` never moves it to 3.14.
 - Sources are an allowlist. This widens trust beyond this repo to the
   upstream projects, so it is stated plainly here.
 - Digests for updates come from the upstream's published checksum manifest.
@@ -517,7 +634,7 @@ if the shared one is missing or older; it never downgrades. The receipt
 schema is versioned, and a newer `maire` reads older receipts (migrating on
 write); an older `maire` refuses newer ones with a clear message instead of
 guessing. The shared copy is reference-counted: uninstalling a package
-removes it only when no other package depends on it. `evocator` updates
+removes it only when no other package depends on it. `maire.updates` updates
 `maire` as a `release` dependency, and updates itself the same way.
 
 **Updating a system-scope install.** Scheduling is per scope. User-scope
@@ -526,10 +643,10 @@ timer, per-user Task Scheduler entry). System-scope installs get a
 system-level timer installed by the system-scope install; a user timer never
 escalates. What is applied also depends on scope, so the OS package manager's
 records stay correct:
-- User scope: `evocator` downloads the payload bundle (`.pyz`, or the
+- User scope: `maire.updates` downloads the payload bundle (`.pyz`, or the
   extension for a plugin) and applies it through `maire` (new receipt, old
   inverted).
-- System scope: `evocator` downloads the native installer for the platform
+- System scope: `maire.updates` downloads the native installer for the platform
   and installs it with the OS tool (`dpkg`, `apk`, `installer`, or the
   `-setup.exe` in silent mode), so `dpkg`/`apk`/`pkg` keep reporting the real
   version. **[verify]** that unsigned local `.apk` installs (which need
@@ -540,7 +657,7 @@ downloads Python at package-install time, because that would turn an offline
 `apt` run into a failure. It installs the frozen executable, the payload and
 the shims that point at the frozen executable (which needs no Python), and
 records the module-registration step as pending. A later `configure`,
-the wizard, or `evocator` provisions Python and completes it. A
+the wizard, or `maire.updates` provisions Python and completes it. A
 `--download-python` flag opts the silent path into downloading.
 
 **Plugins as a project type.** Stationer gains a non-Python project kind,
@@ -549,7 +666,7 @@ payload is the `vsix` plus the extension sources, and it has no frozen
 executable of its own: the package is the frozen `maire` plus the extension.
 It still gets per-platform cells, because the frozen `maire` is per platform.
 Release automation is generalized from `district-release.yml` to cover all
-11 projects. Windows builds keep depending on the existing UTM remote worker.
+10 projects. Windows builds keep depending on the existing UTM remote worker.
 
 **Swapping a running Python.** Private interpreters are installed side by side
 in versioned directories (`python-3.13.17/`), never replaced in place. A
@@ -560,7 +677,7 @@ Updates stay inside the declared minor series, as above.
 
 ## Partitioned tool bundles **[decided]**
 
-The owner's Exactus package (`/Users/joaolopes/Exactus/exactus/packages/package`,
+The owner's Exactus package (`~/Exactus/exactus/packages/package`,
 about 10.5k lines) already has a partition engine for bundling tools. It
 becomes a stationer subpackage, `tools/stationer/partition/`, made agnostic:
 no `exactus` names, paths or schema ids, and no dependency on Exactus.
@@ -601,7 +718,7 @@ tree is not modified.
   partitioned component. Catalogs give verified, offline-capable provisioning;
   the provider that fetches python-build-standalone or NuGet only has to
   produce that component.
-- **Updates.** For `evocator`, `write_delta` / `apply_delta` give incremental
+- **Updates.** For `maire.updates`, `write_delta` / `apply_delta` give incremental
   updates (only new packs are downloaded), and the engine's rule of switching
   the catalog last gives the safe-swap behaviour described under "Swapping a
   running Python". `rollback` and `garbage_collect` implement the rollback

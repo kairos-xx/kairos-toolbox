@@ -98,10 +98,7 @@ class DistrictReports:
                             value=str(object=len(entries)),
                             detail=f"{len(shown)} shown",
                         ),
-                        Metric(
-                            label="Agent-run",
-                            value=str(object=agent_run),
-                        ),
+                        Metric(label="Agent-run", value=str(object=agent_run)),
                         Metric(
                             label="Your own",
                             value=str(object=len(entries) - agent_run),
@@ -243,12 +240,7 @@ class DistrictReports:
         )
 
     @classmethod
-    def events(
-        cls,
-        *,
-        rows: tuple[str, ...],
-        limit: int,
-    ) -> CommandResult:
+    def events(cls, *, rows: tuple[str, ...], limit: int) -> CommandResult:
         """Present the newest recorded events.
 
         Args:

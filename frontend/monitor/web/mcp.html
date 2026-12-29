@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark" />
+    <title>District · MCP activity</title>
+    <link rel="icon" href="data:," />
+    <link
+      rel="preload"
+      href="/monitor-assets/fonts/manrope-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/monitor-assets/fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/monitor-assets/css/foundation.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/shell.css" />
+    <link rel="stylesheet" href="/monitor-assets/css/workspace.css" />
+    <script type="module" src="/monitor-assets/js/mcp/mcp.js"></script>
+  </head>
+  <body class="monitor-body">
+    <div class="monitor-app">
+      <nav class="monitor-nav" aria-label="Sections">
+        <a class="monitor-brand" href="/">District</a>
+        <a class="monitor-nav-link" href="/#/"
+          ><svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#home"></use></svg
+          ><span>Home</span></a
+        >
+        <a class="monitor-nav-link" href="/#/sessions"
+          ><svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#terminal"></use></svg
+          ><span>Shells</span></a
+        >
+        <a class="monitor-nav-link" href="/activity"
+          ><svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#activity"></use></svg
+          ><span>Activity</span></a
+        >
+        <a class="monitor-nav-link" href="/#/hooks"
+          ><svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#hook"></use></svg
+          ><span>Hooks</span></a
+        >
+        <a class="monitor-nav-link" href="/mcp/dashboard" aria-current="page"
+          ><svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#server"></use></svg
+          ><span>MCP</span></a
+        >
+        <a class="monitor-nav-link" href="/#/settings"
+          ><svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#settings"></use></svg
+          ><span>Settings</span></a
+        >
+      </nav>
+      <main class="monitor-main">
+        <header class="monitor-header">
+          <h1>MCP activity</h1>
+          <label class="monitor-select"
+            ><select id="mcp-scope" aria-label="Server scope">
+              <option value="all">All servers</option>
+              <option value="process">This server</option></select
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#chevron"
+              ></use></svg
+          ></label>
+          <div class="monitor-header-actions">
+            <span class="monitor-live" id="mcp-live" data-state="live"
+              >Live</span
+            >
+            <button
+              class="monitor-icon-button"
+              id="mcp-pause"
+              type="button"
+              aria-label="Pause updates"
+              aria-pressed="false"
+            >
+              <svg class="monitor-icon" aria-hidden="true">
+                <use
+                  id="mcp-pause-use"
+                  href="/monitor-assets/resources/icons.svg#pause"
+                ></use>
+              </svg>
+            </button>
+            <a class="monitor-button monitor-console" href="/console"
+              ><span class="monitor-button-label">Open console</span
+              ><svg class="monitor-icon" aria-hidden="true">
+                <use
+                  href="/monitor-assets/resources/icons.svg#external"
+                ></use></svg
+            ></a>
+          </div>
+        </header>
+        <dl class="monitor-counters" aria-label="Server counters">
+          <div class="monitor-counter">
+            <dt>Calls</dt>
+            <dd id="mcp-calls">0</dd>
+          </div>
+          <div class="monitor-counter" id="mcp-error-counter">
+            <dt>Errors</dt>
+            <dd id="mcp-errors">0</dd>
+          </div>
+          <div class="monitor-counter">
+            <dt>Clients</dt>
+            <dd id="mcp-clients">0</dd>
+          </div>
+          <div class="monitor-counter">
+            <dt title="Slowest tool at the 95th percentile">Slowest p95</dt>
+            <dd id="mcp-slowest">—</dd>
+          </div>
+        </dl>
+        <form
+          id="mcp-filters"
+          class="monitor-toolbar"
+          aria-label="Search call history"
+        >
+          <label class="monitor-search"
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use href="/monitor-assets/resources/icons.svg#search"></use></svg
+            ><input
+              name="text"
+              type="search"
+              placeholder="Search calls"
+              aria-label="Search call history"
+          /></label>
+          <label class="monitor-select monitor-result-filter"
+            ><select name="outcome" aria-label="Result">
+              <option value="">All results</option>
+              <option value="ok">OK</option>
+              <option value="tool_error">Tool error</option>
+              <option value="rpc_error">Protocol error</option></select
+            ><svg class="monitor-icon" aria-hidden="true">
+              <use
+                href="/monitor-assets/resources/icons.svg#chevron"
+              ></use></svg
+          ></label>
+          <button
+            class="monitor-button monitor-filter-trigger"
+            id="mcp-show-filters"
+            type="button"
+          >
+            <svg class="monitor-icon" aria-hidden="true">
+              <use href="/monitor-assets/resources/icons.svg#filter"></use></svg
+            ><span class="monitor-button-label">Filters</span>
+          </button>
+          <button type="button" class="monitor-button" id="mcp-clear-filters" hidden>Clear filters</button>
+          <div class="monitor-views" role="group" aria-label="Activity view">
+            <button class="monitor-view" type="button" data-monitor-view="metrics" aria-pressed="false">Metrics</button>
+            <button
+              class="monitor-view"
+              type="button"
+              data-monitor-view="history"
+              aria-pressed="true"
+            >
+              History</button
+            ><button
+              class="monitor-view"
+              type="button"
+              data-monitor-view="tools"
+              aria-pressed="false"
+            >
+              Tools
+            </button>
+          </div>
+          <dialog
+            class="monitor-dialog"
+            id="mcp-filter-dialog"
+            aria-labelledby="mcp-filter-title"
+          >
+            <div class="monitor-dialog-header">
+              <h2 id="mcp-filter-title">Filter calls</h2>
+              <button
+                class="monitor-icon-button"
+                id="mcp-close-filters"
+                type="button"
+                aria-label="Cancel filters"
+              >
+                <svg class="monitor-icon" aria-hidden="true">
+                  <use href="/monitor-assets/resources/icons.svg#close"></use>
+                </svg>
+              </button>
+            </div>
+            <div class="monitor-filter-grid">
+              <label>Tool<input name="tool" autofocus /></label>
+              <label>Client<input name="client" /></label>
+              <label
+                >Origin<select name="origin">
+                  <option value="">All origins</option>
+                  <option>stdio</option>
+                  <option>loopback</option>
+                  <option>lan</option>
+                  <option>other</option>
+                </select></label
+              >
+              <label>Peer<input name="peer" /></label>
+              <label>Conversation<input name="session" /></label>
+              <label
+                >From<input name="since" type="datetime-local" step="any"
+              /></label>
+              <label
+                >To<input name="until" type="datetime-local" step="any"
+              /></label>
+            </div>
+            <div class="monitor-dialog-actions">
+              <button class="monitor-button" type="reset">Clear filters</button
+              ><button class="monitor-button" type="submit">
+                Apply filters
+              </button>
+            </div>
+          </dialog>
+        </form>
+        <div class="monitor-activity">
+          <span class="monitor-activity-caption">Loaded activity</span>
+          <div
+            id="mcp-timeline"
+            class="monitor-timeline"
+            role="group"
+            aria-label="Loaded call activity"
+          ></div>
+          <span class="monitor-activity-range"
+            ><time id="mcp-range-start">—</time
+            ><time id="mcp-range-end">—</time></span
+          >
+        </div>
+        <section
+          class="monitor-history"
+          id="mcp-recent-panel"
+          aria-label="Call history"
+        >
+          <div class="monitor-workspace">
+            <div class="monitor-records">
+              <table class="monitor-table" aria-label="Call history">
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Tool / method</th>
+                    <th scope="col">Outcome</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Client</th>
+                  </tr>
+                </thead>
+                <tbody id="mcp-recent"></tbody>
+              </table>
+              <p
+                class="monitor-note monitor-no-matches"
+                id="mcp-no-matches"
+                hidden
+              >
+                No matching calls. Change the search or clear filters.
+              </p>
+            </div>
+            <div class="monitor-inspector-slot" id="mcp-inspector-slot">
+              <aside
+                class="monitor-inspector"
+                id="mcp-inspector"
+                aria-labelledby="mcp-inspector-title"
+              ></aside>
+            </div>
+          </div>
+        </section>
+        <section class="monitor-metrics" id="mcp-metrics-panel" aria-label="Loaded history metrics" hidden>
+          <header class="monitor-metrics-heading"><h2>Loaded history metrics</h2><p class="monitor-note" id="mcp-metrics-scope"></p></header>
+          <div id="mcp-metrics-content"></div>
+        </section>
+        <section
+          class="monitor-tools"
+          id="mcp-tools-panel"
+          aria-label="Tool statistics"
+          hidden
+        >
+          <div class="monitor-records">
+            <table class="monitor-table" aria-label="Tool statistics">
+              <thead>
+                <tr>
+                  <th scope="col">Tool</th>
+                  <th scope="col">Calls</th>
+                  <th scope="col">Errors</th>
+                  <th scope="col">p50</th>
+                  <th scope="col">p95</th>
+                  <th scope="col">p99</th>
+                </tr>
+              </thead>
+              <tbody id="mcp-tools"></tbody>
+            </table>
+          </div>
+        </section>
+        <section
+          class="monitor-empty"
+          id="mcp-empty"
+          aria-labelledby="mcp-empty-title"
+          hidden
+        >
+          <h2 id="mcp-empty-title">No calls recorded yet</h2>
+          <p>Connect an agent to see its tool calls here.</p>
+          <pre class="monitor-code"><code>district --mcp-token</code></pre>
+          <p>
+            Send the access key in the Authorization header to
+            <code id="mcp-endpoint">/mcp</code>.
+          </p>
+        </section>
+        <footer class="monitor-footer">
+          <span id="mcp-history-status">Loading retained call history…</span
+          ><span id="mcp-status" role="status">Loading…</span>
+        </footer>
+      </main>
+    </div>
+    <dialog
+      class="monitor-inspector-sheet"
+      id="monitor-detail-sheet"
+      aria-labelledby="monitor-sheet-title"
+    >
+      <form method="dialog" class="monitor-sheet-header">
+        <h2 id="monitor-sheet-title">Call details</h2>
+        <button class="monitor-button" value="close" autofocus>
+          <svg class="monitor-icon" aria-hidden="true">
+            <use href="/monitor-assets/resources/icons.svg#back"></use></svg
+          >Back to calls
+        </button>
+      </form>
+      <div class="monitor-sheet-content" id="monitor-sheet-content"></div>
+    </dialog>
+  </body>
+</html>

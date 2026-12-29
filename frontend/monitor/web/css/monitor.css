@@ -1,0 +1,3388 @@
+/* District Activity monitor stylesheet:
+   primary literals -> base derived values -> catalog specifications -> semantic aliases -> component rules. */
+:root {
+  /* Static literal inputs. */
+  --primary-mon-page: #0e0e0fff;
+  --primary-mon-panel: #151516ff;
+  --primary-mon-raised: #1d1d1fff;
+  --primary-mon-raised-strong: #2a2a2eff;
+  --primary-mon-inset: #09090aff;
+  --primary-mon-well: #111112ff;
+  --primary-mon-text: #dedee1ff;
+  --primary-mon-muted: #a0a0a8ff;
+  --primary-mon-faint: #6f6f78ff;
+  --primary-mon-line: #2a2a2dff;
+  --primary-mon-line-subtle: #1e1e21ff;
+  --primary-mon-accent: #69a8ffff;
+  --primary-mon-accent-soft: #17263aff;
+  --primary-mon-accent-ink: #0b1626ff;
+  --primary-mon-accent-band: #69a8ff1a;
+  --primary-mon-accent-span: #69a8ff14;
+  --primary-mon-accent-edge: #69a8ff99;
+  --primary-mon-marker-fill: #bcd8ffff;
+  --primary-mon-good: #65d58aff;
+  --primary-mon-good-soft: #14271bff;
+  --primary-mon-warn: #f0b35aff;
+  --primary-mon-bad: #f46f72ff;
+  --primary-mon-cyan: #4fd6d6ff;
+  --primary-mon-clear: transparent;
+  --primary-mon-current: currentColor;
+  --primary-mon-none: none;
+  --primary-mon-cpu: #65d58aff;
+  --primary-mon-mem: #c887ffff;
+  --primary-mon-dsk: #f0b35aff;
+  --primary-mon-net: #69a8ffff;
+  --primary-mon-cpu-icon: #82ba99ff;
+  --primary-mon-mem-icon: #c887ffff;
+  --primary-mon-dsk-icon: #c8aa81ff;
+  --primary-mon-net-icon: #84a4d4ff;
+  --primary-mon-cpu-title-quiet: #8eb09fff;
+  --primary-mon-mem-title-quiet: #a695b8ff;
+  --primary-mon-dsk-title-quiet: #b8a691ff;
+  --primary-mon-net-title-quiet: #90a2c2ff;
+  --primary-mon-cpu-fill-outer: #94aba2ff;
+  --primary-mon-cpu-stroke-outer: #91ada0ff;
+  --primary-mon-cpu-fill-inner: #6d837cff;
+  --primary-mon-cpu-stroke-inner: #6c887cff;
+  --primary-mon-mem-fill-outer: #a396b2ff;
+  --primary-mon-mem-stroke-outer: #a594b8ff;
+  --primary-mon-dsk-fill-outer: #b0a498ff;
+  --primary-mon-dsk-stroke-outer: #b4a594ff;
+  --primary-mon-dsk-fill-inner: #897d72ff;
+  --primary-mon-dsk-stroke-inner: #8f8070ff;
+  --primary-mon-net-fill-outer: #95a2b9ff;
+  --primary-mon-net-stroke-outer: #92a2beff;
+  --primary-mon-net-fill-inner: #6e7a93ff;
+  --primary-mon-net-stroke-inner: #6e7d9aff;
+  /* Monochromatic heat endpoints: shades of the same metric colour always. */
+  --primary-mon-heat-cpu-low: #1d4d30ff;
+  --primary-mon-heat-cpu-mid: #65d58aff;
+  --primary-mon-heat-cpu-high: #c8f5d6ff;
+  --primary-mon-heat-mem-low: #5a3f79ff;
+  --primary-mon-heat-mem-mid: #cc90ffff;
+  --primary-mon-heat-mem-high: #e8caffff;
+  --primary-mon-heat-dsk-low: #6b4d14ff;
+  --primary-mon-heat-dsk-mid: #f0b35aff;
+  --primary-mon-heat-dsk-high: #ffe3a8ff;
+  --primary-mon-heat-net-low: #25476fff;
+  --primary-mon-heat-net-mid: #69a8ffff;
+  --primary-mon-heat-net-high: #cfe4ffff;
+  --primary-mon-heat-run-low: #1d5c38ff;
+  --primary-mon-heat-run-mid: #2fd28aff;
+  --primary-mon-heat-run-high: #b8f4d2ff;
+  --primary-mon-stripe-cpu-dark: #1b3b28ff;
+  --primary-mon-stripe-cpu-light: #2a5c3eff;
+  --primary-mon-stripe-mem-dark: #473557ff;
+  --primary-mon-stripe-mem-light: #604578ff;
+  --primary-mon-stripe-dsk-dark: #4d3812ff;
+  --primary-mon-stripe-dsk-light: #6e501aff;
+  --primary-mon-stripe-net-dark: #1d3654ff;
+  --primary-mon-stripe-net-light: #2b4f7aff;
+  --primary-mon-space-unit: 2px;
+  --primary-mon-hairline: 1px;
+  --primary-mon-stroke-thin: 1.2px;
+  --primary-mon-stroke-medium: 1.5px;
+  --primary-mon-stroke-strong: 1.7px;
+  --primary-mon-radius-tight: 2px;
+  --primary-mon-radius-bar: 3px;
+  --primary-mon-radius-control: 4px;
+  --primary-mon-radius-card: 6px;
+  --primary-mon-radius-pill: 999px;
+  --primary-mon-zero: 0;
+  --primary-mon-full: 100%;
+  --primary-mon-half: 50%;
+  --primary-mon-half-neg: -50%;
+  --primary-mon-viewport-height: 100dvh;
+  --primary-mon-nav-width: 184px;
+  --primary-mon-rail-width: 48px;
+  --primary-mon-tree-width: 448px;
+  --primary-mon-name-col: 248px;
+  --primary-mon-metric-col: 50px;
+  --primary-mon-header-height: 34px;
+  --primary-mon-group-row-height: 38px;
+  --primary-mon-shell-row-height: 28px;
+  --primary-mon-proc-row-height: 24px;
+  --primary-mon-group-bar-height: 16px;
+  --primary-mon-group-bar-top: 11px;
+  --primary-mon-shell-bar-height: 12px;
+  --primary-mon-shell-bar-top: 8px;
+  --primary-mon-thin-wrap-height: 10px;
+  --primary-mon-thin-wrap-top: 7px;
+  --primary-mon-thin-line-height: 3px;
+  --primary-mon-thin-line-top: 3px;
+  --primary-mon-cap-size: 10px;
+  --primary-mon-cap-offset: -5px;
+  --primary-mon-cap-inner-inset: 3px;
+  --primary-mon-cap-inner-radius: 1px;
+  --primary-mon-marker-top: 26px;
+  --primary-mon-marker-width: 9px;
+  --primary-mon-marker-height: 8px;
+  --primary-mon-chart-height: 84px;
+  --primary-mon-overlay-height: 96px;
+  --primary-mon-phone-chart-height: 72px;
+  --primary-mon-gantt-max-height: 420px;
+  --primary-mon-term-max-height: 220px;
+  --primary-mon-term-row-height: 22px;
+  --primary-mon-phone-term-row-height: 19px;
+  --primary-mon-term-ts-col: 72px;
+  --primary-mon-term-mk-col: 16px;
+  --primary-mon-tabs-height: 56px;
+  --primary-mon-menu-min-width: 112px;
+  --primary-mon-search-min-width: 140px;
+  --primary-mon-control-height: 28px;
+  --primary-mon-seg-btn-height: 22px;
+  --primary-mon-term-tab-height: 20px;
+  --primary-mon-phone-icon-btn: 44px;
+  --primary-mon-phone-grip-width: 44px;
+  --primary-mon-phone-grip-height: 4px;
+  --primary-mon-phone-lane-height: 12px;
+  --primary-mon-icon-brand: 28px;
+  --primary-mon-icon-nav: 24px;
+  --primary-mon-icon-chip: 20px;
+  --primary-mon-icon-header: 20px;
+  --primary-mon-icon-metric: 20px;
+  --primary-mon-icon-sort: 16px;
+  --primary-mon-icon-toggle: 18px;
+  --primary-mon-dot-size: 7px;
+  --primary-mon-tick-height: 5px;
+  --primary-mon-indent-step: 14px;
+  --primary-mon-phone-indent-step: 10px;
+  --primary-mon-font-ui: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --primary-mon-font-mono:
+    "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  --primary-mon-size-h1: 24px;
+  --primary-mon-size-phone-h1: 22px;
+  --primary-mon-size-brand: 15px;
+  --primary-mon-size-kpi: 14px;
+  --primary-mon-size-group: 13px;
+  --primary-mon-size-body: 12px;
+  --primary-mon-size-value: 11.5px;
+  --primary-mon-size-small: 11px;
+  --primary-mon-size-phone-term: 10.5px;
+  --primary-mon-size-micro: 10px;
+  --primary-mon-weight-regular: 400;
+  --primary-mon-weight-medium: 500;
+  --primary-mon-weight-semibold: 600;
+  --primary-mon-weight-bold: 700;
+  --primary-mon-line-body: 1.4;
+  --primary-mon-line-tight: 1.15;
+  --primary-mon-line-badge: 20px;
+  --primary-mon-line-chip: 16px;
+  --primary-mon-line-tag: 15px;
+  --primary-mon-tracking-tight: -0.01em;
+  --primary-mon-tracking-caps: 0.04em;
+  --primary-mon-style-normal: normal;
+  --primary-mon-transform-upper: uppercase;
+  --primary-mon-align-left: left;
+  --primary-mon-align-center: center;
+  --primary-mon-align-right: right;
+  --primary-mon-nowrap: nowrap;
+  --primary-mon-ellipsis: ellipsis;
+  --primary-mon-cursor-pointer: pointer;
+  --primary-mon-cursor-resize: ew-resize;
+  --primary-mon-cursor-grab: grab;
+  --primary-mon-cursor-crosshair: crosshair;
+  --primary-mon-select-none: none;
+  --primary-mon-auto: auto;
+  --primary-mon-max-content: max-content;
+  --primary-mon-track: 1fr;
+  --primary-mon-panel-side-track: 0.9fr;
+  --primary-mon-panel-mid-track: 1.3fr;
+  --primary-mon-col-count-two: 2;
+  --primary-mon-col-count-three: 3;
+  --primary-mon-col-count-four: 4;
+  --primary-mon-col-count-five: 5;
+  --primary-mon-flex-fill: 1 1 0;
+  --primary-mon-flex-grow: 1 1 auto;
+  --primary-mon-flex-none: 0 0 auto;
+  --primary-mon-layer-back: -1;
+  --primary-mon-layer-base: 0;
+  --primary-mon-layer-content: 1;
+  --primary-mon-layer-overlay: 2;
+  --primary-mon-layer-cap: 3;
+  --primary-mon-layer-sticky-tree: 4;
+  --primary-mon-layer-sheet: 5;
+  --primary-mon-layer-sticky-head: 6;
+  --primary-mon-layer-sticky-corner: 7;
+  --primary-mon-layer-menu: 20;
+  --primary-mon-opacity-full: 1;
+  --primary-mon-opacity-near-child: 0.8;
+  --primary-mon-opacity-near-parent: 0.72;
+  --primary-mon-opacity-mid-child: 0.64;
+  --primary-mon-opacity-mid-parent: 0.58;
+  --primary-mon-opacity-far-child: 0.48;
+  --primary-mon-opacity-far-parent: 0.44;
+  --primary-mon-opacity-unrelated: 0.28;
+  --primary-mon-opacity-dim: 0.38;
+  --primary-mon-opacity-heat: 0.6;
+  --primary-mon-opacity-wire: 0.85;
+  --primary-mon-opacity-quiet-outer: 0.2;
+  --primary-mon-opacity-quiet-inner: 0.3;
+  --primary-mon-opacity-ov-fill: 0.1;
+  --primary-mon-opacity-ov-line: 0.65;
+  --primary-mon-duration-fast: 150ms;
+  --primary-mon-ease-out: ease-out;
+  --primary-mon-shadow-menu: 0 8px 20px #00000099;
+  --primary-mon-shadow-sheet: 0 -10px 24px #000000aa;
+  /* Runtime literal inputs written by JS. */
+  --dynamic-mon-lane-left: 448px;
+  --dynamic-mon-lane-width: 720px;
+  --dynamic-mon-bar-left: 0%;
+  --dynamic-mon-bar-width: 0%;
+  --dynamic-mon-cursor-x: 41%;
+  --dynamic-mon-span-left: 30%;
+  --dynamic-mon-span-width: 20%;
+  --dynamic-mon-span-right: 50%;
+  --dynamic-mon-drag-left: 32%;
+  --dynamic-mon-drag-width: 16%;
+  /* Reusable derived design values (BASE layer). */
+  --base-mon-page: var(--primary-mon-page);
+  --base-mon-panel: var(--primary-mon-panel);
+  --base-mon-raised: var(--primary-mon-raised);
+  --base-mon-raised-strong: var(--primary-mon-raised-strong);
+  --base-mon-inset: var(--primary-mon-inset);
+  --base-mon-well: var(--primary-mon-well);
+  --base-mon-text: var(--primary-mon-text);
+  --base-mon-muted: var(--primary-mon-muted);
+  --base-mon-faint: var(--primary-mon-faint);
+  --base-mon-line: var(--primary-mon-line);
+  --base-mon-line-subtle: var(--primary-mon-line-subtle);
+  --base-mon-accent: var(--primary-mon-accent);
+  --base-mon-accent-soft: var(--primary-mon-accent-soft);
+  --base-mon-accent-ink: var(--primary-mon-accent-ink);
+  --base-mon-accent-band: var(--primary-mon-accent-band);
+  --base-mon-accent-span: var(--primary-mon-accent-span);
+  --base-mon-accent-edge: var(--primary-mon-accent-edge);
+  --base-mon-marker-fill: var(--primary-mon-marker-fill);
+  --base-mon-good: var(--primary-mon-good);
+  --base-mon-good-soft: var(--primary-mon-good-soft);
+  --base-mon-warn: var(--primary-mon-warn);
+  --base-mon-bad: var(--primary-mon-bad);
+  --base-mon-cyan: var(--primary-mon-cyan);
+  --base-mon-clear: var(--primary-mon-clear);
+  --base-mon-current: var(--primary-mon-current);
+  --base-mon-none: var(--primary-mon-none);
+  --base-mon-cpu: var(--primary-mon-cpu);
+  --base-mon-mem: var(--primary-mon-mem);
+  --base-mon-dsk: var(--primary-mon-dsk);
+  --base-mon-net: var(--primary-mon-net);
+  --base-mon-cpu-icon: var(--primary-mon-cpu-icon);
+  --base-mon-mem-icon: var(--primary-mon-mem-icon);
+  --base-mon-dsk-icon: var(--primary-mon-dsk-icon);
+  --base-mon-net-icon: var(--primary-mon-net-icon);
+  --base-mon-cpu-title-quiet: var(--primary-mon-cpu-title-quiet);
+  --base-mon-mem-title-quiet: var(--primary-mon-mem-title-quiet);
+  --base-mon-dsk-title-quiet: var(--primary-mon-dsk-title-quiet);
+  --base-mon-net-title-quiet: var(--primary-mon-net-title-quiet);
+  --base-mon-cpu-fill-outer: var(--primary-mon-cpu-fill-outer);
+  --base-mon-cpu-stroke-outer: var(--primary-mon-cpu-stroke-outer);
+  --base-mon-cpu-fill-inner: var(--primary-mon-cpu-fill-inner);
+  --base-mon-cpu-stroke-inner: var(--primary-mon-cpu-stroke-inner);
+  --base-mon-mem-fill-outer: var(--primary-mon-mem-fill-outer);
+  --base-mon-mem-stroke-outer: var(--primary-mon-mem-stroke-outer);
+  --base-mon-dsk-fill-outer: var(--primary-mon-dsk-fill-outer);
+  --base-mon-dsk-stroke-outer: var(--primary-mon-dsk-stroke-outer);
+  --base-mon-dsk-fill-inner: var(--primary-mon-dsk-fill-inner);
+  --base-mon-dsk-stroke-inner: var(--primary-mon-dsk-stroke-inner);
+  --base-mon-net-fill-outer: var(--primary-mon-net-fill-outer);
+  --base-mon-net-stroke-outer: var(--primary-mon-net-stroke-outer);
+  --base-mon-net-fill-inner: var(--primary-mon-net-fill-inner);
+  --base-mon-net-stroke-inner: var(--primary-mon-net-stroke-inner);
+  /* Monochromatic 8-step heat derivations per metric. */
+  --base-mon-heat-cpu-lowest: var(--primary-mon-heat-cpu-low);
+  --base-mon-heat-cpu-lower: color-mix(
+    in srgb,
+    var(--primary-mon-heat-cpu-low) 75%,
+    var(--primary-mon-heat-cpu-mid)
+  );
+  --base-mon-heat-cpu-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-cpu-low) 50%,
+    var(--primary-mon-heat-cpu-mid)
+  );
+  --base-mon-heat-cpu-mid-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-cpu-low) 25%,
+    var(--primary-mon-heat-cpu-mid)
+  );
+  --base-mon-heat-cpu-mid: var(--primary-mon-heat-cpu-mid);
+  --base-mon-heat-cpu-mid-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-cpu-mid) 66%,
+    var(--primary-mon-heat-cpu-high)
+  );
+  --base-mon-heat-cpu-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-cpu-mid) 33%,
+    var(--primary-mon-heat-cpu-high)
+  );
+  --base-mon-heat-cpu-peak: var(--primary-mon-heat-cpu-high);
+  --base-mon-heat-cpu-cap: color-mix(
+    in srgb,
+    var(--primary-mon-heat-cpu-mid) 45%,
+    var(--primary-mon-text)
+  );
+  --base-mon-heat-mem-lowest: var(--primary-mon-heat-mem-low);
+  --base-mon-heat-mem-lower: color-mix(
+    in srgb,
+    var(--primary-mon-heat-mem-low) 72%,
+    var(--primary-mon-heat-mem-mid)
+  );
+  --base-mon-heat-mem-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-mem-low) 45%,
+    var(--primary-mon-heat-mem-mid)
+  );
+  --base-mon-heat-mem-mid-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-mem-low) 18%,
+    var(--primary-mon-heat-mem-mid)
+  );
+  --base-mon-heat-mem-mid: var(--primary-mon-heat-mem-mid);
+  --base-mon-heat-mem-mid-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-mem-mid) 66%,
+    var(--primary-mon-heat-mem-high)
+  );
+  --base-mon-heat-mem-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-mem-mid) 33%,
+    var(--primary-mon-heat-mem-high)
+  );
+  --base-mon-heat-mem-peak: var(--primary-mon-heat-mem-high);
+  --base-mon-heat-mem-cap: color-mix(
+    in srgb,
+    var(--primary-mon-heat-mem-mid) 45%,
+    var(--primary-mon-text)
+  );
+  --base-mon-heat-dsk-lowest: var(--primary-mon-heat-dsk-low);
+  --base-mon-heat-dsk-lower: color-mix(
+    in srgb,
+    var(--primary-mon-heat-dsk-low) 75%,
+    var(--primary-mon-heat-dsk-mid)
+  );
+  --base-mon-heat-dsk-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-dsk-low) 50%,
+    var(--primary-mon-heat-dsk-mid)
+  );
+  --base-mon-heat-dsk-mid-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-dsk-low) 25%,
+    var(--primary-mon-heat-dsk-mid)
+  );
+  --base-mon-heat-dsk-mid: var(--primary-mon-heat-dsk-mid);
+  --base-mon-heat-dsk-mid-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-dsk-mid) 66%,
+    var(--primary-mon-heat-dsk-high)
+  );
+  --base-mon-heat-dsk-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-dsk-mid) 33%,
+    var(--primary-mon-heat-dsk-high)
+  );
+  --base-mon-heat-dsk-peak: var(--primary-mon-heat-dsk-high);
+  --base-mon-heat-dsk-cap: color-mix(
+    in srgb,
+    var(--primary-mon-heat-dsk-mid) 50%,
+    var(--primary-mon-text)
+  );
+  --base-mon-heat-net-lowest: var(--primary-mon-heat-net-low);
+  --base-mon-heat-net-lower: color-mix(
+    in srgb,
+    var(--primary-mon-heat-net-low) 75%,
+    var(--primary-mon-heat-net-mid)
+  );
+  --base-mon-heat-net-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-net-low) 50%,
+    var(--primary-mon-heat-net-mid)
+  );
+  --base-mon-heat-net-mid-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-net-low) 25%,
+    var(--primary-mon-heat-net-mid)
+  );
+  --base-mon-heat-net-mid: var(--primary-mon-heat-net-mid);
+  --base-mon-heat-net-mid-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-net-mid) 66%,
+    var(--primary-mon-heat-net-high)
+  );
+  --base-mon-heat-net-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-net-mid) 33%,
+    var(--primary-mon-heat-net-high)
+  );
+  --base-mon-heat-net-peak: var(--primary-mon-heat-net-high);
+  --base-mon-heat-net-cap: color-mix(
+    in srgb,
+    var(--primary-mon-heat-net-mid) 50%,
+    var(--primary-mon-text)
+  );
+  --base-mon-heat-run-lowest: var(--primary-mon-heat-run-low);
+  --base-mon-heat-run-lower: color-mix(
+    in srgb,
+    var(--primary-mon-heat-run-low) 75%,
+    var(--primary-mon-heat-run-mid)
+  );
+  --base-mon-heat-run-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-run-low) 50%,
+    var(--primary-mon-heat-run-mid)
+  );
+  --base-mon-heat-run-mid-low: color-mix(
+    in srgb,
+    var(--primary-mon-heat-run-low) 25%,
+    var(--primary-mon-heat-run-mid)
+  );
+  --base-mon-heat-run-mid: var(--primary-mon-heat-run-mid);
+  --base-mon-heat-run-mid-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-run-mid) 66%,
+    var(--primary-mon-heat-run-high)
+  );
+  --base-mon-heat-run-high: color-mix(
+    in srgb,
+    var(--primary-mon-heat-run-mid) 33%,
+    var(--primary-mon-heat-run-high)
+  );
+  --base-mon-heat-run-peak: var(--primary-mon-heat-run-high);
+  --base-mon-heat-run-cap: color-mix(
+    in srgb,
+    var(--primary-mon-heat-run-mid) 50%,
+    var(--primary-mon-text)
+  );
+  --base-mon-stripe-cpu-dark: var(--primary-mon-stripe-cpu-dark);
+  --base-mon-stripe-cpu-light: var(--primary-mon-stripe-cpu-light);
+  --base-mon-stripe-mem-dark: var(--primary-mon-stripe-mem-dark);
+  --base-mon-stripe-mem-light: var(--primary-mon-stripe-mem-light);
+  --base-mon-stripe-dsk-dark: var(--primary-mon-stripe-dsk-dark);
+  --base-mon-stripe-dsk-light: var(--primary-mon-stripe-dsk-light);
+  --base-mon-stripe-net-dark: var(--primary-mon-stripe-net-dark);
+  --base-mon-stripe-net-light: var(--primary-mon-stripe-net-light);
+  /* Column tint washes by metric and active state. */
+  --base-mon-tint-cpu-quiet: color-mix(
+    in srgb,
+    var(--primary-mon-cpu) 6%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-cpu-active: color-mix(
+    in srgb,
+    var(--primary-mon-cpu) 16%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-cpu-focus: color-mix(
+    in srgb,
+    var(--primary-mon-cpu) 28%,
+    var(--primary-mon-accent-soft)
+  );
+  --base-mon-tint-mem-quiet: color-mix(
+    in srgb,
+    var(--primary-mon-mem) 6%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-mem-active: color-mix(
+    in srgb,
+    var(--primary-mon-mem) 16%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-mem-focus: color-mix(
+    in srgb,
+    var(--primary-mon-mem) 28%,
+    var(--primary-mon-accent-soft)
+  );
+  --base-mon-tint-dsk-quiet: color-mix(
+    in srgb,
+    var(--primary-mon-dsk) 6%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-dsk-active: color-mix(
+    in srgb,
+    var(--primary-mon-dsk) 16%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-dsk-focus: color-mix(
+    in srgb,
+    var(--primary-mon-dsk) 28%,
+    var(--primary-mon-accent-soft)
+  );
+  --base-mon-tint-net-quiet: color-mix(
+    in srgb,
+    var(--primary-mon-net) 6%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-net-active: color-mix(
+    in srgb,
+    var(--primary-mon-net) 16%,
+    var(--primary-mon-panel)
+  );
+  --base-mon-tint-net-focus: color-mix(
+    in srgb,
+    var(--primary-mon-net) 28%,
+    var(--primary-mon-accent-soft)
+  );
+  /* Geometry and spacing derivations (from primary/dynamic only). */
+  --base-mon-space-xxs: var(--primary-mon-space-unit);
+  --base-mon-space-xs: calc(var(--primary-mon-space-unit) * 2);
+  --base-mon-space-sm: calc(var(--primary-mon-space-unit) * 3);
+  --base-mon-space-md: calc(var(--primary-mon-space-unit) * 4);
+  --base-mon-space-lg: calc(var(--primary-mon-space-unit) * 5);
+  --base-mon-space-xl: calc(var(--primary-mon-space-unit) * 6);
+  --base-mon-space-xxl: calc(var(--primary-mon-space-unit) * 7);
+  --base-mon-space-xxxl: calc(var(--primary-mon-space-unit) * 8);
+  --base-mon-hairline: var(--primary-mon-hairline);
+  --base-mon-stroke-thin: var(--primary-mon-stroke-thin);
+  --base-mon-stroke-medium: var(--primary-mon-stroke-medium);
+  --base-mon-stroke-strong: var(--primary-mon-stroke-strong);
+  --base-mon-radius-tight: var(--primary-mon-radius-tight);
+  --base-mon-radius-bar: var(--primary-mon-radius-bar);
+  --base-mon-radius-control: var(--primary-mon-radius-control);
+  --base-mon-radius-card: var(--primary-mon-radius-card);
+  --base-mon-radius-pill: var(--primary-mon-radius-pill);
+  --base-mon-zero: var(--primary-mon-zero);
+  --base-mon-full: var(--primary-mon-full);
+  --base-mon-half: var(--primary-mon-half);
+  --base-mon-half-neg: var(--primary-mon-half-neg);
+  --base-mon-viewport-height: var(--primary-mon-viewport-height);
+  --base-mon-nav-width: var(--primary-mon-nav-width);
+  --base-mon-rail-width: var(--primary-mon-rail-width);
+  --base-mon-tree-width: var(--primary-mon-tree-width);
+  --base-mon-name-col: var(--primary-mon-name-col);
+  --base-mon-metric-col: var(--primary-mon-metric-col);
+  --base-mon-header-height: var(--primary-mon-header-height);
+  --base-mon-group-row-height: var(--primary-mon-group-row-height);
+  --base-mon-shell-row-height: var(--primary-mon-shell-row-height);
+  --base-mon-proc-row-height: var(--primary-mon-proc-row-height);
+  --base-mon-group-bar-height: var(--primary-mon-group-bar-height);
+  --base-mon-group-bar-top: var(--primary-mon-group-bar-top);
+  --base-mon-shell-bar-height: var(--primary-mon-shell-bar-height);
+  --base-mon-shell-bar-top: var(--primary-mon-shell-bar-top);
+  --base-mon-thin-wrap-height: var(--primary-mon-thin-wrap-height);
+  --base-mon-thin-wrap-top: var(--primary-mon-thin-wrap-top);
+  --base-mon-thin-line-height: var(--primary-mon-thin-line-height);
+  --base-mon-thin-line-top: var(--primary-mon-thin-line-top);
+  --base-mon-cap-size: var(--primary-mon-cap-size);
+  --base-mon-cap-offset: var(--primary-mon-cap-offset);
+  --base-mon-cap-inner-inset: var(--primary-mon-cap-inner-inset);
+  --base-mon-cap-inner-radius: var(--primary-mon-cap-inner-radius);
+  --base-mon-marker-top: var(--primary-mon-marker-top);
+  --base-mon-marker-width: var(--primary-mon-marker-width);
+  --base-mon-marker-height: var(--primary-mon-marker-height);
+  --base-mon-chart-height: var(--primary-mon-chart-height);
+  --base-mon-overlay-height: var(--primary-mon-overlay-height);
+  --base-mon-phone-chart-height: var(--primary-mon-phone-chart-height);
+  --base-mon-gantt-max-height: var(--primary-mon-gantt-max-height);
+  --base-mon-term-max-height: var(--primary-mon-term-max-height);
+  --base-mon-term-row-height: var(--primary-mon-term-row-height);
+  --base-mon-phone-term-row-height: var(--primary-mon-phone-term-row-height);
+  --base-mon-term-ts-col: var(--primary-mon-term-ts-col);
+  --base-mon-term-mk-col: var(--primary-mon-term-mk-col);
+  --base-mon-tabs-height: var(--primary-mon-tabs-height);
+  --base-mon-menu-min-width: var(--primary-mon-menu-min-width);
+  --base-mon-search-min-width: var(--primary-mon-search-min-width);
+  --base-mon-control-height: var(--primary-mon-control-height);
+  --base-mon-seg-btn-height: var(--primary-mon-seg-btn-height);
+  --base-mon-term-tab-height: var(--primary-mon-term-tab-height);
+  --base-mon-phone-icon-btn: var(--primary-mon-phone-icon-btn);
+  --base-mon-phone-grip-width: var(--primary-mon-phone-grip-width);
+  --base-mon-phone-grip-height: var(--primary-mon-phone-grip-height);
+  --base-mon-phone-lane-height: var(--primary-mon-phone-lane-height);
+  --base-mon-icon-brand: var(--primary-mon-icon-brand);
+  --base-mon-icon-nav: var(--primary-mon-icon-nav);
+  --base-mon-icon-chip: var(--primary-mon-icon-chip);
+  --base-mon-icon-header: var(--primary-mon-icon-header);
+  --base-mon-icon-metric: var(--primary-mon-icon-metric);
+  --base-mon-icon-sort: var(--primary-mon-icon-sort);
+  --base-mon-icon-toggle: var(--primary-mon-icon-toggle);
+  --base-mon-dot-size: var(--primary-mon-dot-size);
+  --base-mon-tick-height: var(--primary-mon-tick-height);
+  --base-mon-indent-root: calc(var(--primary-mon-space-unit) * 6);
+  --base-mon-indent-first: calc(
+    calc(var(--primary-mon-space-unit) * 6) + var(--primary-mon-indent-step)
+  );
+  --base-mon-indent-second: calc(
+    calc(var(--primary-mon-space-unit) * 6) +
+      calc(var(--primary-mon-indent-step) * 2)
+  );
+  --base-mon-indent-third: calc(
+    calc(var(--primary-mon-space-unit) * 6) +
+      calc(var(--primary-mon-indent-step) * 3)
+  );
+  --base-mon-phone-indent-root: calc(var(--primary-mon-space-unit) * 2);
+  --base-mon-phone-indent-first: calc(
+    calc(var(--primary-mon-space-unit) * 2) +
+      var(--primary-mon-phone-indent-step)
+  );
+  --base-mon-phone-indent-second: calc(
+    calc(var(--primary-mon-space-unit) * 2) +
+      calc(var(--primary-mon-phone-indent-step) * 2)
+  );
+  --base-mon-phone-indent-third: calc(
+    calc(var(--primary-mon-space-unit) * 2) +
+      calc(var(--primary-mon-phone-indent-step) * 3)
+  );
+  --base-mon-menu-top: calc(
+    var(--primary-mon-full) + var(--primary-mon-space-unit)
+  );
+  --base-mon-font-ui: var(--primary-mon-font-ui);
+  --base-mon-font-mono: var(--primary-mon-font-mono);
+  --base-mon-size-h1: var(--primary-mon-size-h1);
+  --base-mon-size-phone-h1: var(--primary-mon-size-phone-h1);
+  --base-mon-size-brand: var(--primary-mon-size-brand);
+  --base-mon-size-kpi: var(--primary-mon-size-kpi);
+  --base-mon-size-group: var(--primary-mon-size-group);
+  --base-mon-size-body: var(--primary-mon-size-body);
+  --base-mon-size-value: var(--primary-mon-size-value);
+  --base-mon-size-small: var(--primary-mon-size-small);
+  --base-mon-size-phone-term: var(--primary-mon-size-phone-term);
+  --base-mon-size-micro: var(--primary-mon-size-micro);
+  --base-mon-weight-regular: var(--primary-mon-weight-regular);
+  --base-mon-weight-medium: var(--primary-mon-weight-medium);
+  --base-mon-weight-semibold: var(--primary-mon-weight-semibold);
+  --base-mon-weight-bold: var(--primary-mon-weight-bold);
+  --base-mon-line-body: var(--primary-mon-line-body);
+  --base-mon-line-tight: var(--primary-mon-line-tight);
+  --base-mon-line-badge: var(--primary-mon-line-badge);
+  --base-mon-line-chip: var(--primary-mon-line-chip);
+  --base-mon-line-tag: var(--primary-mon-line-tag);
+  --base-mon-tracking-tight: var(--primary-mon-tracking-tight);
+  --base-mon-tracking-caps: var(--primary-mon-tracking-caps);
+  --base-mon-style-normal: var(--primary-mon-style-normal);
+  --base-mon-transform-upper: var(--primary-mon-transform-upper);
+  --base-mon-align-left: var(--primary-mon-align-left);
+  --base-mon-align-center: var(--primary-mon-align-center);
+  --base-mon-align-right: var(--primary-mon-align-right);
+  --base-mon-nowrap: var(--primary-mon-nowrap);
+  --base-mon-ellipsis: var(--primary-mon-ellipsis);
+  --base-mon-cursor-pointer: var(--primary-mon-cursor-pointer);
+  --base-mon-cursor-resize: var(--primary-mon-cursor-resize);
+  --base-mon-cursor-grab: var(--primary-mon-cursor-grab);
+  --base-mon-cursor-crosshair: var(--primary-mon-cursor-crosshair);
+  --base-mon-select-none: var(--primary-mon-select-none);
+  --base-mon-auto: var(--primary-mon-auto);
+  --base-mon-max-content: var(--primary-mon-max-content);
+  --base-mon-track: var(--primary-mon-track);
+  --base-mon-panel-side-track: var(--primary-mon-panel-side-track);
+  --base-mon-panel-mid-track: var(--primary-mon-panel-mid-track);
+  --base-mon-col-count-two: var(--primary-mon-col-count-two);
+  --base-mon-col-count-three: var(--primary-mon-col-count-three);
+  --base-mon-col-count-four: var(--primary-mon-col-count-four);
+  --base-mon-col-count-five: var(--primary-mon-col-count-five);
+  --base-mon-flex-fill: var(--primary-mon-flex-fill);
+  --base-mon-flex-grow: var(--primary-mon-flex-grow);
+  --base-mon-flex-none: var(--primary-mon-flex-none);
+  --base-mon-layer-back: var(--primary-mon-layer-back);
+  --base-mon-layer-base: var(--primary-mon-layer-base);
+  --base-mon-layer-content: var(--primary-mon-layer-content);
+  --base-mon-layer-overlay: var(--primary-mon-layer-overlay);
+  --base-mon-layer-cap: var(--primary-mon-layer-cap);
+  --base-mon-layer-sticky-tree: var(--primary-mon-layer-sticky-tree);
+  --base-mon-layer-sheet: var(--primary-mon-layer-sheet);
+  --base-mon-layer-sticky-head: var(--primary-mon-layer-sticky-head);
+  --base-mon-layer-sticky-corner: var(--primary-mon-layer-sticky-corner);
+  --base-mon-layer-menu: var(--primary-mon-layer-menu);
+  --base-mon-opacity-full: var(--primary-mon-opacity-full);
+  --base-mon-opacity-near-child: var(--primary-mon-opacity-near-child);
+  --base-mon-opacity-near-parent: var(--primary-mon-opacity-near-parent);
+  --base-mon-opacity-mid-child: var(--primary-mon-opacity-mid-child);
+  --base-mon-opacity-mid-parent: var(--primary-mon-opacity-mid-parent);
+  --base-mon-opacity-far-child: var(--primary-mon-opacity-far-child);
+  --base-mon-opacity-far-parent: var(--primary-mon-opacity-far-parent);
+  --base-mon-opacity-unrelated: var(--primary-mon-opacity-unrelated);
+  --base-mon-opacity-dim: var(--primary-mon-opacity-dim);
+  --base-mon-opacity-heat: var(--primary-mon-opacity-heat);
+  --base-mon-opacity-wire: var(--primary-mon-opacity-wire);
+  --base-mon-opacity-quiet-outer: var(--primary-mon-opacity-quiet-outer);
+  --base-mon-opacity-quiet-inner: var(--primary-mon-opacity-quiet-inner);
+  --base-mon-opacity-ov-fill: var(--primary-mon-opacity-ov-fill);
+  --base-mon-opacity-ov-line: var(--primary-mon-opacity-ov-line);
+  --base-mon-duration-fast: var(--primary-mon-duration-fast);
+  --base-mon-ease-out: var(--primary-mon-ease-out);
+  --base-mon-shadow-menu: var(--primary-mon-shadow-menu);
+  --base-mon-shadow-sheet: var(--primary-mon-shadow-sheet);
+  --base-mon-lane-left: var(--dynamic-mon-lane-left);
+  --base-mon-lane-width: var(--dynamic-mon-lane-width);
+  --base-mon-bar-left: var(--dynamic-mon-bar-left);
+  --base-mon-bar-width: var(--dynamic-mon-bar-width);
+  --base-mon-cursor-x: var(--dynamic-mon-cursor-x);
+  --base-mon-span-left: var(--dynamic-mon-span-left);
+  --base-mon-span-width: var(--dynamic-mon-span-width);
+  --base-mon-span-right: var(--dynamic-mon-span-right);
+  --base-mon-drag-left: var(--dynamic-mon-drag-left);
+  --base-mon-drag-width: var(--dynamic-mon-drag-width);
+  /* Generic design specifications (CATALOG layer). */
+  --catalog-mon-color-page: var(--base-mon-page);
+  --catalog-mon-color-panel: var(--base-mon-panel);
+  --catalog-mon-color-raised: var(--base-mon-raised);
+  --catalog-mon-color-raised-strong: var(--base-mon-raised-strong);
+  --catalog-mon-color-inset: var(--base-mon-inset);
+  --catalog-mon-color-well: var(--base-mon-well);
+  --catalog-mon-color-text: var(--base-mon-text);
+  --catalog-mon-color-muted: var(--base-mon-muted);
+  --catalog-mon-color-faint: var(--base-mon-faint);
+  --catalog-mon-color-line: var(--base-mon-line);
+  --catalog-mon-color-line-subtle: var(--base-mon-line-subtle);
+  --catalog-mon-color-accent: var(--base-mon-accent);
+  --catalog-mon-color-accent-soft: var(--base-mon-accent-soft);
+  --catalog-mon-color-accent-ink: var(--base-mon-accent-ink);
+  --catalog-mon-color-accent-band: var(--base-mon-accent-band);
+  --catalog-mon-color-accent-span: var(--base-mon-accent-span);
+  --catalog-mon-color-marker-fill: var(--base-mon-marker-fill);
+  --catalog-mon-color-good: var(--base-mon-good);
+  --catalog-mon-color-good-soft: var(--base-mon-good-soft);
+  --catalog-mon-color-warn: var(--base-mon-warn);
+  --catalog-mon-color-bad: var(--base-mon-bad);
+  --catalog-mon-color-cyan: var(--base-mon-cyan);
+  --catalog-mon-color-clear: var(--base-mon-clear);
+  --catalog-mon-color-current: var(--base-mon-current);
+  --catalog-mon-color-none: var(--base-mon-none);
+  --catalog-mon-color-cpu: var(--base-mon-cpu);
+  --catalog-mon-color-mem: var(--base-mon-mem);
+  --catalog-mon-color-dsk: var(--base-mon-dsk);
+  --catalog-mon-color-net: var(--base-mon-net);
+  --catalog-mon-color-cpu-icon: var(--base-mon-cpu-icon);
+  --catalog-mon-color-mem-icon: var(--base-mon-mem-icon);
+  --catalog-mon-color-dsk-icon: var(--base-mon-dsk-icon);
+  --catalog-mon-color-net-icon: var(--base-mon-net-icon);
+  --catalog-mon-color-cpu-title-quiet: var(--base-mon-cpu-title-quiet);
+  --catalog-mon-color-mem-title-quiet: var(--base-mon-mem-title-quiet);
+  --catalog-mon-color-dsk-title-quiet: var(--base-mon-dsk-title-quiet);
+  --catalog-mon-color-net-title-quiet: var(--base-mon-net-title-quiet);
+  --catalog-mon-color-cpu-fill-outer: var(--base-mon-cpu-fill-outer);
+  --catalog-mon-color-cpu-stroke-outer: var(--base-mon-cpu-stroke-outer);
+  --catalog-mon-color-cpu-fill-inner: var(--base-mon-cpu-fill-inner);
+  --catalog-mon-color-cpu-stroke-inner: var(--base-mon-cpu-stroke-inner);
+  --catalog-mon-color-mem-fill-outer: var(--base-mon-mem-fill-outer);
+  --catalog-mon-color-mem-stroke-outer: var(--base-mon-mem-stroke-outer);
+  --catalog-mon-color-dsk-fill-outer: var(--base-mon-dsk-fill-outer);
+  --catalog-mon-color-dsk-stroke-outer: var(--base-mon-dsk-stroke-outer);
+  --catalog-mon-color-dsk-fill-inner: var(--base-mon-dsk-fill-inner);
+  --catalog-mon-color-dsk-stroke-inner: var(--base-mon-dsk-stroke-inner);
+  --catalog-mon-color-net-fill-outer: var(--base-mon-net-fill-outer);
+  --catalog-mon-color-net-stroke-outer: var(--base-mon-net-stroke-outer);
+  --catalog-mon-color-net-fill-inner: var(--base-mon-net-fill-inner);
+  --catalog-mon-color-net-stroke-inner: var(--base-mon-net-stroke-inner);
+  --catalog-mon-color-heat-cpu-lowest: var(--base-mon-heat-cpu-lowest);
+  --catalog-mon-color-heat-cpu-lower: var(--base-mon-heat-cpu-lower);
+  --catalog-mon-color-heat-cpu-low: var(--base-mon-heat-cpu-low);
+  --catalog-mon-color-heat-cpu-mid-low: var(--base-mon-heat-cpu-mid-low);
+  --catalog-mon-color-heat-cpu-mid: var(--base-mon-heat-cpu-mid);
+  --catalog-mon-color-heat-cpu-mid-high: var(--base-mon-heat-cpu-mid-high);
+  --catalog-mon-color-heat-cpu-high: var(--base-mon-heat-cpu-high);
+  --catalog-mon-color-heat-cpu-peak: var(--base-mon-heat-cpu-peak);
+  --catalog-mon-color-heat-cpu-cap: var(--base-mon-heat-cpu-cap);
+  --catalog-mon-color-heat-mem-lowest: var(--base-mon-heat-mem-lowest);
+  --catalog-mon-color-heat-mem-lower: var(--base-mon-heat-mem-lower);
+  --catalog-mon-color-heat-mem-low: var(--base-mon-heat-mem-low);
+  --catalog-mon-color-heat-mem-mid-low: var(--base-mon-heat-mem-mid-low);
+  --catalog-mon-color-heat-mem-mid: var(--base-mon-heat-mem-mid);
+  --catalog-mon-color-heat-mem-mid-high: var(--base-mon-heat-mem-mid-high);
+  --catalog-mon-color-heat-mem-high: var(--base-mon-heat-mem-high);
+  --catalog-mon-color-heat-mem-peak: var(--base-mon-heat-mem-peak);
+  --catalog-mon-color-heat-mem-cap: var(--base-mon-heat-mem-cap);
+  --catalog-mon-color-heat-dsk-lowest: var(--base-mon-heat-dsk-lowest);
+  --catalog-mon-color-heat-dsk-lower: var(--base-mon-heat-dsk-lower);
+  --catalog-mon-color-heat-dsk-low: var(--base-mon-heat-dsk-low);
+  --catalog-mon-color-heat-dsk-mid-low: var(--base-mon-heat-dsk-mid-low);
+  --catalog-mon-color-heat-dsk-mid: var(--base-mon-heat-dsk-mid);
+  --catalog-mon-color-heat-dsk-mid-high: var(--base-mon-heat-dsk-mid-high);
+  --catalog-mon-color-heat-dsk-high: var(--base-mon-heat-dsk-high);
+  --catalog-mon-color-heat-dsk-peak: var(--base-mon-heat-dsk-peak);
+  --catalog-mon-color-heat-dsk-cap: var(--base-mon-heat-dsk-cap);
+  --catalog-mon-color-heat-net-lowest: var(--base-mon-heat-net-lowest);
+  --catalog-mon-color-heat-net-lower: var(--base-mon-heat-net-lower);
+  --catalog-mon-color-heat-net-low: var(--base-mon-heat-net-low);
+  --catalog-mon-color-heat-net-mid-low: var(--base-mon-heat-net-mid-low);
+  --catalog-mon-color-heat-net-mid: var(--base-mon-heat-net-mid);
+  --catalog-mon-color-heat-net-mid-high: var(--base-mon-heat-net-mid-high);
+  --catalog-mon-color-heat-net-high: var(--base-mon-heat-net-high);
+  --catalog-mon-color-heat-net-peak: var(--base-mon-heat-net-peak);
+  --catalog-mon-color-heat-net-cap: var(--base-mon-heat-net-cap);
+  --catalog-mon-color-heat-run-lowest: var(--base-mon-heat-run-lowest);
+  --catalog-mon-color-heat-run-lower: var(--base-mon-heat-run-lower);
+  --catalog-mon-color-heat-run-low: var(--base-mon-heat-run-low);
+  --catalog-mon-color-heat-run-mid-low: var(--base-mon-heat-run-mid-low);
+  --catalog-mon-color-heat-run-mid: var(--base-mon-heat-run-mid);
+  --catalog-mon-color-heat-run-mid-high: var(--base-mon-heat-run-mid-high);
+  --catalog-mon-color-heat-run-high: var(--base-mon-heat-run-high);
+  --catalog-mon-color-heat-run-peak: var(--base-mon-heat-run-peak);
+  --catalog-mon-color-heat-run-cap: var(--base-mon-heat-run-cap);
+  --catalog-mon-color-stripe-cpu-dark: var(--base-mon-stripe-cpu-dark);
+  --catalog-mon-color-stripe-cpu-light: var(--base-mon-stripe-cpu-light);
+  --catalog-mon-color-stripe-mem-dark: var(--base-mon-stripe-mem-dark);
+  --catalog-mon-color-stripe-mem-light: var(--base-mon-stripe-mem-light);
+  --catalog-mon-color-stripe-dsk-dark: var(--base-mon-stripe-dsk-dark);
+  --catalog-mon-color-stripe-dsk-light: var(--base-mon-stripe-dsk-light);
+  --catalog-mon-color-stripe-net-dark: var(--base-mon-stripe-net-dark);
+  --catalog-mon-color-stripe-net-light: var(--base-mon-stripe-net-light);
+  --catalog-mon-color-tint-cpu-quiet: var(--base-mon-tint-cpu-quiet);
+  --catalog-mon-color-tint-cpu-active: var(--base-mon-tint-cpu-active);
+  --catalog-mon-color-tint-cpu-focus: var(--base-mon-tint-cpu-focus);
+  --catalog-mon-color-tint-mem-quiet: var(--base-mon-tint-mem-quiet);
+  --catalog-mon-color-tint-mem-active: var(--base-mon-tint-mem-active);
+  --catalog-mon-color-tint-mem-focus: var(--base-mon-tint-mem-focus);
+  --catalog-mon-color-tint-dsk-quiet: var(--base-mon-tint-dsk-quiet);
+  --catalog-mon-color-tint-dsk-active: var(--base-mon-tint-dsk-active);
+  --catalog-mon-color-tint-dsk-focus: var(--base-mon-tint-dsk-focus);
+  --catalog-mon-color-tint-net-quiet: var(--base-mon-tint-net-quiet);
+  --catalog-mon-color-tint-net-active: var(--base-mon-tint-net-active);
+  --catalog-mon-color-tint-net-focus: var(--base-mon-tint-net-focus);
+  --catalog-mon-border-none: var(--base-mon-none);
+  --catalog-mon-border-line: var(--base-mon-hairline) solid var(--base-mon-line);
+  --catalog-mon-border-line-subtle: var(--base-mon-hairline) solid
+    var(--base-mon-line-subtle);
+  --catalog-mon-border-accent: var(--base-mon-hairline) solid
+    var(--base-mon-accent);
+  --catalog-mon-border-cursor: var(--base-mon-stroke-medium) solid
+    var(--base-mon-accent);
+  --catalog-mon-border-good-soft: var(--base-mon-hairline) solid
+    var(--base-mon-good-soft);
+  --catalog-mon-border-radius-tight: var(--base-mon-radius-tight);
+  --catalog-mon-border-radius-bar: var(--base-mon-radius-bar);
+  --catalog-mon-border-radius-control: var(--base-mon-radius-control);
+  --catalog-mon-border-radius-card: var(--base-mon-radius-card);
+  --catalog-mon-border-radius-pill: var(--base-mon-radius-pill);
+  --catalog-mon-border-radius-cap-inner: var(--base-mon-cap-inner-radius);
+  --catalog-mon-border-radius-sheet: var(--base-mon-radius-card)
+    var(--base-mon-radius-card) var(--base-mon-zero) var(--base-mon-zero);
+  --catalog-mon-measure-zero: var(--base-mon-zero);
+  --catalog-mon-measure-full: var(--base-mon-full);
+  --catalog-mon-measure-half: var(--base-mon-half);
+  --catalog-mon-measure-auto: var(--base-mon-auto);
+  --catalog-mon-measure-max-content: var(--base-mon-max-content);
+  --catalog-mon-measure-viewport: var(--base-mon-viewport-height);
+  --catalog-mon-measure-nav-width: var(--base-mon-nav-width);
+  --catalog-mon-measure-rail-width: var(--base-mon-rail-width);
+  --catalog-mon-measure-tree-width: var(--base-mon-tree-width);
+  --catalog-mon-measure-header-height: var(--base-mon-header-height);
+  --catalog-mon-measure-group-row: var(--base-mon-group-row-height);
+  --catalog-mon-measure-shell-row: var(--base-mon-shell-row-height);
+  --catalog-mon-measure-proc-row: var(--base-mon-proc-row-height);
+  --catalog-mon-measure-group-bar-height: var(--base-mon-group-bar-height);
+  --catalog-mon-measure-group-bar-top: var(--base-mon-group-bar-top);
+  --catalog-mon-measure-shell-bar-height: var(--base-mon-shell-bar-height);
+  --catalog-mon-measure-shell-bar-top: var(--base-mon-shell-bar-top);
+  --catalog-mon-measure-thin-wrap-height: var(--base-mon-thin-wrap-height);
+  --catalog-mon-measure-thin-wrap-top: var(--base-mon-thin-wrap-top);
+  --catalog-mon-measure-thin-line-height: var(--base-mon-thin-line-height);
+  --catalog-mon-measure-thin-line-top: var(--base-mon-thin-line-top);
+  --catalog-mon-measure-cap-size: var(--base-mon-cap-size);
+  --catalog-mon-measure-cap-offset: var(--base-mon-cap-offset);
+  --catalog-mon-measure-cap-inner-inset: var(--base-mon-cap-inner-inset);
+  --catalog-mon-measure-marker-top: var(--base-mon-marker-top);
+  --catalog-mon-measure-marker-width: var(--base-mon-marker-width);
+  --catalog-mon-measure-marker-height: var(--base-mon-marker-height);
+  --catalog-mon-measure-chart-height: var(--base-mon-chart-height);
+  --catalog-mon-measure-overlay-height: var(--base-mon-overlay-height);
+  --catalog-mon-measure-phone-chart-height: var(--base-mon-phone-chart-height);
+  --catalog-mon-measure-gantt-max: var(--base-mon-gantt-max-height);
+  --catalog-mon-measure-term-max: var(--base-mon-term-max-height);
+  --catalog-mon-measure-tabs-height: var(--base-mon-tabs-height);
+  --catalog-mon-measure-menu-min: var(--base-mon-menu-min-width);
+  --catalog-mon-measure-search-min: var(--base-mon-search-min-width);
+  --catalog-mon-measure-control-height: var(--base-mon-control-height);
+  --catalog-mon-measure-seg-btn-height: var(--base-mon-seg-btn-height);
+  --catalog-mon-measure-term-tab-height: var(--base-mon-term-tab-height);
+  --catalog-mon-measure-phone-icon-btn: var(--base-mon-phone-icon-btn);
+  --catalog-mon-measure-phone-grip-width: var(--base-mon-phone-grip-width);
+  --catalog-mon-measure-phone-grip-height: var(--base-mon-phone-grip-height);
+  --catalog-mon-measure-phone-lane-height: var(--base-mon-phone-lane-height);
+  --catalog-mon-measure-icon-brand: var(--base-mon-icon-brand);
+  --catalog-mon-measure-icon-nav: var(--base-mon-icon-nav);
+  --catalog-mon-measure-icon-chip: var(--base-mon-icon-chip);
+  --catalog-mon-measure-icon-header: var(--base-mon-icon-header);
+  --catalog-mon-measure-icon-metric: var(--base-mon-icon-metric);
+  --catalog-mon-measure-icon-sort: var(--base-mon-icon-sort);
+  --catalog-mon-measure-icon-toggle: var(--base-mon-icon-toggle);
+  --catalog-mon-measure-dot: var(--base-mon-dot-size);
+  --catalog-mon-measure-tick-height: var(--base-mon-tick-height);
+  --catalog-mon-measure-hairline: var(--base-mon-hairline);
+  --catalog-mon-measure-stroke-thin: var(--base-mon-stroke-thin);
+  --catalog-mon-measure-stroke-medium: var(--base-mon-stroke-medium);
+  --catalog-mon-measure-stroke-strong: var(--base-mon-stroke-strong);
+  --catalog-mon-measure-gap-tight: var(--base-mon-space-xxs);
+  --catalog-mon-measure-gap-compact: var(--base-mon-space-xs);
+  --catalog-mon-measure-gap-snug: var(--base-mon-space-sm);
+  --catalog-mon-measure-gap-regular: var(--base-mon-space-md);
+  --catalog-mon-measure-gap-cozy: var(--base-mon-space-lg);
+  --catalog-mon-measure-gap-roomy: var(--base-mon-space-xl);
+  --catalog-mon-measure-gap-spacious: var(--base-mon-space-xxl);
+  --catalog-mon-measure-gap-wide: var(--base-mon-space-xxxl);
+  --catalog-mon-measure-nav-pad: var(--base-mon-space-xl)
+    var(--base-mon-space-md);
+  --catalog-mon-measure-nav-item-pad: var(--base-mon-space-md)
+    var(--base-mon-space-lg);
+  --catalog-mon-measure-brand-pad: var(--base-mon-space-xs)
+    var(--base-mon-space-sm) var(--base-mon-space-xl);
+  --catalog-mon-measure-rail-pad: var(--base-mon-space-xl)
+    var(--base-mon-space-xs);
+  --catalog-mon-measure-rail-item-pad: var(--base-mon-space-md);
+  --catalog-mon-measure-main-pad: var(--base-mon-space-xxl)
+    var(--base-mon-space-xxxl);
+  --catalog-mon-measure-bd-pad: var(--base-mon-zero) var(--base-mon-space-md);
+  --catalog-mon-measure-search-pad: var(--base-mon-space-xs)
+    var(--base-mon-space-lg);
+  --catalog-mon-measure-seg-pad: var(--base-mon-space-xxs);
+  --catalog-mon-measure-seg-btn-pad: var(--base-mon-zero)
+    var(--base-mon-space-lg);
+  --catalog-mon-measure-zoom-btn-pad: var(--base-mon-zero)
+    var(--base-mon-space-sm);
+  --catalog-mon-measure-menu-item-pad: var(--base-mon-space-xs)
+    var(--base-mon-space-md);
+  --catalog-mon-measure-tag-pad: var(--base-mon-zero) var(--base-mon-space-sm);
+  --catalog-mon-measure-badge-pad: var(--base-mon-zero) var(--base-mon-space-xs);
+  --catalog-mon-measure-col-pad: var(--base-mon-space-lg)
+    var(--base-mon-space-xxl);
+  --catalog-mon-measure-mid-pad: var(--base-mon-space-lg)
+    var(--base-mon-space-xxl) var(--base-mon-space-xl);
+  --catalog-mon-measure-kv-pad: var(--base-mon-space-xs) var(--base-mon-zero);
+  --catalog-mon-measure-ax-pad: var(--base-mon-space-xxs)
+    var(--base-mon-space-xxs) var(--base-mon-zero);
+  --catalog-mon-measure-ov-pad: var(--base-mon-space-lg);
+  --catalog-mon-measure-chipm-pad: var(--base-mon-space-sm)
+    var(--base-mon-space-xxl);
+  --catalog-mon-measure-kpi-pad: var(--base-mon-space-sm)
+    var(--base-mon-space-md);
+  --catalog-mon-measure-term-head-pad: var(--base-mon-space-md)
+    var(--base-mon-space-xxl);
+  --catalog-mon-measure-term-body-pad: var(--base-mon-space-sm)
+    var(--base-mon-zero);
+  --catalog-mon-measure-phone-term-pad: var(--base-mon-space-xs)
+    var(--base-mon-zero);
+  --catalog-mon-measure-term-row-pad: var(--base-mon-zero)
+    var(--base-mon-space-xxl);
+  --catalog-mon-measure-term-tab-pad: var(--base-mon-zero)
+    var(--base-mon-space-md);
+  --catalog-mon-measure-host-pad: var(--base-mon-space-sm)
+    var(--base-mon-space-xs) var(--base-mon-zero);
+  --catalog-mon-measure-ptop-pad: var(--base-mon-space-xl)
+    var(--base-mon-space-xl) var(--base-mon-space-sm);
+  --catalog-mon-measure-pscr-pad: var(--base-mon-zero) var(--base-mon-space-lg);
+  --catalog-mon-measure-pax-pad: var(--base-mon-space-xxl) var(--base-mon-zero)
+    var(--base-mon-space-xs);
+  --catalog-mon-measure-pr-pad: var(--base-mon-space-xs) var(--base-mon-zero)
+    var(--base-mon-space-sm);
+  --catalog-mon-measure-sheet-pad: var(--base-mon-space-sm)
+    var(--base-mon-space-xl) var(--base-mon-space-lg);
+  --catalog-mon-measure-grip-pad: var(--base-mon-space-xxs) var(--base-mon-zero)
+    var(--base-mon-space-sm);
+  --catalog-mon-measure-tile-pad: var(--base-mon-space-xs)
+    var(--base-mon-space-md);
+  --catalog-mon-measure-hs-margin: var(--base-mon-space-sm) var(--base-mon-zero);
+  --catalog-mon-measure-dh-margin: var(--base-mon-space-xl) var(--base-mon-zero)
+    var(--base-mon-space-sm);
+  --catalog-mon-measure-dh-sub-margin: var(--base-mon-zero) var(--base-mon-zero)
+    var(--base-mon-space-md);
+  --catalog-mon-measure-indent-root: var(--base-mon-indent-root);
+  --catalog-mon-measure-indent-first: var(--base-mon-indent-first);
+  --catalog-mon-measure-indent-second: var(--base-mon-indent-second);
+  --catalog-mon-measure-indent-third: var(--base-mon-indent-third);
+  --catalog-mon-measure-phone-indent-root: var(--base-mon-phone-indent-root);
+  --catalog-mon-measure-phone-indent-first: var(--base-mon-phone-indent-first);
+  --catalog-mon-measure-phone-indent-second: var(
+    --base-mon-phone-indent-second
+  );
+  --catalog-mon-measure-phone-indent-third: var(--base-mon-phone-indent-third);
+  --catalog-mon-measure-menu-top: var(--base-mon-menu-top);
+  --catalog-mon-measure-row-split-cols: var(--base-mon-tree-width)
+    var(--base-mon-lane-width);
+  --catalog-mon-measure-tree-cols: var(--base-mon-name-col)
+    repeat(var(--base-mon-col-count-four), var(--base-mon-metric-col));
+  --catalog-mon-measure-panel-cols: var(--base-mon-panel-side-track)
+    var(--base-mon-panel-mid-track) var(--base-mon-panel-side-track);
+  --catalog-mon-measure-grid-single-cols: var(--base-mon-track);
+  --catalog-mon-measure-grid-pair-cols: repeat(
+    var(--base-mon-col-count-two),
+    var(--base-mon-track)
+  );
+  --catalog-mon-measure-grid-triple-cols: repeat(
+    var(--base-mon-col-count-three),
+    var(--base-mon-track)
+  );
+  --catalog-mon-measure-grid-quad-cols: repeat(
+    var(--base-mon-col-count-four),
+    var(--base-mon-track)
+  );
+  --catalog-mon-measure-grid-quint-cols: repeat(
+    var(--base-mon-col-count-five),
+    var(--base-mon-track)
+  );
+  --catalog-mon-measure-term-cols: var(--base-mon-term-ts-col)
+    var(--base-mon-term-mk-col) var(--base-mon-track);
+  --catalog-mon-measure-flex-fill: var(--base-mon-flex-fill);
+  --catalog-mon-measure-flex-grow: var(--base-mon-flex-grow);
+  --catalog-mon-measure-flex-none: var(--base-mon-flex-none);
+  --catalog-mon-measure-lane-left: var(--base-mon-lane-left);
+  --catalog-mon-measure-lane-width: var(--base-mon-lane-width);
+  --catalog-mon-measure-bar-left: var(--base-mon-bar-left);
+  --catalog-mon-measure-bar-width: var(--base-mon-bar-width);
+  --catalog-mon-measure-cursor-x: var(--base-mon-cursor-x);
+  --catalog-mon-measure-span-left: var(--base-mon-span-left);
+  --catalog-mon-measure-span-width: var(--base-mon-span-width);
+  --catalog-mon-measure-span-right: var(--base-mon-span-right);
+  --catalog-mon-measure-drag-left: var(--base-mon-drag-left);
+  --catalog-mon-measure-drag-width: var(--base-mon-drag-width);
+  --catalog-mon-typography-ui: var(--base-mon-font-ui);
+  --catalog-mon-typography-mono: var(--base-mon-font-mono);
+  --catalog-mon-typography-size-h1: var(--base-mon-size-h1);
+  --catalog-mon-typography-size-phone-h1: var(--base-mon-size-phone-h1);
+  --catalog-mon-typography-size-brand: var(--base-mon-size-brand);
+  --catalog-mon-typography-size-kpi: var(--base-mon-size-kpi);
+  --catalog-mon-typography-size-group: var(--base-mon-size-group);
+  --catalog-mon-typography-size-body: var(--base-mon-size-body);
+  --catalog-mon-typography-size-value: var(--base-mon-size-value);
+  --catalog-mon-typography-size-small: var(--base-mon-size-small);
+  --catalog-mon-typography-size-phone-term: var(--base-mon-size-phone-term);
+  --catalog-mon-typography-size-micro: var(--base-mon-size-micro);
+  --catalog-mon-typography-weight-regular: var(--base-mon-weight-regular);
+  --catalog-mon-typography-weight-medium: var(--base-mon-weight-medium);
+  --catalog-mon-typography-weight-semibold: var(--base-mon-weight-semibold);
+  --catalog-mon-typography-weight-bold: var(--base-mon-weight-bold);
+  --catalog-mon-typography-line-body: var(--base-mon-line-body);
+  --catalog-mon-typography-line-tight: var(--base-mon-line-tight);
+  --catalog-mon-typography-line-badge: var(--base-mon-line-badge);
+  --catalog-mon-typography-line-chip: var(--base-mon-line-chip);
+  --catalog-mon-typography-line-tag: var(--base-mon-line-tag);
+  --catalog-mon-typography-line-term: var(--base-mon-term-row-height);
+  --catalog-mon-typography-line-phone-term: var(
+    --base-mon-phone-term-row-height
+  );
+  --catalog-mon-typography-tracking-tight: var(--base-mon-tracking-tight);
+  --catalog-mon-typography-tracking-caps: var(--base-mon-tracking-caps);
+  --catalog-mon-typography-style-normal: var(--base-mon-style-normal);
+  --catalog-mon-typography-transform-upper: var(--base-mon-transform-upper);
+  --catalog-mon-typography-align-left: var(--base-mon-align-left);
+  --catalog-mon-typography-align-center: var(--base-mon-align-center);
+  --catalog-mon-typography-align-right: var(--base-mon-align-right);
+  --catalog-mon-typography-nowrap: var(--base-mon-nowrap);
+  --catalog-mon-typography-ellipsis: var(--base-mon-ellipsis);
+  --catalog-mon-effect-cursor-pointer: var(--base-mon-cursor-pointer);
+  --catalog-mon-effect-cursor-resize: var(--base-mon-cursor-resize);
+  --catalog-mon-effect-cursor-grab: var(--base-mon-cursor-grab);
+  --catalog-mon-effect-cursor-crosshair: var(--base-mon-cursor-crosshair);
+  --catalog-mon-effect-select-none: var(--base-mon-select-none);
+  --catalog-mon-effect-layer-back: var(--base-mon-layer-back);
+  --catalog-mon-effect-layer-base: var(--base-mon-layer-base);
+  --catalog-mon-effect-layer-content: var(--base-mon-layer-content);
+  --catalog-mon-effect-layer-overlay: var(--base-mon-layer-overlay);
+  --catalog-mon-effect-layer-cap: var(--base-mon-layer-cap);
+  --catalog-mon-effect-layer-sticky-tree: var(--base-mon-layer-sticky-tree);
+  --catalog-mon-effect-layer-sheet: var(--base-mon-layer-sheet);
+  --catalog-mon-effect-layer-sticky-head: var(--base-mon-layer-sticky-head);
+  --catalog-mon-effect-layer-sticky-corner: var(--base-mon-layer-sticky-corner);
+  --catalog-mon-effect-layer-menu: var(--base-mon-layer-menu);
+  --catalog-mon-effect-opacity-full: var(--base-mon-opacity-full);
+  --catalog-mon-effect-opacity-near-child: var(--base-mon-opacity-near-child);
+  --catalog-mon-effect-opacity-near-parent: var(--base-mon-opacity-near-parent);
+  --catalog-mon-effect-opacity-mid-child: var(--base-mon-opacity-mid-child);
+  --catalog-mon-effect-opacity-mid-parent: var(--base-mon-opacity-mid-parent);
+  --catalog-mon-effect-opacity-far-child: var(--base-mon-opacity-far-child);
+  --catalog-mon-effect-opacity-far-parent: var(--base-mon-opacity-far-parent);
+  --catalog-mon-effect-opacity-unrelated: var(--base-mon-opacity-unrelated);
+  --catalog-mon-effect-opacity-dim: var(--base-mon-opacity-dim);
+  --catalog-mon-effect-opacity-heat: var(--base-mon-opacity-heat);
+  --catalog-mon-effect-opacity-wire: var(--base-mon-opacity-wire);
+  --catalog-mon-effect-opacity-quiet-outer: var(--base-mon-opacity-quiet-outer);
+  --catalog-mon-effect-opacity-quiet-inner: var(--base-mon-opacity-quiet-inner);
+  --catalog-mon-effect-opacity-ov-fill: var(--base-mon-opacity-ov-fill);
+  --catalog-mon-effect-opacity-ov-line: var(--base-mon-opacity-ov-line);
+  --catalog-mon-effect-shadow-menu: var(--base-mon-shadow-menu);
+  --catalog-mon-effect-shadow-sheet: var(--base-mon-shadow-sheet);
+  --catalog-mon-effect-shadow-row-sel: inset var(--base-mon-radius-bar)
+    var(--base-mon-zero) var(--base-mon-zero) var(--base-mon-accent);
+  --catalog-mon-effect-shadow-row-span: inset var(--base-mon-radius-bar)
+    var(--base-mon-zero) var(--base-mon-zero) var(--base-mon-accent-edge);
+  --catalog-mon-effect-shadow-phone-sel: inset var(--base-mon-space-xxs)
+    var(--base-mon-zero) var(--base-mon-zero) var(--base-mon-accent);
+  --catalog-mon-effect-shadow-col-cpu: inset var(--base-mon-zero)
+    calc(var(--base-mon-space-xxs) * -1) var(--base-mon-zero)
+    var(--base-mon-cpu);
+  --catalog-mon-effect-shadow-col-mem: inset var(--base-mon-zero)
+    calc(var(--base-mon-space-xxs) * -1) var(--base-mon-zero)
+    var(--base-mon-mem);
+  --catalog-mon-effect-shadow-col-dsk: inset var(--base-mon-zero)
+    calc(var(--base-mon-space-xxs) * -1) var(--base-mon-zero)
+    var(--base-mon-dsk);
+  --catalog-mon-effect-shadow-col-net: inset var(--base-mon-zero)
+    calc(var(--base-mon-space-xxs) * -1) var(--base-mon-zero)
+    var(--base-mon-net);
+  --catalog-mon-motion-center-x: translateX(var(--base-mon-half-neg));
+  --catalog-mon-motion-center-y: translateY(var(--base-mon-half-neg));
+  --catalog-mon-motion-fade: opacity var(--base-mon-duration-fast)
+    var(--base-mon-ease-out);
+  /* Concrete contextual aliases (SEMANTIC layer). */
+  --semantic-mon-page-bg: var(--catalog-mon-color-page);
+  --semantic-mon-panel-bg: var(--catalog-mon-color-panel);
+  --semantic-mon-raised-bg: var(--catalog-mon-color-raised);
+  --semantic-mon-raised-strong-bg: var(--catalog-mon-color-raised-strong);
+  --semantic-mon-inset-bg: var(--catalog-mon-color-inset);
+  --semantic-mon-well-bg: var(--catalog-mon-color-well);
+  --semantic-mon-text: var(--catalog-mon-color-text);
+  --semantic-mon-muted: var(--catalog-mon-color-muted);
+  --semantic-mon-faint: var(--catalog-mon-color-faint);
+  --semantic-mon-line-color: var(--catalog-mon-color-line);
+  --semantic-mon-line-subtle-color: var(--catalog-mon-color-line-subtle);
+  --semantic-mon-accent: var(--catalog-mon-color-accent);
+  --semantic-mon-accent-soft: var(--catalog-mon-color-accent-soft);
+  --semantic-mon-accent-ink: var(--catalog-mon-color-accent-ink);
+  --semantic-mon-accent-band: var(--catalog-mon-color-accent-band);
+  --semantic-mon-accent-span: var(--catalog-mon-color-accent-span);
+  --semantic-mon-marker-fill: var(--catalog-mon-color-marker-fill);
+  --semantic-mon-good: var(--catalog-mon-color-good);
+  --semantic-mon-good-soft: var(--catalog-mon-color-good-soft);
+  --semantic-mon-warn: var(--catalog-mon-color-warn);
+  --semantic-mon-bad: var(--catalog-mon-color-bad);
+  --semantic-mon-cyan: var(--catalog-mon-color-cyan);
+  --semantic-mon-clear: var(--catalog-mon-color-clear);
+  --semantic-mon-current: var(--catalog-mon-color-current);
+  --semantic-mon-fill-none: var(--catalog-mon-color-none);
+  --semantic-mon-cpu: var(--catalog-mon-color-cpu);
+  --semantic-mon-mem: var(--catalog-mon-color-mem);
+  --semantic-mon-dsk: var(--catalog-mon-color-dsk);
+  --semantic-mon-net: var(--catalog-mon-color-net);
+  --semantic-mon-cpu-icon: var(--catalog-mon-color-cpu-icon);
+  --semantic-mon-mem-icon: var(--catalog-mon-color-mem-icon);
+  --semantic-mon-dsk-icon: var(--catalog-mon-color-dsk-icon);
+  --semantic-mon-net-icon: var(--catalog-mon-color-net-icon);
+  --semantic-mon-cpu-title-quiet: var(--catalog-mon-color-cpu-title-quiet);
+  --semantic-mon-mem-title-quiet: var(--catalog-mon-color-mem-title-quiet);
+  --semantic-mon-dsk-title-quiet: var(--catalog-mon-color-dsk-title-quiet);
+  --semantic-mon-net-title-quiet: var(--catalog-mon-color-net-title-quiet);
+  --semantic-mon-cpu-fill-outer: var(--catalog-mon-color-cpu-fill-outer);
+  --semantic-mon-cpu-stroke-outer: var(--catalog-mon-color-cpu-stroke-outer);
+  --semantic-mon-cpu-fill-inner: var(--catalog-mon-color-cpu-fill-inner);
+  --semantic-mon-cpu-stroke-inner: var(--catalog-mon-color-cpu-stroke-inner);
+  --semantic-mon-mem-fill-outer: var(--catalog-mon-color-mem-fill-outer);
+  --semantic-mon-mem-stroke-outer: var(--catalog-mon-color-mem-stroke-outer);
+  --semantic-mon-dsk-fill-outer: var(--catalog-mon-color-dsk-fill-outer);
+  --semantic-mon-dsk-stroke-outer: var(--catalog-mon-color-dsk-stroke-outer);
+  --semantic-mon-dsk-fill-inner: var(--catalog-mon-color-dsk-fill-inner);
+  --semantic-mon-dsk-stroke-inner: var(--catalog-mon-color-dsk-stroke-inner);
+  --semantic-mon-net-fill-outer: var(--catalog-mon-color-net-fill-outer);
+  --semantic-mon-net-stroke-outer: var(--catalog-mon-color-net-stroke-outer);
+  --semantic-mon-net-fill-inner: var(--catalog-mon-color-net-fill-inner);
+  --semantic-mon-net-stroke-inner: var(--catalog-mon-color-net-stroke-inner);
+  --semantic-mon-heat-cpu-lowest: var(--catalog-mon-color-heat-cpu-lowest);
+  --semantic-mon-heat-cpu-lower: var(--catalog-mon-color-heat-cpu-lower);
+  --semantic-mon-heat-cpu-low: var(--catalog-mon-color-heat-cpu-low);
+  --semantic-mon-heat-cpu-mid-low: var(--catalog-mon-color-heat-cpu-mid-low);
+  --semantic-mon-heat-cpu-mid: var(--catalog-mon-color-heat-cpu-mid);
+  --semantic-mon-heat-cpu-mid-high: var(--catalog-mon-color-heat-cpu-mid-high);
+  --semantic-mon-heat-cpu-high: var(--catalog-mon-color-heat-cpu-high);
+  --semantic-mon-heat-cpu-peak: var(--catalog-mon-color-heat-cpu-peak);
+  --semantic-mon-heat-cpu-cap: var(--catalog-mon-color-heat-cpu-cap);
+  --semantic-mon-heat-mem-lowest: var(--catalog-mon-color-heat-mem-lowest);
+  --semantic-mon-heat-mem-lower: var(--catalog-mon-color-heat-mem-lower);
+  --semantic-mon-heat-mem-low: var(--catalog-mon-color-heat-mem-low);
+  --semantic-mon-heat-mem-mid-low: var(--catalog-mon-color-heat-mem-mid-low);
+  --semantic-mon-heat-mem-mid: var(--catalog-mon-color-heat-mem-mid);
+  --semantic-mon-heat-mem-mid-high: var(--catalog-mon-color-heat-mem-mid-high);
+  --semantic-mon-heat-mem-high: var(--catalog-mon-color-heat-mem-high);
+  --semantic-mon-heat-mem-peak: var(--catalog-mon-color-heat-mem-peak);
+  --semantic-mon-heat-mem-cap: var(--catalog-mon-color-heat-mem-cap);
+  --semantic-mon-heat-dsk-lowest: var(--catalog-mon-color-heat-dsk-lowest);
+  --semantic-mon-heat-dsk-lower: var(--catalog-mon-color-heat-dsk-lower);
+  --semantic-mon-heat-dsk-low: var(--catalog-mon-color-heat-dsk-low);
+  --semantic-mon-heat-dsk-mid-low: var(--catalog-mon-color-heat-dsk-mid-low);
+  --semantic-mon-heat-dsk-mid: var(--catalog-mon-color-heat-dsk-mid);
+  --semantic-mon-heat-dsk-mid-high: var(--catalog-mon-color-heat-dsk-mid-high);
+  --semantic-mon-heat-dsk-high: var(--catalog-mon-color-heat-dsk-high);
+  --semantic-mon-heat-dsk-peak: var(--catalog-mon-color-heat-dsk-peak);
+  --semantic-mon-heat-dsk-cap: var(--catalog-mon-color-heat-dsk-cap);
+  --semantic-mon-heat-net-lowest: var(--catalog-mon-color-heat-net-lowest);
+  --semantic-mon-heat-net-lower: var(--catalog-mon-color-heat-net-lower);
+  --semantic-mon-heat-net-low: var(--catalog-mon-color-heat-net-low);
+  --semantic-mon-heat-net-mid-low: var(--catalog-mon-color-heat-net-mid-low);
+  --semantic-mon-heat-net-mid: var(--catalog-mon-color-heat-net-mid);
+  --semantic-mon-heat-net-mid-high: var(--catalog-mon-color-heat-net-mid-high);
+  --semantic-mon-heat-net-high: var(--catalog-mon-color-heat-net-high);
+  --semantic-mon-heat-net-peak: var(--catalog-mon-color-heat-net-peak);
+  --semantic-mon-heat-net-cap: var(--catalog-mon-color-heat-net-cap);
+  --semantic-mon-heat-run-lowest: var(--catalog-mon-color-heat-run-lowest);
+  --semantic-mon-heat-run-lower: var(--catalog-mon-color-heat-run-lower);
+  --semantic-mon-heat-run-low: var(--catalog-mon-color-heat-run-low);
+  --semantic-mon-heat-run-mid-low: var(--catalog-mon-color-heat-run-mid-low);
+  --semantic-mon-heat-run-mid: var(--catalog-mon-color-heat-run-mid);
+  --semantic-mon-heat-run-mid-high: var(--catalog-mon-color-heat-run-mid-high);
+  --semantic-mon-heat-run-high: var(--catalog-mon-color-heat-run-high);
+  --semantic-mon-heat-run-peak: var(--catalog-mon-color-heat-run-peak);
+  --semantic-mon-heat-run-cap: var(--catalog-mon-color-heat-run-cap);
+  --semantic-mon-stripe-cpu-dark: var(--catalog-mon-color-stripe-cpu-dark);
+  --semantic-mon-stripe-cpu-light: var(--catalog-mon-color-stripe-cpu-light);
+  --semantic-mon-stripe-mem-dark: var(--catalog-mon-color-stripe-mem-dark);
+  --semantic-mon-stripe-mem-light: var(--catalog-mon-color-stripe-mem-light);
+  --semantic-mon-stripe-dsk-dark: var(--catalog-mon-color-stripe-dsk-dark);
+  --semantic-mon-stripe-dsk-light: var(--catalog-mon-color-stripe-dsk-light);
+  --semantic-mon-stripe-net-dark: var(--catalog-mon-color-stripe-net-dark);
+  --semantic-mon-stripe-net-light: var(--catalog-mon-color-stripe-net-light);
+  --semantic-mon-tint-cpu-quiet: var(--catalog-mon-color-tint-cpu-quiet);
+  --semantic-mon-tint-cpu-active: var(--catalog-mon-color-tint-cpu-active);
+  --semantic-mon-tint-cpu-focus: var(--catalog-mon-color-tint-cpu-focus);
+  --semantic-mon-tint-mem-quiet: var(--catalog-mon-color-tint-mem-quiet);
+  --semantic-mon-tint-mem-active: var(--catalog-mon-color-tint-mem-active);
+  --semantic-mon-tint-mem-focus: var(--catalog-mon-color-tint-mem-focus);
+  --semantic-mon-tint-dsk-quiet: var(--catalog-mon-color-tint-dsk-quiet);
+  --semantic-mon-tint-dsk-active: var(--catalog-mon-color-tint-dsk-active);
+  --semantic-mon-tint-dsk-focus: var(--catalog-mon-color-tint-dsk-focus);
+  --semantic-mon-tint-net-quiet: var(--catalog-mon-color-tint-net-quiet);
+  --semantic-mon-tint-net-active: var(--catalog-mon-color-tint-net-active);
+  --semantic-mon-tint-net-focus: var(--catalog-mon-color-tint-net-focus);
+  --semantic-mon-border-none: var(--catalog-mon-border-none);
+  --semantic-mon-border-line: var(--catalog-mon-border-line);
+  --semantic-mon-border-line-subtle: var(--catalog-mon-border-line-subtle);
+  --semantic-mon-border-accent: var(--catalog-mon-border-accent);
+  --semantic-mon-border-cursor: var(--catalog-mon-border-cursor);
+  --semantic-mon-border-good-soft: var(--catalog-mon-border-good-soft);
+  --semantic-mon-radius-tight: var(--catalog-mon-border-radius-tight);
+  --semantic-mon-radius-bar: var(--catalog-mon-border-radius-bar);
+  --semantic-mon-radius-control: var(--catalog-mon-border-radius-control);
+  --semantic-mon-radius-card: var(--catalog-mon-border-radius-card);
+  --semantic-mon-radius-pill: var(--catalog-mon-border-radius-pill);
+  --semantic-mon-radius-cap-inner: var(--catalog-mon-border-radius-cap-inner);
+  --semantic-mon-radius-sheet: var(--catalog-mon-border-radius-sheet);
+  --semantic-mon-zero: var(--catalog-mon-measure-zero);
+  --semantic-mon-full: var(--catalog-mon-measure-full);
+  --semantic-mon-half: var(--catalog-mon-measure-half);
+  --semantic-mon-auto: var(--catalog-mon-measure-auto);
+  --semantic-mon-max-content: var(--catalog-mon-measure-max-content);
+  --semantic-mon-viewport: var(--catalog-mon-measure-viewport);
+  --semantic-mon-nav-width: var(--catalog-mon-measure-nav-width);
+  --semantic-mon-rail-width: var(--catalog-mon-measure-rail-width);
+  --semantic-mon-tree-width: var(--catalog-mon-measure-tree-width);
+  --semantic-mon-header-height: var(--catalog-mon-measure-header-height);
+  --semantic-mon-group-row: var(--catalog-mon-measure-group-row);
+  --semantic-mon-shell-row: var(--catalog-mon-measure-shell-row);
+  --semantic-mon-proc-row: var(--catalog-mon-measure-proc-row);
+  --semantic-mon-group-bar-height: var(--catalog-mon-measure-group-bar-height);
+  --semantic-mon-group-bar-top: var(--catalog-mon-measure-group-bar-top);
+  --semantic-mon-shell-bar-height: var(--catalog-mon-measure-shell-bar-height);
+  --semantic-mon-shell-bar-top: var(--catalog-mon-measure-shell-bar-top);
+  --semantic-mon-thin-wrap-height: var(--catalog-mon-measure-thin-wrap-height);
+  --semantic-mon-thin-wrap-top: var(--catalog-mon-measure-thin-wrap-top);
+  --semantic-mon-thin-line-height: var(--catalog-mon-measure-thin-line-height);
+  --semantic-mon-thin-line-top: var(--catalog-mon-measure-thin-line-top);
+  --semantic-mon-cap-size: var(--catalog-mon-measure-cap-size);
+  --semantic-mon-cap-offset: var(--catalog-mon-measure-cap-offset);
+  --semantic-mon-cap-inner-inset: var(--catalog-mon-measure-cap-inner-inset);
+  --semantic-mon-marker-top: var(--catalog-mon-measure-marker-top);
+  --semantic-mon-marker-width: var(--catalog-mon-measure-marker-width);
+  --semantic-mon-marker-height: var(--catalog-mon-measure-marker-height);
+  --semantic-mon-chart-height: var(--catalog-mon-measure-chart-height);
+  --semantic-mon-overlay-height: var(--catalog-mon-measure-overlay-height);
+  --semantic-mon-phone-chart-height: var(
+    --catalog-mon-measure-phone-chart-height
+  );
+  --semantic-mon-gantt-max: var(--catalog-mon-measure-gantt-max);
+  --semantic-mon-term-max: var(--catalog-mon-measure-term-max);
+  --semantic-mon-tabs-height: var(--catalog-mon-measure-tabs-height);
+  --semantic-mon-menu-min: var(--catalog-mon-measure-menu-min);
+  --semantic-mon-search-min: var(--catalog-mon-measure-search-min);
+  --semantic-mon-control-height: var(--catalog-mon-measure-control-height);
+  --semantic-mon-seg-btn-height: var(--catalog-mon-measure-seg-btn-height);
+  --semantic-mon-term-tab-height: var(--catalog-mon-measure-term-tab-height);
+  --semantic-mon-phone-icon-btn: var(--catalog-mon-measure-phone-icon-btn);
+  --semantic-mon-phone-grip-width: var(--catalog-mon-measure-phone-grip-width);
+  --semantic-mon-phone-grip-height: var(
+    --catalog-mon-measure-phone-grip-height
+  );
+  --semantic-mon-phone-lane-height: var(
+    --catalog-mon-measure-phone-lane-height
+  );
+  --semantic-mon-icon-brand: var(--catalog-mon-measure-icon-brand);
+  --semantic-mon-icon-nav: var(--catalog-mon-measure-icon-nav);
+  --semantic-mon-icon-chip: var(--catalog-mon-measure-icon-chip);
+  --semantic-mon-icon-header: var(--catalog-mon-measure-icon-header);
+  --semantic-mon-icon-metric: var(--catalog-mon-measure-icon-metric);
+  --semantic-mon-icon-sort: var(--catalog-mon-measure-icon-sort);
+  --semantic-mon-icon-toggle: var(--catalog-mon-measure-icon-toggle);
+  --semantic-mon-dot: var(--catalog-mon-measure-dot);
+  --semantic-mon-tick-height: var(--catalog-mon-measure-tick-height);
+  --semantic-mon-hairline: var(--catalog-mon-measure-hairline);
+  --semantic-mon-stroke-thin: var(--catalog-mon-measure-stroke-thin);
+  --semantic-mon-stroke-medium: var(--catalog-mon-measure-stroke-medium);
+  --semantic-mon-stroke-strong: var(--catalog-mon-measure-stroke-strong);
+  --semantic-mon-gap-xxs: var(--catalog-mon-measure-gap-tight);
+  --semantic-mon-gap-xs: var(--catalog-mon-measure-gap-compact);
+  --semantic-mon-gap-sm: var(--catalog-mon-measure-gap-snug);
+  --semantic-mon-gap-md: var(--catalog-mon-measure-gap-regular);
+  --semantic-mon-gap-lg: var(--catalog-mon-measure-gap-cozy);
+  --semantic-mon-gap-xl: var(--catalog-mon-measure-gap-roomy);
+  --semantic-mon-gap-xxl: var(--catalog-mon-measure-gap-spacious);
+  --semantic-mon-gap-xxxl: var(--catalog-mon-measure-gap-wide);
+  --semantic-mon-nav-pad: var(--catalog-mon-measure-nav-pad);
+  --semantic-mon-nav-item-pad: var(--catalog-mon-measure-nav-item-pad);
+  --semantic-mon-brand-pad: var(--catalog-mon-measure-brand-pad);
+  --semantic-mon-rail-pad: var(--catalog-mon-measure-rail-pad);
+  --semantic-mon-rail-item-pad: var(--catalog-mon-measure-rail-item-pad);
+  --semantic-mon-main-pad: var(--catalog-mon-measure-main-pad);
+  --semantic-mon-bd-pad: var(--catalog-mon-measure-bd-pad);
+  --semantic-mon-search-pad: var(--catalog-mon-measure-search-pad);
+  --semantic-mon-seg-pad: var(--catalog-mon-measure-seg-pad);
+  --semantic-mon-seg-btn-pad: var(--catalog-mon-measure-seg-btn-pad);
+  --semantic-mon-zoom-btn-pad: var(--catalog-mon-measure-zoom-btn-pad);
+  --semantic-mon-menu-item-pad: var(--catalog-mon-measure-menu-item-pad);
+  --semantic-mon-tag-pad: var(--catalog-mon-measure-tag-pad);
+  --semantic-mon-badge-pad: var(--catalog-mon-measure-badge-pad);
+  --semantic-mon-col-pad: var(--catalog-mon-measure-col-pad);
+  --semantic-mon-mid-pad: var(--catalog-mon-measure-mid-pad);
+  --semantic-mon-kv-pad: var(--catalog-mon-measure-kv-pad);
+  --semantic-mon-ax-pad: var(--catalog-mon-measure-ax-pad);
+  --semantic-mon-ov-pad: var(--catalog-mon-measure-ov-pad);
+  --semantic-mon-chipm-pad: var(--catalog-mon-measure-chipm-pad);
+  --semantic-mon-kpi-pad: var(--catalog-mon-measure-kpi-pad);
+  --semantic-mon-term-head-pad: var(--catalog-mon-measure-term-head-pad);
+  --semantic-mon-term-body-pad: var(--catalog-mon-measure-term-body-pad);
+  --semantic-mon-phone-term-pad: var(--catalog-mon-measure-phone-term-pad);
+  --semantic-mon-term-row-pad: var(--catalog-mon-measure-term-row-pad);
+  --semantic-mon-term-tab-pad: var(--catalog-mon-measure-term-tab-pad);
+  --semantic-mon-host-pad: var(--catalog-mon-measure-host-pad);
+  --semantic-mon-ptop-pad: var(--catalog-mon-measure-ptop-pad);
+  --semantic-mon-pscr-pad: var(--catalog-mon-measure-pscr-pad);
+  --semantic-mon-pax-pad: var(--catalog-mon-measure-pax-pad);
+  --semantic-mon-pr-pad: var(--catalog-mon-measure-pr-pad);
+  --semantic-mon-sheet-pad: var(--catalog-mon-measure-sheet-pad);
+  --semantic-mon-grip-pad: var(--catalog-mon-measure-grip-pad);
+  --semantic-mon-tile-pad: var(--catalog-mon-measure-tile-pad);
+  --semantic-mon-hs-margin: var(--catalog-mon-measure-hs-margin);
+  --semantic-mon-dh-margin: var(--catalog-mon-measure-dh-margin);
+  --semantic-mon-dh-sub-margin: var(--catalog-mon-measure-dh-sub-margin);
+  --semantic-mon-indent-root: var(--catalog-mon-measure-indent-root);
+  --semantic-mon-indent-first: var(--catalog-mon-measure-indent-first);
+  --semantic-mon-indent-second: var(--catalog-mon-measure-indent-second);
+  --semantic-mon-indent-third: var(--catalog-mon-measure-indent-third);
+  --semantic-mon-phone-indent-root: var(
+    --catalog-mon-measure-phone-indent-root
+  );
+  --semantic-mon-phone-indent-first: var(
+    --catalog-mon-measure-phone-indent-first
+  );
+  --semantic-mon-phone-indent-second: var(
+    --catalog-mon-measure-phone-indent-second
+  );
+  --semantic-mon-phone-indent-third: var(
+    --catalog-mon-measure-phone-indent-third
+  );
+  --semantic-mon-menu-top: var(--catalog-mon-measure-menu-top);
+  --semantic-mon-row-split-cols: var(--catalog-mon-measure-row-split-cols);
+  --semantic-mon-tree-cols: var(--catalog-mon-measure-tree-cols);
+  --semantic-mon-panel-cols: var(--catalog-mon-measure-panel-cols);
+  --semantic-mon-grid-single-cols: var(--catalog-mon-measure-grid-single-cols);
+  --semantic-mon-grid-pair-cols: var(--catalog-mon-measure-grid-pair-cols);
+  --semantic-mon-grid-triple-cols: var(--catalog-mon-measure-grid-triple-cols);
+  --semantic-mon-grid-quad-cols: var(--catalog-mon-measure-grid-quad-cols);
+  --semantic-mon-grid-quint-cols: var(--catalog-mon-measure-grid-quint-cols);
+  --semantic-mon-term-cols: var(--catalog-mon-measure-term-cols);
+  --semantic-mon-flex-fill: var(--catalog-mon-measure-flex-fill);
+  --semantic-mon-flex-grow: var(--catalog-mon-measure-flex-grow);
+  --semantic-mon-flex-none: var(--catalog-mon-measure-flex-none);
+  --semantic-mon-lane-left: var(--catalog-mon-measure-lane-left);
+  --semantic-mon-lane-width: var(--catalog-mon-measure-lane-width);
+  --semantic-mon-bar-left: var(--catalog-mon-measure-bar-left);
+  --semantic-mon-bar-width: var(--catalog-mon-measure-bar-width);
+  --semantic-mon-cursor-x: var(--catalog-mon-measure-cursor-x);
+  --semantic-mon-span-left: var(--catalog-mon-measure-span-left);
+  --semantic-mon-span-width: var(--catalog-mon-measure-span-width);
+  --semantic-mon-span-right: var(--catalog-mon-measure-span-right);
+  --semantic-mon-drag-left: var(--catalog-mon-measure-drag-left);
+  --semantic-mon-drag-width: var(--catalog-mon-measure-drag-width);
+  --semantic-mon-font-ui: var(--catalog-mon-typography-ui);
+  --semantic-mon-font-mono: var(--catalog-mon-typography-mono);
+  --semantic-mon-size-h1: var(--catalog-mon-typography-size-h1);
+  --semantic-mon-size-phone-h1: var(--catalog-mon-typography-size-phone-h1);
+  --semantic-mon-size-brand: var(--catalog-mon-typography-size-brand);
+  --semantic-mon-size-kpi: var(--catalog-mon-typography-size-kpi);
+  --semantic-mon-size-group: var(--catalog-mon-typography-size-group);
+  --semantic-mon-size-body: var(--catalog-mon-typography-size-body);
+  --semantic-mon-size-value: var(--catalog-mon-typography-size-value);
+  --semantic-mon-size-small: var(--catalog-mon-typography-size-small);
+  --semantic-mon-size-phone-term: var(--catalog-mon-typography-size-phone-term);
+  --semantic-mon-size-micro: var(--catalog-mon-typography-size-micro);
+  --semantic-mon-weight-regular: var(--catalog-mon-typography-weight-regular);
+  --semantic-mon-weight-medium: var(--catalog-mon-typography-weight-medium);
+  --semantic-mon-weight-semibold: var(--catalog-mon-typography-weight-semibold);
+  --semantic-mon-weight-bold: var(--catalog-mon-typography-weight-bold);
+  --semantic-mon-line-body: var(--catalog-mon-typography-line-body);
+  --semantic-mon-line-tight: var(--catalog-mon-typography-line-tight);
+  --semantic-mon-line-badge: var(--catalog-mon-typography-line-badge);
+  --semantic-mon-line-chip: var(--catalog-mon-typography-line-chip);
+  --semantic-mon-line-tag: var(--catalog-mon-typography-line-tag);
+  --semantic-mon-line-term: var(--catalog-mon-typography-line-term);
+  --semantic-mon-line-phone-term: var(--catalog-mon-typography-line-phone-term);
+  --semantic-mon-tracking-tight: var(--catalog-mon-typography-tracking-tight);
+  --semantic-mon-tracking-caps: var(--catalog-mon-typography-tracking-caps);
+  --semantic-mon-style-normal: var(--catalog-mon-typography-style-normal);
+  --semantic-mon-transform-upper: var(--catalog-mon-typography-transform-upper);
+  --semantic-mon-align-left: var(--catalog-mon-typography-align-left);
+  --semantic-mon-align-center: var(--catalog-mon-typography-align-center);
+  --semantic-mon-align-right: var(--catalog-mon-typography-align-right);
+  --semantic-mon-nowrap: var(--catalog-mon-typography-nowrap);
+  --semantic-mon-ellipsis: var(--catalog-mon-typography-ellipsis);
+  --semantic-mon-cursor-pointer: var(--catalog-mon-effect-cursor-pointer);
+  --semantic-mon-cursor-resize: var(--catalog-mon-effect-cursor-resize);
+  --semantic-mon-cursor-grab: var(--catalog-mon-effect-cursor-grab);
+  --semantic-mon-cursor-crosshair: var(--catalog-mon-effect-cursor-crosshair);
+  --semantic-mon-select-none: var(--catalog-mon-effect-select-none);
+  --semantic-mon-layer-back: var(--catalog-mon-effect-layer-back);
+  --semantic-mon-layer-base: var(--catalog-mon-effect-layer-base);
+  --semantic-mon-layer-content: var(--catalog-mon-effect-layer-content);
+  --semantic-mon-layer-overlay: var(--catalog-mon-effect-layer-overlay);
+  --semantic-mon-layer-cap: var(--catalog-mon-effect-layer-cap);
+  --semantic-mon-layer-sticky-tree: var(--catalog-mon-effect-layer-sticky-tree);
+  --semantic-mon-layer-sheet: var(--catalog-mon-effect-layer-sheet);
+  --semantic-mon-layer-sticky-head: var(--catalog-mon-effect-layer-sticky-head);
+  --semantic-mon-layer-sticky-corner: var(
+    --catalog-mon-effect-layer-sticky-corner
+  );
+  --semantic-mon-layer-menu: var(--catalog-mon-effect-layer-menu);
+  --semantic-mon-opacity-full: var(--catalog-mon-effect-opacity-full);
+  --semantic-mon-opacity-near-child: var(
+    --catalog-mon-effect-opacity-near-child
+  );
+  --semantic-mon-opacity-near-parent: var(
+    --catalog-mon-effect-opacity-near-parent
+  );
+  --semantic-mon-opacity-mid-child: var(--catalog-mon-effect-opacity-mid-child);
+  --semantic-mon-opacity-mid-parent: var(
+    --catalog-mon-effect-opacity-mid-parent
+  );
+  --semantic-mon-opacity-far-child: var(--catalog-mon-effect-opacity-far-child);
+  --semantic-mon-opacity-far-parent: var(
+    --catalog-mon-effect-opacity-far-parent
+  );
+  --semantic-mon-opacity-unrelated: var(--catalog-mon-effect-opacity-unrelated);
+  --semantic-mon-opacity-dim: var(--catalog-mon-effect-opacity-dim);
+  --semantic-mon-opacity-heat: var(--catalog-mon-effect-opacity-heat);
+  --semantic-mon-opacity-wire: var(--catalog-mon-effect-opacity-wire);
+  --semantic-mon-opacity-quiet-outer: var(
+    --catalog-mon-effect-opacity-quiet-outer
+  );
+  --semantic-mon-opacity-quiet-inner: var(
+    --catalog-mon-effect-opacity-quiet-inner
+  );
+  --semantic-mon-opacity-ov-fill: var(--catalog-mon-effect-opacity-ov-fill);
+  --semantic-mon-opacity-ov-line: var(--catalog-mon-effect-opacity-ov-line);
+  --semantic-mon-shadow-menu: var(--catalog-mon-effect-shadow-menu);
+  --semantic-mon-shadow-sheet: var(--catalog-mon-effect-shadow-sheet);
+  --semantic-mon-shadow-row-sel: var(--catalog-mon-effect-shadow-row-sel);
+  --semantic-mon-shadow-row-span: var(--catalog-mon-effect-shadow-row-span);
+  --semantic-mon-shadow-phone-sel: var(--catalog-mon-effect-shadow-phone-sel);
+  --semantic-mon-shadow-col-cpu: var(--catalog-mon-effect-shadow-col-cpu);
+  --semantic-mon-shadow-col-mem: var(--catalog-mon-effect-shadow-col-mem);
+  --semantic-mon-shadow-col-dsk: var(--catalog-mon-effect-shadow-col-dsk);
+  --semantic-mon-shadow-col-net: var(--catalog-mon-effect-shadow-col-net);
+  --semantic-mon-center-x: var(--catalog-mon-motion-center-x);
+  --semantic-mon-center-y: var(--catalog-mon-motion-center-y);
+  --semantic-mon-fade-transition: var(--catalog-mon-motion-fade);
+}
+/* ---- base & shell resets ---- */
+.mon-gt,
+.mon-gtov,
+.mon-plist,
+.mon-b,
+.mon-q-tick {
+  --base-mon-lane-left: var(--dynamic-mon-lane-left);
+  --base-mon-lane-width: var(--dynamic-mon-lane-width);
+  --base-mon-bar-left: var(--dynamic-mon-bar-left);
+  --base-mon-bar-width: var(--dynamic-mon-bar-width);
+  --base-mon-cursor-x: var(--dynamic-mon-cursor-x);
+  --base-mon-span-left: var(--dynamic-mon-span-left);
+  --base-mon-span-width: var(--dynamic-mon-span-width);
+  --base-mon-span-right: var(--dynamic-mon-span-right);
+  --base-mon-drag-left: var(--dynamic-mon-drag-left);
+  --base-mon-drag-width: var(--dynamic-mon-drag-width);
+  --catalog-mon-measure-lane-left: var(--base-mon-lane-left);
+  --catalog-mon-measure-lane-width: var(--base-mon-lane-width);
+  --catalog-mon-measure-bar-left: var(--base-mon-bar-left);
+  --catalog-mon-measure-bar-width: var(--base-mon-bar-width);
+  --catalog-mon-measure-cursor-x: var(--base-mon-cursor-x);
+  --catalog-mon-measure-span-left: var(--base-mon-span-left);
+  --catalog-mon-measure-span-width: var(--base-mon-span-width);
+  --catalog-mon-measure-span-right: var(--base-mon-span-right);
+  --catalog-mon-measure-drag-left: var(--base-mon-drag-left);
+  --catalog-mon-measure-drag-width: var(--base-mon-drag-width);
+  --catalog-mon-measure-row-split-cols: var(--base-mon-tree-width)
+    var(--base-mon-lane-width);
+  --semantic-mon-lane-left: var(--catalog-mon-measure-lane-left);
+  --semantic-mon-lane-width: var(--catalog-mon-measure-lane-width);
+  --semantic-mon-bar-left: var(--catalog-mon-measure-bar-left);
+  --semantic-mon-bar-width: var(--catalog-mon-measure-bar-width);
+  --semantic-mon-cursor-x: var(--catalog-mon-measure-cursor-x);
+  --semantic-mon-span-left: var(--catalog-mon-measure-span-left);
+  --semantic-mon-span-width: var(--catalog-mon-measure-span-width);
+  --semantic-mon-span-right: var(--catalog-mon-measure-span-right);
+  --semantic-mon-drag-left: var(--catalog-mon-measure-drag-left);
+  --semantic-mon-drag-width: var(--catalog-mon-measure-drag-width);
+  --semantic-mon-row-split-cols: var(--catalog-mon-measure-row-split-cols);
+}
+.mon-body {
+  margin: var(--semantic-mon-zero);
+  display: flex;
+  flex-direction: column;
+  min-height: var(--semantic-mon-viewport);
+  background: var(--semantic-mon-page-bg);
+  color: var(--semantic-mon-text);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-body);
+  font-weight: var(--semantic-mon-weight-regular);
+  line-height: var(--semantic-mon-line-body);
+}
+.mon {
+  display: flex;
+  flex: var(--semantic-mon-flex-grow);
+  min-height: var(--semantic-mon-viewport);
+  background: var(--semantic-mon-page-bg);
+  color: var(--semantic-mon-text);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-body);
+  line-height: var(--semantic-mon-line-body);
+  overflow: hidden;
+}
+.mon .ui {
+  font-family: var(--semantic-mon-font-ui);
+}
+.mon svg {
+  display: block;
+}
+.mon button,
+.mon input {
+  min-width: var(--semantic-mon-zero);
+  min-height: var(--semantic-mon-zero);
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+/* ---- navigation ---- */
+.mon-nav {
+  width: var(--semantic-mon-nav-width);
+  background: var(--semantic-mon-page-bg);
+  border-right: var(--semantic-mon-border-line);
+  padding: var(--semantic-mon-nav-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--semantic-mon-gap-xxs);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+  font-weight: var(--semantic-mon-weight-semibold);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-nav-item {
+  display: flex;
+  gap: var(--semantic-mon-gap-lg);
+  align-items: center;
+  padding: var(--semantic-mon-nav-item-pad);
+  border-radius: var(--semantic-mon-radius-control);
+  color: var(--semantic-mon-muted);
+  white-space: var(--semantic-mon-nowrap);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-nav-svg {
+  width: var(--semantic-mon-icon-nav);
+  height: var(--semantic-mon-icon-nav);
+  color: var(--semantic-mon-faint);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-nav-item.on {
+  background: var(--semantic-mon-raised-bg);
+  color: var(--semantic-mon-text);
+}
+.mon-nav-item.on .mon-nav-svg {
+  color: var(--semantic-mon-accent);
+}
+.mon-brand {
+  display: flex;
+  gap: var(--semantic-mon-gap-md);
+  align-items: center;
+  padding: var(--semantic-mon-brand-pad);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-brand);
+  font-weight: var(--semantic-mon-weight-bold);
+  color: var(--semantic-mon-text);
+}
+.mon-brand-mark {
+  width: var(--semantic-mon-icon-brand);
+  height: var(--semantic-mon-icon-brand);
+  border-radius: var(--semantic-mon-radius-control);
+  background: var(--semantic-mon-accent-soft);
+  color: var(--semantic-mon-accent);
+  display: grid;
+  place-items: center;
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-icon-chip);
+  font-weight: var(--semantic-mon-weight-bold);
+  font-style: var(--semantic-mon-style-normal);
+}
+.mon-rail {
+  display: none;
+  width: var(--semantic-mon-rail-width);
+  background: var(--semantic-mon-page-bg);
+  border-right: var(--semantic-mon-border-line);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--semantic-mon-gap-xxs);
+  padding: var(--semantic-mon-rail-pad);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-rail-item {
+  width: var(--semantic-mon-full);
+  padding: var(--semantic-mon-rail-item-pad);
+  display: grid;
+  place-items: center;
+  color: var(--semantic-mon-muted);
+  border-radius: var(--semantic-mon-radius-control);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-rail-svg {
+  width: var(--semantic-mon-icon-nav);
+  height: var(--semantic-mon-icon-nav);
+  color: var(--semantic-mon-faint);
+}
+.mon-rail-item.on {
+  background: var(--semantic-mon-raised-bg);
+  color: var(--semantic-mon-accent);
+}
+.mon-rail-item.on .mon-rail-svg {
+  color: var(--semantic-mon-accent);
+}
+/* ---- main container ---- */
+main.mon-main,
+.mon-main {
+  flex: var(--semantic-mon-flex-fill);
+  width: var(--semantic-mon-auto);
+  max-width: var(--semantic-mon-fill-none);
+  min-width: var(--semantic-mon-zero);
+  margin: var(--semantic-mon-zero);
+  padding: var(--semantic-mon-main-pad);
+}
+.mon-phone {
+  display: none;
+}
+/* ---- title & header badges ---- */
+.mon-title {
+  display: flex;
+  align-items: center;
+  gap: var(--semantic-mon-gap-md);
+  margin-bottom: var(--semantic-mon-gap-lg);
+  border-bottom: var(--semantic-mon-border-line);
+  padding-bottom: var(--semantic-mon-gap-md);
+  flex-wrap: wrap;
+}
+.mon-title h1 {
+  margin: var(--semantic-mon-zero);
+  margin-right: var(--semantic-mon-gap-xs);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-h1);
+  font-weight: var(--semantic-mon-weight-bold);
+  line-height: var(--semantic-mon-line-tight);
+  letter-spacing: var(--semantic-mon-tracking-tight);
+  color: var(--semantic-mon-text);
+}
+.mon-live {
+  margin-left: var(--semantic-mon-auto);
+  display: flex;
+  gap: var(--semantic-mon-gap-sm);
+  align-items: center;
+  color: var(--semantic-mon-muted);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+}
+.mon-live-dot {
+  width: var(--semantic-mon-dot);
+  height: var(--semantic-mon-dot);
+  border-radius: var(--semantic-mon-radius-pill);
+  background: var(--semantic-mon-good);
+}
+.mon-bd {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: var(--semantic-mon-radius-control);
+  background: var(--semantic-mon-raised-bg);
+  overflow: hidden;
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+  line-height: var(--semantic-mon-line-badge);
+  white-space: var(--semantic-mon-nowrap);
+}
+.mon-bd-lbl {
+  font-style: var(--semantic-mon-style-normal);
+  font-weight: var(--semantic-mon-weight-regular);
+  color: var(--semantic-mon-faint);
+  padding: var(--semantic-mon-bd-pad);
+}
+.mon-bd-val {
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-value);
+  font-weight: var(--semantic-mon-weight-semibold);
+  line-height: var(--semantic-mon-line-badge);
+  color: var(--semantic-mon-text);
+  padding: var(--semantic-mon-bd-pad);
+  background: var(--semantic-mon-raised-strong-bg);
+}
+/* ---- toolbar & segmented controls ---- */
+.mon-tools {
+  display: flex;
+  gap: var(--semantic-mon-gap-md);
+  align-items: center;
+  margin-bottom: var(--semantic-mon-gap-lg);
+  flex-wrap: wrap;
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+}
+.mon-search {
+  flex: var(--semantic-mon-flex-fill);
+  min-width: var(--semantic-mon-search-min);
+  height: var(--semantic-mon-control-height);
+  background: var(--semantic-mon-page-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-control);
+  padding: var(--semantic-mon-search-pad);
+  color: var(--semantic-mon-text);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+}
+.mon-search::placeholder {
+  color: var(--semantic-mon-faint);
+}
+.mon-seg {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--semantic-mon-grid-single-cols);
+  position: relative;
+  background: var(--semantic-mon-page-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-control);
+  padding: var(--semantic-mon-seg-pad);
+  gap: var(--semantic-mon-gap-xxs);
+  align-items: center;
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+}
+.mon-seg > button,
+.mon-seg .mon-dd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--semantic-mon-seg-btn-height);
+  padding: var(--semantic-mon-seg-btn-pad);
+  border: var(--semantic-mon-border-none);
+  border-radius: var(--semantic-mon-radius-bar);
+  background: var(--semantic-mon-clear);
+  color: var(--semantic-mon-muted);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+  font-weight: var(--semantic-mon-weight-semibold);
+  white-space: var(--semantic-mon-nowrap);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-zoom-seg > button {
+  padding: var(--semantic-mon-zoom-btn-pad);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-small);
+}
+.mon-seg .on {
+  background: var(--semantic-mon-accent);
+  color: var(--semantic-mon-accent-ink);
+  font-weight: var(--semantic-mon-weight-bold);
+}
+.mon-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.mon-menu {
+  position: absolute;
+  top: var(--semantic-mon-menu-top);
+  left: var(--semantic-mon-zero);
+  background: var(--semantic-mon-panel-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-control);
+  padding: var(--semantic-mon-seg-pad);
+  z-index: var(--semantic-mon-layer-menu);
+  min-width: var(--semantic-mon-menu-min);
+  box-shadow: var(--semantic-mon-shadow-menu);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+}
+.mon-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: var(--semantic-mon-full);
+  height: var(--semantic-mon-seg-btn-height);
+  text-align: var(--semantic-mon-align-left);
+  padding: var(--semantic-mon-menu-item-pad);
+  border: var(--semantic-mon-border-none);
+  border-radius: var(--semantic-mon-radius-bar);
+  background: var(--semantic-mon-clear);
+  color: var(--semantic-mon-muted);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-body);
+  white-space: var(--semantic-mon-nowrap);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-menu button.sel {
+  background: var(--semantic-mon-accent);
+  color: var(--semantic-mon-accent-ink);
+  font-weight: var(--semantic-mon-weight-bold);
+}
+/* ---- gantt + process tree with sticky columns & scrollable/zoomable timeline ---- */
+.mon-card {
+  background: var(--semantic-mon-well-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-card);
+  max-height: var(--semantic-mon-gantt-max);
+  overflow: auto;
+  position: relative;
+}
+.mon-gt {
+  position: relative;
+  isolation: isolate;
+  width: var(--semantic-mon-max-content);
+  min-width: var(--semantic-mon-full);
+}
+.mon-treebg {
+  display: none;
+}
+.mon-gov {
+  position: absolute;
+  top: var(--semantic-mon-zero);
+  bottom: var(--semantic-mon-zero);
+  left: var(--semantic-mon-lane-left);
+  width: var(--semantic-mon-lane-width);
+  height: var(--semantic-mon-full);
+  z-index: var(--semantic-mon-layer-base);
+  pointer-events: none;
+}
+.mon-rows {
+  position: relative;
+  z-index: var(--semantic-mon-layer-content);
+}
+.mon-gtov {
+  position: absolute;
+  top: var(--semantic-mon-zero);
+  bottom: var(--semantic-mon-zero);
+  left: var(--semantic-mon-lane-left);
+  width: var(--semantic-mon-lane-width);
+  height: var(--semantic-mon-full);
+  z-index: var(--semantic-mon-layer-overlay);
+  pointer-events: none;
+}
+.mon-r {
+  display: grid;
+  grid-template-columns: var(--semantic-mon-row-split-cols);
+  align-items: stretch;
+  height: var(--semantic-mon-proc-row);
+  transition: var(--semantic-mon-fade-transition);
+}
+.mon-r.h {
+  position: sticky;
+  top: var(--semantic-mon-zero);
+  z-index: var(--semantic-mon-layer-sticky-head);
+  height: var(--semantic-mon-header-height);
+  color: var(--semantic-mon-faint);
+  background: var(--semantic-mon-page-bg);
+  border-bottom: var(--semantic-mon-border-line);
+}
+.mon-r.d0 {
+  height: var(--semantic-mon-group-row);
+}
+.mon-r.d1 {
+  height: var(--semantic-mon-shell-row);
+}
+.mon-tree-cells {
+  position: sticky;
+  left: var(--semantic-mon-zero);
+  z-index: var(--semantic-mon-layer-sticky-tree);
+  display: grid;
+  grid-template-columns: var(--semantic-mon-tree-cols);
+  align-items: center;
+  width: var(--semantic-mon-tree-width);
+  height: var(--semantic-mon-full);
+  background: var(--semantic-mon-panel-bg);
+  border-right: var(--semantic-mon-border-line);
+  border-bottom: var(--semantic-mon-border-line-subtle);
+}
+.mon-r.h .mon-tree-cells {
+  z-index: var(--semantic-mon-layer-sticky-corner);
+  background: var(--semantic-mon-page-bg);
+  border-bottom: var(--semantic-mon-border-none);
+}
+.mon-r.sel {
+  background: var(--semantic-mon-accent-soft);
+}
+.mon-r.sel .mon-tree-cells {
+  background: var(--semantic-mon-accent-soft);
+  box-shadow: var(--semantic-mon-shadow-row-sel);
+}
+.mon-r[data-dist="self"] {
+  opacity: var(--semantic-mon-opacity-full);
+}
+.mon-r[data-dist="near-child"] {
+  opacity: var(--semantic-mon-opacity-near-child);
+}
+.mon-r[data-dist="near-parent"] {
+  opacity: var(--semantic-mon-opacity-near-parent);
+}
+.mon-r[data-dist="mid-child"] {
+  opacity: var(--semantic-mon-opacity-mid-child);
+}
+.mon-r[data-dist="mid-parent"] {
+  opacity: var(--semantic-mon-opacity-mid-parent);
+}
+.mon-r[data-dist="far-child"] {
+  opacity: var(--semantic-mon-opacity-far-child);
+}
+.mon-r[data-dist="far-parent"] {
+  opacity: var(--semantic-mon-opacity-far-parent);
+}
+.mon-r[data-dist="unrelated"] {
+  opacity: var(--semantic-mon-opacity-unrelated);
+}
+.mon-n {
+  min-width: var(--semantic-mon-zero);
+  height: var(--semantic-mon-full);
+  padding-left: var(--semantic-mon-indent-root);
+  padding-right: var(--semantic-mon-gap-xs);
+  white-space: var(--semantic-mon-nowrap);
+  overflow: hidden;
+  text-overflow: var(--semantic-mon-ellipsis);
+  display: flex;
+  align-items: center;
+  gap: var(--semantic-mon-gap-sm);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-r.d0 .mon-n {
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-group);
+  font-weight: var(--semantic-mon-weight-bold);
+  color: var(--semantic-mon-text);
+}
+.mon-r[data-depth="root"] .mon-n {
+  padding-left: var(--semantic-mon-indent-root);
+}
+.mon-r[data-depth="first"] .mon-n {
+  padding-left: var(--semantic-mon-indent-first);
+}
+.mon-r[data-depth="second"] .mon-n {
+  padding-left: var(--semantic-mon-indent-second);
+}
+.mon-r[data-depth="third"] .mon-n {
+  padding-left: var(--semantic-mon-indent-third);
+}
+.mon-name-text {
+  min-width: var(--semantic-mon-zero);
+  overflow: hidden;
+  text-overflow: var(--semantic-mon-ellipsis);
+}
+.mon-t {
+  width: var(--semantic-mon-icon-toggle);
+  color: var(--semantic-mon-faint);
+  font-size: var(--semantic-mon-icon-toggle);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-c {
+  position: relative;
+  text-align: var(--semantic-mon-align-right);
+  padding-right: var(--semantic-mon-gap-md);
+  color: var(--semantic-mon-muted);
+  height: var(--semantic-mon-full);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-c[data-metric="cpu"] {
+  background: var(--semantic-mon-tint-cpu-quiet);
+}
+.mon-c[data-metric="mem"] {
+  background: var(--semantic-mon-tint-mem-quiet);
+}
+.mon-c[data-metric="dsk"] {
+  background: var(--semantic-mon-tint-dsk-quiet);
+}
+.mon-c[data-metric="net"] {
+  background: var(--semantic-mon-tint-net-quiet);
+  padding-right: var(--semantic-mon-gap-xl);
+}
+.mon-c[data-active-metric="cpu"] {
+  background: var(--semantic-mon-tint-cpu-active);
+  color: var(--semantic-mon-cpu);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-active-metric="mem"] {
+  background: var(--semantic-mon-tint-mem-active);
+  color: var(--semantic-mon-mem);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-active-metric="dsk"] {
+  background: var(--semantic-mon-tint-dsk-active);
+  color: var(--semantic-mon-dsk);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-active-metric="net"] {
+  background: var(--semantic-mon-tint-net-active);
+  color: var(--semantic-mon-net);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-focus-metric="cpu"] {
+  background: var(--semantic-mon-tint-cpu-focus);
+  color: var(--semantic-mon-cpu);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-focus-metric="mem"] {
+  background: var(--semantic-mon-tint-mem-focus);
+  color: var(--semantic-mon-mem);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-focus-metric="dsk"] {
+  background: var(--semantic-mon-tint-dsk-focus);
+  color: var(--semantic-mon-dsk);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-c[data-focus-metric="net"] {
+  background: var(--semantic-mon-tint-net-focus);
+  color: var(--semantic-mon-net);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-r.h .mon-c {
+  justify-content: center;
+  gap: var(--semantic-mon-gap-xxs);
+  padding-right: var(--semantic-mon-zero);
+  user-select: var(--semantic-mon-select-none);
+}
+.mon-c[data-head-active="cpu"] {
+  box-shadow: var(--semantic-mon-shadow-col-cpu);
+}
+.mon-c[data-head-active="mem"] {
+  box-shadow: var(--semantic-mon-shadow-col-mem);
+}
+.mon-c[data-head-active="dsk"] {
+  box-shadow: var(--semantic-mon-shadow-col-dsk);
+}
+.mon-c[data-head-active="net"] {
+  box-shadow: var(--semantic-mon-shadow-col-net);
+}
+.mon-r.h .mon-n {
+  user-select: var(--semantic-mon-select-none);
+}
+.mon-head-svg {
+  width: var(--semantic-mon-icon-header);
+  height: var(--semantic-mon-icon-header);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-ic-cpu {
+  color: var(--semantic-mon-cpu-icon);
+}
+.mon-ic-mem {
+  color: var(--semantic-mon-mem-icon);
+}
+.mon-ic-dsk {
+  color: var(--semantic-mon-dsk-icon);
+}
+.mon-ic-net {
+  color: var(--semantic-mon-net-icon);
+}
+.mon-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--semantic-mon-icon-sort);
+  height: var(--semantic-mon-icon-sort);
+  font-style: var(--semantic-mon-style-normal);
+  font-size: var(--semantic-mon-size-body);
+  font-weight: var(--semantic-mon-weight-bold);
+  color: var(--semantic-mon-muted);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-dir-svg {
+  width: var(--semantic-mon-icon-sort);
+  height: var(--semantic-mon-icon-sort);
+}
+.mon-dir.on {
+  color: var(--semantic-mon-accent);
+}
+.mon-tag {
+  display: inline-block;
+  padding: var(--semantic-mon-tag-pad);
+  border-radius: var(--semantic-mon-radius-control);
+  background: var(--semantic-mon-raised-bg);
+  color: var(--semantic-mon-muted);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-small);
+  line-height: var(--semantic-mon-line-chip);
+  font-style: var(--semantic-mon-style-normal);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-badge {
+  display: inline-block;
+  padding: var(--semantic-mon-badge-pad);
+  border-radius: var(--semantic-mon-radius-tight);
+  background: var(--semantic-mon-page-bg);
+  color: var(--semantic-mon-faint);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-micro);
+  font-style: var(--semantic-mon-style-normal);
+  text-transform: var(--semantic-mon-transform-upper);
+  letter-spacing: var(--semantic-mon-tracking-caps);
+  line-height: var(--semantic-mon-line-tag);
+  border: var(--semantic-mon-border-line);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-badge.on {
+  background: var(--semantic-mon-good-soft);
+  color: var(--semantic-mon-good);
+  border: var(--semantic-mon-border-good-soft);
+}
+/* ---- timeline lanes, bars & end caps ---- */
+.mon-l {
+  position: relative;
+  width: var(--semantic-mon-lane-width);
+  height: var(--semantic-mon-full);
+  cursor: var(--semantic-mon-cursor-crosshair);
+  user-select: var(--semantic-mon-select-none);
+  touch-action: none;
+}
+.mon-ax2 {
+  display: flex;
+  align-items: stretch;
+  height: var(--semantic-mon-header-height);
+  background: var(--semantic-mon-page-bg);
+}
+.mon-q {
+  position: relative;
+  flex: var(--semantic-mon-flex-fill);
+  display: flex;
+  align-items: center;
+  padding-left: var(--semantic-mon-gap-md);
+}
+.mon-q-lbl {
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-small);
+  font-weight: var(--semantic-mon-weight-medium);
+  color: var(--semantic-mon-muted);
+}
+.mon-q-ticks {
+  position: absolute;
+  left: var(--semantic-mon-zero);
+  right: var(--semantic-mon-zero);
+  bottom: var(--semantic-mon-zero);
+  height: var(--semantic-mon-tick-height);
+}
+.mon-q-tick {
+  position: absolute;
+  bottom: var(--semantic-mon-zero);
+  width: var(--semantic-mon-hairline);
+  height: var(--semantic-mon-tick-height);
+  background: var(--semantic-mon-line-color);
+}
+.mon-q-tick[data-tick="first"] {
+  left: var(--semantic-mon-bar-left);
+}
+.mon-q-tick[data-tick="second"] {
+  left: var(--semantic-mon-bar-width);
+}
+.mon-b {
+  position: absolute;
+  left: var(--semantic-mon-bar-left);
+  width: var(--semantic-mon-bar-width);
+  top: var(--semantic-mon-shell-bar-top);
+  height: var(--semantic-mon-shell-bar-height);
+  border-radius: var(--semantic-mon-radius-bar);
+  overflow: hidden;
+  z-index: var(--semantic-mon-layer-overlay);
+}
+.mon-b.group {
+  top: var(--semantic-mon-group-bar-top);
+  height: var(--semantic-mon-group-bar-height);
+}
+.mon-b.line {
+  top: var(--semantic-mon-thin-wrap-top);
+  height: var(--semantic-mon-thin-wrap-height);
+  border-radius: var(--semantic-mon-zero);
+  overflow: visible;
+}
+.mon-b-fill {
+  position: absolute;
+  inset: var(--semantic-mon-zero);
+}
+.mon-b.line .mon-b-fill {
+  left: var(--semantic-mon-zero);
+  right: var(--semantic-mon-zero);
+  top: var(--semantic-mon-thin-line-top);
+  height: var(--semantic-mon-thin-line-height);
+}
+.mon-bar-svg {
+  width: var(--semantic-mon-full);
+  height: var(--semantic-mon-full);
+}
+.mon-cap {
+  position: absolute;
+  top: var(--semantic-mon-zero);
+  width: var(--semantic-mon-cap-size);
+  height: var(--semantic-mon-cap-size);
+  border-radius: var(--semantic-mon-radius-tight);
+  display: block;
+  z-index: var(--semantic-mon-layer-cap);
+}
+.mon-cap.l {
+  left: var(--semantic-mon-cap-offset);
+}
+.mon-cap.r {
+  right: var(--semantic-mon-cap-offset);
+}
+.mon-cap-inner {
+  position: absolute;
+  inset: var(--semantic-mon-cap-inner-inset);
+  border-radius: var(--semantic-mon-radius-cap-inner);
+  display: block;
+}
+/* ---- overlay SVG lines, connectors & cursor/span ---- */
+.mon-grid-line {
+  stroke: var(--semantic-mon-line-color);
+  stroke-width: var(--semantic-mon-hairline);
+}
+.mon-row-line {
+  stroke: var(--semantic-mon-line-subtle-color);
+  stroke-width: var(--semantic-mon-hairline);
+}
+.mon-wire {
+  fill: var(--semantic-mon-fill-none);
+  stroke-width: var(--semantic-mon-stroke-medium);
+  opacity: var(--semantic-mon-opacity-wire);
+}
+.mon-wire[data-heat="cpu"] {
+  stroke: var(--semantic-mon-cpu);
+}
+.mon-wire[data-heat="mem"] {
+  stroke: var(--semantic-mon-mem);
+}
+.mon-wire[data-heat="dsk"] {
+  stroke: var(--semantic-mon-dsk);
+}
+.mon-wire[data-heat="net"] {
+  stroke: var(--semantic-mon-net);
+}
+.mon-cur-line {
+  stroke: var(--semantic-mon-accent);
+  stroke-width: var(--semantic-mon-stroke-medium);
+}
+.mon-span-rect {
+  fill: var(--semantic-mon-accent-band);
+}
+.mon-mkw {
+  position: absolute;
+  left: var(--semantic-mon-cursor-x);
+  top: var(--semantic-mon-marker-top);
+  transform: var(--semantic-mon-center-x);
+  width: var(--semantic-mon-marker-width);
+  height: var(--semantic-mon-marker-height);
+  z-index: var(--semantic-mon-layer-sticky-head);
+}
+.mon-mkw.l {
+  left: var(--semantic-mon-span-left);
+}
+.mon-mkw.r {
+  left: var(--semantic-mon-span-right);
+}
+.mon-mk-svg {
+  width: var(--semantic-mon-marker-width);
+  height: var(--semantic-mon-marker-height);
+}
+.mon-mk-path {
+  fill: var(--semantic-mon-marker-fill);
+  stroke: var(--semantic-mon-accent);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-edge {
+  position: absolute;
+  top: var(--semantic-mon-zero);
+  bottom: var(--semantic-mon-zero);
+  width: var(--semantic-mon-gap-lg);
+  transform: var(--semantic-mon-center-x);
+  pointer-events: auto;
+  cursor: var(--semantic-mon-cursor-resize);
+}
+.mon-edge.l {
+  left: var(--semantic-mon-span-left);
+}
+.mon-edge.r {
+  left: var(--semantic-mon-span-right);
+}
+.mon-drag {
+  position: absolute;
+  top: var(--semantic-mon-zero);
+  bottom: var(--semantic-mon-zero);
+  left: var(--semantic-mon-drag-left);
+  width: var(--semantic-mon-drag-width);
+  pointer-events: auto;
+  cursor: var(--semantic-mon-cursor-grab);
+}
+/* ---- detail header & stat-chart-stat widgets ---- */
+.mon-detail {
+  margin-top: var(--semantic-mon-gap-xl);
+}
+.mon-dh {
+  display: flex;
+  gap: var(--semantic-mon-gap-md);
+  align-items: center;
+  margin: var(--semantic-mon-dh-margin);
+  flex-wrap: wrap;
+  font-family: var(--semantic-mon-font-ui);
+}
+.mon-dh.sub {
+  margin: var(--semantic-mon-dh-sub-margin);
+  color: var(--semantic-mon-muted);
+  font-size: var(--semantic-mon-size-body);
+}
+.mon-dh-title {
+  font-size: var(--semantic-mon-size-brand);
+  font-weight: var(--semantic-mon-weight-bold);
+  color: var(--semantic-mon-text);
+}
+.mon-grid2 {
+  display: grid;
+  grid-template-columns: var(--semantic-mon-grid-pair-cols);
+  gap: var(--semantic-mon-gap-lg);
+}
+.mon-pn {
+  display: grid;
+  grid-template-columns: var(--semantic-mon-panel-cols);
+  background: var(--semantic-mon-panel-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-card);
+  overflow: hidden;
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-pn[data-sel="cpu"] {
+  border-color: var(--semantic-mon-cpu);
+}
+.mon-pn[data-sel="mem"] {
+  border-color: var(--semantic-mon-mem);
+}
+.mon-pn[data-sel="dsk"] {
+  border-color: var(--semantic-mon-dsk);
+}
+.mon-pn[data-sel="net"] {
+  border-color: var(--semantic-mon-net);
+}
+.mon-col {
+  padding: var(--semantic-mon-col-pad);
+}
+.mon-mid {
+  position: relative;
+  background: var(--semantic-mon-well-bg);
+  padding: var(--semantic-mon-mid-pad);
+  display: flex;
+  flex-direction: column;
+  min-width: var(--semantic-mon-zero);
+  border-left: var(--semantic-mon-border-line);
+  border-right: var(--semantic-mon-border-line);
+}
+.mon-cap0 {
+  color: var(--semantic-mon-faint);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-small);
+  margin-bottom: var(--semantic-mon-gap-xxs);
+}
+.mon-kv {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--semantic-mon-kv-pad);
+  border-bottom: var(--semantic-mon-border-line);
+}
+.mon-kv:last-child {
+  border-bottom: var(--semantic-mon-border-none);
+}
+.mon-kv-lbl {
+  color: var(--semantic-mon-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--semantic-mon-gap-sm);
+}
+.mon-kv-val {
+  font-weight: var(--semantic-mon-weight-semibold);
+  color: var(--semantic-mon-text);
+}
+.mon-kv-val[data-tone="cpu"] {
+  color: var(--semantic-mon-cpu);
+}
+.mon-kv-val[data-tone="mem"] {
+  color: var(--semantic-mon-mem);
+}
+.mon-kv-val[data-tone="dsk"] {
+  color: var(--semantic-mon-dsk);
+}
+.mon-kv-val[data-tone="net"] {
+  color: var(--semantic-mon-net);
+}
+.mon-sw {
+  width: var(--semantic-mon-dot);
+  height: var(--semantic-mon-dot);
+  border-radius: var(--semantic-mon-radius-tight);
+  display: inline-block;
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-sw[data-sw="cpu-a"] {
+  background: var(--semantic-mon-cpu-stroke-outer);
+}
+.mon-sw[data-sw="cpu-b"] {
+  background: var(--semantic-mon-cpu-stroke-inner);
+}
+.mon-sw[data-sw="mem-a"] {
+  background: var(--semantic-mon-mem);
+}
+.mon-sw[data-sw="dsk-a"] {
+  background: var(--semantic-mon-dsk-stroke-outer);
+}
+.mon-sw[data-sw="dsk-b"] {
+  background: var(--semantic-mon-dsk-stroke-inner);
+}
+.mon-sw[data-sw="net-a"] {
+  background: var(--semantic-mon-net-stroke-outer);
+}
+.mon-sw[data-sw="net-b"] {
+  background: var(--semantic-mon-net-stroke-inner);
+}
+.mon-ttl {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--semantic-mon-gap-sm);
+  font-family: var(--semantic-mon-font-ui);
+  font-weight: var(--semantic-mon-weight-bold);
+  font-size: var(--semantic-mon-size-body);
+  padding-bottom: var(--semantic-mon-gap-xs);
+  border-bottom: var(--semantic-mon-border-line);
+  margin-bottom: var(--semantic-mon-gap-xs);
+  cursor: var(--semantic-mon-cursor-pointer);
+  user-select: var(--semantic-mon-select-none);
+}
+.mon-ttl[data-metric="cpu"] {
+  color: var(--semantic-mon-cpu-title-quiet);
+}
+.mon-ttl[data-metric="mem"] {
+  color: var(--semantic-mon-mem-title-quiet);
+}
+.mon-ttl[data-metric="dsk"] {
+  color: var(--semantic-mon-dsk-title-quiet);
+}
+.mon-ttl[data-metric="net"] {
+  color: var(--semantic-mon-net-title-quiet);
+}
+.mon-ttl[data-active="cpu"] {
+  color: var(--semantic-mon-cpu);
+}
+.mon-ttl[data-active="mem"] {
+  color: var(--semantic-mon-mem);
+}
+.mon-ttl[data-active="dsk"] {
+  color: var(--semantic-mon-dsk);
+}
+.mon-ttl[data-active="net"] {
+  color: var(--semantic-mon-net);
+}
+.mon-mic-svg {
+  width: var(--semantic-mon-icon-metric);
+  height: var(--semantic-mon-icon-metric);
+  flex: var(--semantic-mon-flex-none);
+}
+.mon-ttl-dd {
+  font-style: var(--semantic-mon-style-normal);
+  color: var(--semantic-mon-faint);
+  font-size: var(--semantic-mon-size-micro);
+}
+.mon-mid .mon-menu {
+  left: var(--semantic-mon-half);
+  transform: var(--semantic-mon-center-x);
+  top: var(--semantic-mon-header-height);
+}
+.mon-cw {
+  position: relative;
+  height: var(--semantic-mon-chart-height);
+}
+.mon-chart-svg {
+  width: var(--semantic-mon-full);
+  height: var(--semantic-mon-full);
+}
+/* ---- chart SVG paths ---- */
+.mon-heat-group {
+  opacity: var(--semantic-mon-opacity-heat);
+}
+.mon-line-sel {
+  fill: var(--semantic-mon-fill-none);
+  stroke: var(--semantic-mon-text);
+  stroke-width: var(--semantic-mon-stroke-strong);
+}
+.mon-zero-line {
+  stroke: var(--semantic-mon-line-color);
+  stroke-width: var(--semantic-mon-hairline);
+}
+.mon-chart-cur {
+  stroke: var(--semantic-mon-accent);
+  stroke-width: var(--semantic-mon-hairline);
+}
+.mon-area-cpu-a {
+  fill: var(--semantic-mon-cpu-fill-outer);
+  fill-opacity: var(--semantic-mon-opacity-quiet-outer);
+  stroke: var(--semantic-mon-cpu-stroke-outer);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-area-cpu-b {
+  fill: var(--semantic-mon-cpu-fill-inner);
+  fill-opacity: var(--semantic-mon-opacity-quiet-inner);
+  stroke: var(--semantic-mon-cpu-stroke-inner);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-area-mem-a {
+  fill: var(--semantic-mon-mem-fill-outer);
+  fill-opacity: var(--semantic-mon-opacity-quiet-outer);
+  stroke: var(--semantic-mon-mem-stroke-outer);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-area-dsk-a {
+  fill: var(--semantic-mon-dsk-fill-outer);
+  fill-opacity: var(--semantic-mon-opacity-quiet-outer);
+  stroke: var(--semantic-mon-dsk-stroke-outer);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-area-dsk-b {
+  fill: var(--semantic-mon-dsk-fill-inner);
+  fill-opacity: var(--semantic-mon-opacity-quiet-inner);
+  stroke: var(--semantic-mon-dsk-stroke-inner);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-area-net-a {
+  fill: var(--semantic-mon-net-fill-outer);
+  fill-opacity: var(--semantic-mon-opacity-quiet-outer);
+  stroke: var(--semantic-mon-net-stroke-outer);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-area-net-b {
+  fill: var(--semantic-mon-net-fill-inner);
+  fill-opacity: var(--semantic-mon-opacity-quiet-inner);
+  stroke: var(--semantic-mon-net-stroke-inner);
+  stroke-width: var(--semantic-mon-stroke-thin);
+}
+.mon-ov-fill-cpu {
+  fill: var(--semantic-mon-cpu);
+  fill-opacity: var(--semantic-mon-opacity-ov-fill);
+}
+.mon-ov-line-cpu {
+  fill: var(--semantic-mon-fill-none);
+  stroke: var(--semantic-mon-cpu);
+  stroke-width: var(--semantic-mon-stroke-thin);
+  stroke-opacity: var(--semantic-mon-opacity-ov-line);
+}
+.mon-ov-fill-mem {
+  fill: var(--semantic-mon-mem);
+  fill-opacity: var(--semantic-mon-opacity-ov-fill);
+}
+.mon-ov-line-mem {
+  fill: var(--semantic-mon-fill-none);
+  stroke: var(--semantic-mon-mem);
+  stroke-width: var(--semantic-mon-stroke-thin);
+  stroke-opacity: var(--semantic-mon-opacity-ov-line);
+}
+.mon-ov-fill-dsk {
+  fill: var(--semantic-mon-dsk);
+  fill-opacity: var(--semantic-mon-opacity-ov-fill);
+}
+.mon-ov-line-dsk {
+  fill: var(--semantic-mon-fill-none);
+  stroke: var(--semantic-mon-dsk);
+  stroke-width: var(--semantic-mon-stroke-thin);
+  stroke-opacity: var(--semantic-mon-opacity-ov-line);
+}
+.mon-ov-fill-net {
+  fill: var(--semantic-mon-net);
+  fill-opacity: var(--semantic-mon-opacity-ov-fill);
+}
+.mon-ov-line-net {
+  fill: var(--semantic-mon-fill-none);
+  stroke: var(--semantic-mon-net);
+  stroke-width: var(--semantic-mon-stroke-thin);
+  stroke-opacity: var(--semantic-mon-opacity-ov-line);
+}
+/* ---- overlay view ---- */
+.mon-ov {
+  background: var(--semantic-mon-panel-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-card);
+  padding: var(--semantic-mon-ov-pad);
+}
+.mon-ov .mon-cw {
+  height: var(--semantic-mon-overlay-height);
+}
+.mon-chips {
+  display: flex;
+  gap: var(--semantic-mon-gap-sm);
+  flex-wrap: wrap;
+  margin-bottom: var(--semantic-mon-gap-md);
+  font-family: var(--semantic-mon-font-ui);
+}
+.mon-chipm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--semantic-mon-chipm-pad);
+  border-radius: var(--semantic-mon-radius-control);
+  background: var(--semantic-mon-page-bg);
+  border: var(--semantic-mon-border-line);
+  color: var(--semantic-mon-muted);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-chip-svg {
+  width: var(--semantic-mon-icon-chip);
+  height: var(--semantic-mon-icon-chip);
+}
+.mon-chipm.sel {
+  color: var(--semantic-mon-text);
+  border-color: var(--semantic-mon-accent);
+  background: var(--semantic-mon-accent-soft);
+}
+.mon-ax {
+  display: flex;
+  justify-content: space-between;
+  color: var(--semantic-mon-faint);
+  font-size: var(--semantic-mon-size-micro);
+  padding: var(--semantic-mon-ax-pad);
+}
+.mon-kpis {
+  display: grid;
+  grid-template-columns: var(--semantic-mon-grid-quad-cols);
+  gap: var(--semantic-mon-gap-md);
+  margin-top: var(--semantic-mon-gap-lg);
+}
+.mon-kpi {
+  background: var(--semantic-mon-raised-bg);
+  border-radius: var(--semantic-mon-radius-control);
+  padding: var(--semantic-mon-kpi-pad);
+  color: var(--semantic-mon-muted);
+  font-size: var(--semantic-mon-size-small);
+}
+.mon-kpi-val {
+  display: block;
+  color: var(--semantic-mon-text);
+  font-size: var(--semantic-mon-size-kpi);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+/* ---- shell I/O & host strip ---- */
+.mon-term {
+  background: var(--semantic-mon-well-bg);
+  border: var(--semantic-mon-border-line);
+  border-radius: var(--semantic-mon-radius-card);
+  overflow: hidden;
+  margin-top: var(--semantic-mon-gap-lg);
+}
+.mon-term-head {
+  display: flex;
+  align-items: center;
+  gap: var(--semantic-mon-gap-md);
+  padding: var(--semantic-mon-term-head-pad);
+  border-bottom: var(--semantic-mon-border-line);
+  flex-wrap: wrap;
+}
+.mon-term-title {
+  font-size: var(--semantic-mon-size-group);
+  font-weight: var(--semantic-mon-weight-bold);
+  margin-right: var(--semantic-mon-gap-xs);
+}
+.mon-term-tabs {
+  display: flex;
+  gap: var(--semantic-mon-gap-xxs);
+  margin-left: var(--semantic-mon-auto);
+}
+.mon-term-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--semantic-mon-gap-xs);
+  height: var(--semantic-mon-term-tab-height);
+  padding: var(--semantic-mon-term-tab-pad);
+  border: var(--semantic-mon-border-none);
+  border-radius: var(--semantic-mon-radius-control);
+  background: var(--semantic-mon-clear);
+  color: var(--semantic-mon-muted);
+  font-family: var(--semantic-mon-font-ui);
+  font-size: var(--semantic-mon-size-small);
+  font-weight: var(--semantic-mon-weight-semibold);
+  cursor: var(--semantic-mon-cursor-pointer);
+}
+.mon-term-tabs button.on {
+  background: var(--semantic-mon-raised-bg);
+  color: var(--semantic-mon-text);
+}
+.mon-term-body {
+  padding: var(--semantic-mon-term-body-pad);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-body);
+  line-height: var(--semantic-mon-line-term);
+  max-height: var(--semantic-mon-term-max);
+  overflow-y: auto;
+}
+.mon-tl {
+  display: grid;
+  grid-template-columns: var(--semantic-mon-term-cols);
+  padding: var(--semantic-mon-term-row-pad);
+  white-space: var(--semantic-mon-nowrap);
+  overflow: hidden;
+}
+.mon-tl .ts {
+  color: var(--semantic-mon-faint);
+}
+.mon-tl .mk {
+  color: var(--semantic-mon-accent);
+  font-weight: var(--semantic-mon-weight-bold);
+}
+.mon-tl .tx {
+  color: var(--semantic-mon-muted);
+  overflow: hidden;
+  text-overflow: var(--semantic-mon-ellipsis);
+}
+.mon-tl.in .tx {
+  color: var(--semantic-mon-text);
+}
+.mon-tl.dim {
+  opacity: var(--semantic-mon-opacity-dim);
+}
+.mon-tl.cur {
+  background: var(--semantic-mon-accent-soft);
+  box-shadow: var(--semantic-mon-shadow-row-sel);
+}
+.mon-tl.cur .tx {
+  color: var(--semantic-mon-text);
+}
+.mon-tl.cur .ts {
+  color: var(--semantic-mon-accent);
+}
+.mon-tl.sp {
+  background: var(--semantic-mon-accent-span);
+  box-shadow: var(--semantic-mon-shadow-row-span);
+}
+.mon-tl.sp .tx {
+  color: var(--semantic-mon-text);
+}
+.mon-tl.edge-top {
+  border-top: var(--semantic-mon-border-accent);
+}
+.mon-tl.edge-bot {
+  border-bottom: var(--semantic-mon-border-accent);
+}
+.mon-ansi-token {
+  font-style: var(--semantic-mon-style-normal);
+}
+.mon-ansi-bold {
+  color: var(--semantic-mon-text);
+  font-weight: var(--semantic-mon-weight-bold);
+  font-style: var(--semantic-mon-style-normal);
+}
+.mon-tl .ok {
+  color: var(--semantic-mon-good);
+}
+.mon-tl .wn {
+  color: var(--semantic-mon-warn);
+}
+.mon-tl .er {
+  color: var(--semantic-mon-bad);
+}
+.mon-tl .cy {
+  color: var(--semantic-mon-cyan);
+}
+.mon-tl .bl {
+  color: var(--semantic-mon-accent);
+}
+.mon-host {
+  display: flex;
+  gap: var(--semantic-mon-gap-xxxl);
+  align-items: center;
+  margin-top: var(--semantic-mon-gap-lg);
+  padding: var(--semantic-mon-host-pad);
+  border-top: var(--semantic-mon-border-line);
+  color: var(--semantic-mon-muted);
+  font-family: var(--semantic-mon-font-mono);
+  font-size: var(--semantic-mon-size-small);
+  flex-wrap: wrap;
+}
+.mon-host-val {
+  color: var(--semantic-mon-text);
+  font-weight: var(--semantic-mon-weight-semibold);
+}
+.mon-host .sp {
+  margin-left: var(--semantic-mon-auto);
+  color: var(--semantic-mon-faint);
+}
+/* ---- stepped heat level fills & end-cap colours (monochromatic per metric) ---- */
+[data-heat="cpu"] [data-level="0"],
+[data-heat="cpu"][data-level="0"] {
+  fill: var(--semantic-mon-heat-cpu-lowest);
+  background: var(--semantic-mon-heat-cpu-lowest);
+}
+[data-heat="cpu"] [data-level="1"],
+[data-heat="cpu"][data-level="1"] {
+  fill: var(--semantic-mon-heat-cpu-lower);
+  background: var(--semantic-mon-heat-cpu-lower);
+}
+[data-heat="cpu"] [data-level="2"],
+[data-heat="cpu"][data-level="2"] {
+  fill: var(--semantic-mon-heat-cpu-low);
+  background: var(--semantic-mon-heat-cpu-low);
+}
+[data-heat="cpu"] [data-level="3"],
+[data-heat="cpu"][data-level="3"] {
+  fill: var(--semantic-mon-heat-cpu-mid-low);
+  background: var(--semantic-mon-heat-cpu-mid-low);
+}
+[data-heat="cpu"] [data-level="4"],
+[data-heat="cpu"][data-level="4"] {
+  fill: var(--semantic-mon-heat-cpu-mid);
+  background: var(--semantic-mon-heat-cpu-mid);
+}
+[data-heat="cpu"] [data-level="5"],
+[data-heat="cpu"][data-level="5"] {
+  fill: var(--semantic-mon-heat-cpu-mid-high);
+  background: var(--semantic-mon-heat-cpu-mid-high);
+}
+[data-heat="cpu"] [data-level="6"],
+[data-heat="cpu"][data-level="6"] {
+  fill: var(--semantic-mon-heat-cpu-high);
+  background: var(--semantic-mon-heat-cpu-high);
+}
+[data-heat="cpu"] [data-level="7"],
+[data-heat="cpu"][data-level="7"] {
+  fill: var(--semantic-mon-heat-cpu-peak);
+  background: var(--semantic-mon-heat-cpu-peak);
+}
+.mon-cap[data-heat="cpu"] .mon-cap-inner {
+  background: var(--semantic-mon-heat-cpu-cap);
+}
+[data-heat="mem"] [data-level="0"],
+[data-heat="mem"][data-level="0"] {
+  fill: var(--semantic-mon-heat-mem-lowest);
+  background: var(--semantic-mon-heat-mem-lowest);
+}
+[data-heat="mem"] [data-level="1"],
+[data-heat="mem"][data-level="1"] {
+  fill: var(--semantic-mon-heat-mem-lower);
+  background: var(--semantic-mon-heat-mem-lower);
+}
+[data-heat="mem"] [data-level="2"],
+[data-heat="mem"][data-level="2"] {
+  fill: var(--semantic-mon-heat-mem-low);
+  background: var(--semantic-mon-heat-mem-low);
+}
+[data-heat="mem"] [data-level="3"],
+[data-heat="mem"][data-level="3"] {
+  fill: var(--semantic-mon-heat-mem-mid-low);
+  background: var(--semantic-mon-heat-mem-mid-low);
+}
+[data-heat="mem"] [data-level="4"],
+[data-heat="mem"][data-level="4"] {
+  fill: var(--semantic-mon-heat-mem-mid);
+  background: var(--semantic-mon-heat-mem-mid);
+}
+[data-heat="mem"] [data-level="5"],
+[data-heat="mem"][data-level="5"] {
+  fill: var(--semantic-mon-heat-mem-mid-high);
+  background: var(--semantic-mon-heat-mem-mid-high);
+}
+[data-heat="mem"] [data-level="6"],
+[data-heat="mem"][data-level="6"] {
+  fill: var(--semantic-mon-heat-mem-high);
+  background: var(--semantic-mon-heat-mem-high);
+}
+[data-heat="mem"] [data-level="7"],
+[data-heat="mem"][data-level="7"] {
+  fill: var(--semantic-mon-heat-mem-peak);
+  background: var(--semantic-mon-heat-mem-peak);
+}
+.mon-cap[data-heat="mem"] .mon-cap-inner {
+  background: var(--semantic-mon-heat-mem-cap);
+}
+[data-heat="dsk"] [data-level="0"],
+[data-heat="dsk"][data-level="0"] {
+  fill: var(--semantic-mon-heat-dsk-lowest);
+  background: var(--semantic-mon-heat-dsk-lowest);
+}
+[data-heat="dsk"] [data-level="1"],
+[data-heat="dsk"][data-level="1"] {
+  fill: var(--semantic-mon-heat-dsk-lower);
+  background: var(--semantic-mon-heat-dsk-lower);
+}
+[data-heat="dsk"] [data-level="2"],
+[data-heat="dsk"][data-level="2"] {
+  fill: var(--semantic-mon-heat-dsk-low);
+  background: var(--semantic-mon-heat-dsk-low);
+}
+[data-heat="dsk"] [data-level="3"],
+[data-heat="dsk"][data-level="3"] {
+  fill: var(--semantic-mon-heat-dsk-mid-low);
+  background: var(--semantic-mon-heat-dsk-mid-low);
+}
+[data-heat="dsk"] [data-level="4"],
+[data-heat="dsk"][data-level="4"] {
+  fill: var(--semantic-mon-heat-dsk-mid);
+  background: var(--semantic-mon-heat-dsk-mid);
+}
+[data-heat="dsk"] [data-level="5"],
+[data-heat="dsk"][data-level="5"] {
+  fill: var(--semantic-mon-heat-dsk-mid-high);
+  background: var(--semantic-mon-heat-dsk-mid-high);
+}
+[data-heat="dsk"] [data-level="6"],
+[data-heat="dsk"][data-level="6"] {
+  fill: var(--semantic-mon-heat-dsk-high);
+  background: var(--semantic-mon-heat-dsk-high);
+}
+[data-heat="dsk"] [data-level="7"],
+[data-heat="dsk"][data-level="7"] {
+  fill: var(--semantic-mon-heat-dsk-peak);
+  background: var(--semantic-mon-heat-dsk-peak);
+}
+.mon-cap[data-heat="dsk"] .mon-cap-inner {
+  background: var(--semantic-mon-heat-dsk-cap);
+}
+[data-heat="net"] [data-level="0"],
+[data-heat="net"][data-level="0"] {
+  fill: var(--semantic-mon-heat-net-lowest);
+  background: var(--semantic-mon-heat-net-lowest);
+}
+[data-heat="net"] [data-level="1"],
+[data-heat="net"][data-level="1"] {
+  fill: var(--semantic-mon-heat-net-lower);
+  background: var(--semantic-mon-heat-net-lower);
+}
+[data-heat="net"] [data-level="2"],
+[data-heat="net"][data-level="2"] {
+  fill: var(--semantic-mon-heat-net-low);
+  background: var(--semantic-mon-heat-net-low);
+}
+[data-heat="net"] [data-level="3"],
+[data-heat="net"][data-level="3"] {
+  fill: var(--semantic-mon-heat-net-mid-low);
+  background: var(--semantic-mon-heat-net-mid-low);
+}
+[data-heat="net"] [data-level="4"],
+[data-heat="net"][data-level="4"] {
+  fill: var(--semantic-mon-heat-net-mid);
+  background: var(--semantic-mon-heat-net-mid);
+}
+[data-heat="net"] [data-level="5"],
+[data-heat="net"][data-level="5"] {
+  fill: var(--semantic-mon-heat-net-mid-high);
+  background: var(--semantic-mon-heat-net-mid-high);
+}
+[data-heat="net"] [data-level="6"],
+[data-heat="net"][data-level="6"] {
+  fill: var(--semantic-mon-heat-net-high);
+  background: var(--semantic-mon-heat-net-high);
+}
+[data-heat="net"] [data-level="7"],
+[data-heat="net"][data-level="7"] {
+  fill: var(--semantic-mon-heat-net-peak);
+  background: var(--semantic-mon-heat-net-peak);
+}
+.mon-cap[data-heat="net"] .mon-cap-inner {
+  background: var(--semantic-mon-heat-net-cap);
+}
+[data-heat="run"] [data-level="0"],
+[data-heat="run"][data-level="0"] {
+  fill: var(--semantic-mon-heat-run-lowest);
+  background: var(--semantic-mon-heat-run-lowest);
+}
+[data-heat="run"] [data-level="1"],
+[data-heat="run"][data-level="1"] {
+  fill: var(--semantic-mon-heat-run-lower);
+  background: var(--semantic-mon-heat-run-lower);
+}
+[data-heat="run"] [data-level="2"],
+[data-heat="run"][data-level="2"] {
+  fill: var(--semantic-mon-heat-run-low);
+  background: var(--semantic-mon-heat-run-low);
+}
+[data-heat="run"] [data-level="3"],
+[data-heat="run"][data-level="3"] {
+  fill: var(--semantic-mon-heat-run-mid-low);
+  background: var(--semantic-mon-heat-run-mid-low);
+}
+[data-heat="run"] [data-level="4"],
+[data-heat="run"][data-level="4"] {
+  fill: var(--semantic-mon-heat-run-mid);
+  background: var(--semantic-mon-heat-run-mid);
+}
+[data-heat="run"] [data-level="5"],
+[data-heat="run"][data-level="5"] {
+  fill: var(--semantic-mon-heat-run-mid-high);
+  background: var(--semantic-mon-heat-run-mid-high);
+}
+[data-heat="run"] [data-level="6"],
+[data-heat="run"][data-level="6"] {
+  fill: var(--semantic-mon-heat-run-high);
+  background: var(--semantic-mon-heat-run-high);
+}
+[data-heat="run"] [data-level="7"],
+[data-heat="run"][data-level="7"] {
+  fill: var(--semantic-mon-heat-run-peak);
+  background: var(--semantic-mon-heat-run-peak);
+}
+.mon-cap[data-heat="run"] .mon-cap-inner {
+  background: var(--semantic-mon-heat-run-cap);
+}
+[data-heat="cpu"] .mon-stripe-a {
+  fill: var(--semantic-mon-stripe-cpu-dark);
+}
+[data-heat="cpu"] .mon-stripe-b {
+  fill: var(--semantic-mon-stripe-cpu-light);
+}
+[data-heat="mem"] .mon-stripe-a {
+  fill: var(--semantic-mon-stripe-mem-dark);
+}
+[data-heat="mem"] .mon-stripe-b {
+  fill: var(--semantic-mon-stripe-mem-light);
+}
+[data-heat="dsk"] .mon-stripe-a {
+  fill: var(--semantic-mon-stripe-dsk-dark);
+}
+[data-heat="dsk"] .mon-stripe-b {
+  fill: var(--semantic-mon-stripe-dsk-light);
+}
+[data-heat="net"] .mon-stripe-a {
+  fill: var(--semantic-mon-stripe-net-dark);
+}
+[data-heat="net"] .mon-stripe-b {
+  fill: var(--semantic-mon-stripe-net-light);
+}
+/* ---- mobile & tablet responsive ---- */
+.mon-tabs {
+  display: none;
+}
+@media (width < 1100px) {
+  .mon-nav {
+    display: none;
+  }
+  .mon-rail {
+    display: flex;
+  }
+}
+@media (width < 768px) {
+  .mon-rail {
+    display: none;
+  }
+  .mon-nav {
+    display: none;
+  }
+  .mon-desk {
+    display: none;
+  }
+  main.mon-main,
+  .mon-main {
+    padding: var(--semantic-mon-zero);
+    display: flex;
+    flex-direction: column;
+  }
+  .mon-phone {
+    display: flex;
+    flex-direction: column;
+    flex: var(--semantic-mon-flex-grow);
+    min-height: var(--semantic-mon-zero);
+    position: relative;
+  }
+  .mon-ptop {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding: var(--semantic-mon-ptop-pad);
+  }
+  .mon-ptop-title {
+    display: block;
+    font-family: var(--semantic-mon-font-ui);
+    font-size: var(--semantic-mon-size-phone-h1);
+    font-weight: var(--semantic-mon-weight-bold);
+    line-height: var(--semantic-mon-line-tight);
+  }
+  .mon-ptop-sub {
+    display: block;
+    margin-top: var(--semantic-mon-gap-xxs);
+    color: var(--semantic-mon-muted);
+    font-family: var(--semantic-mon-font-ui);
+    font-size: var(--semantic-mon-size-body);
+  }
+  .mon-ibs {
+    display: flex;
+    gap: var(--semantic-mon-gap-md);
+  }
+  .mon-ib-btn {
+    width: var(--semantic-mon-phone-icon-btn);
+    height: var(--semantic-mon-phone-icon-btn);
+    border-radius: var(--semantic-mon-radius-control);
+    background: var(--semantic-mon-raised-bg);
+    border: var(--semantic-mon-border-none);
+    display: grid;
+    place-items: center;
+    color: var(--semantic-mon-muted);
+    padding: var(--semantic-mon-zero);
+    cursor: var(--semantic-mon-cursor-pointer);
+  }
+  .mon-ib-svg {
+    width: var(--semantic-mon-icon-chip);
+    height: var(--semantic-mon-icon-chip);
+  }
+  .mon-pscr {
+    flex: var(--semantic-mon-flex-grow);
+    padding: var(--semantic-mon-pscr-pad);
+    position: relative;
+    overflow: hidden;
+  }
+  .mon-pseg {
+    display: grid;
+    grid-template-columns: var(--semantic-mon-grid-quad-cols);
+    background: var(--semantic-mon-page-bg);
+    border: var(--semantic-mon-border-line);
+    border-radius: var(--semantic-mon-radius-control);
+    padding: var(--semantic-mon-seg-pad);
+    margin-bottom: var(--semantic-mon-gap-lg);
+    font-family: var(--semantic-mon-font-ui);
+    font-size: var(--semantic-mon-size-body);
+    font-weight: var(--semantic-mon-weight-semibold);
+  }
+  .mon-pseg button {
+    height: var(--semantic-mon-seg-btn-height);
+    text-align: var(--semantic-mon-align-center);
+    padding: var(--semantic-mon-zero);
+    border: var(--semantic-mon-border-none);
+    border-radius: var(--semantic-mon-radius-bar);
+    background: var(--semantic-mon-clear);
+    color: var(--semantic-mon-muted);
+    cursor: var(--semantic-mon-cursor-pointer);
+  }
+  .mon-pseg button.on {
+    background: var(--semantic-mon-accent);
+    color: var(--semantic-mon-accent-ink);
+    font-weight: var(--semantic-mon-weight-bold);
+  }
+  .mon-plist {
+    position: relative;
+    cursor: var(--semantic-mon-cursor-crosshair);
+    user-select: var(--semantic-mon-select-none);
+    touch-action: none;
+  }
+  .mon-pax {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    color: var(--semantic-mon-faint);
+    font-family: var(--semantic-mon-font-ui);
+    font-size: var(--semantic-mon-size-micro);
+    font-weight: var(--semantic-mon-weight-semibold);
+    padding: var(--semantic-mon-pax-pad);
+    border-bottom: var(--semantic-mon-border-line);
+  }
+  .mon-pax .mon-mkw {
+    top: var(--semantic-mon-gap-xs);
+  }
+  .mon-pln {
+    position: absolute;
+    top: var(--semantic-mon-gap-xl);
+    bottom: var(--semantic-mon-zero);
+    left: var(--semantic-mon-cursor-x);
+    width: var(--semantic-mon-zero);
+    border-left: var(--semantic-mon-border-cursor);
+    z-index: var(--semantic-mon-layer-overlay);
+    pointer-events: none;
+  }
+  .mon-pband {
+    position: absolute;
+    top: var(--semantic-mon-gap-xl);
+    bottom: var(--semantic-mon-zero);
+    left: var(--semantic-mon-span-left);
+    width: var(--semantic-mon-span-width);
+    background: var(--semantic-mon-accent-band);
+    border-left: var(--semantic-mon-border-cursor);
+    border-right: var(--semantic-mon-border-cursor);
+    z-index: var(--semantic-mon-layer-overlay);
+    pointer-events: none;
+  }
+  .mon-pr {
+    padding: var(--semantic-mon-pr-pad);
+    border-bottom: var(--semantic-mon-border-line);
+  }
+  .mon-pr.sel {
+    background: var(--semantic-mon-raised-bg);
+    box-shadow: var(--semantic-mon-shadow-phone-sel);
+  }
+  .mon-pr[data-dist="self"] {
+    opacity: var(--semantic-mon-opacity-full);
+  }
+  .mon-pr[data-dist="near-child"] {
+    opacity: var(--semantic-mon-opacity-near-child);
+  }
+  .mon-pr[data-dist="near-parent"] {
+    opacity: var(--semantic-mon-opacity-near-parent);
+  }
+  .mon-pr[data-dist="mid-child"] {
+    opacity: var(--semantic-mon-opacity-mid-child);
+  }
+  .mon-pr[data-dist="mid-parent"] {
+    opacity: var(--semantic-mon-opacity-mid-parent);
+  }
+  .mon-pr[data-dist="unrelated"] {
+    opacity: var(--semantic-mon-opacity-unrelated);
+  }
+  .mon-pt {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--semantic-mon-gap-sm);
+    white-space: var(--semantic-mon-nowrap);
+    padding-left: var(--semantic-mon-phone-indent-root);
+  }
+  .mon-pr[data-depth="first"] .mon-pt {
+    padding-left: var(--semantic-mon-phone-indent-first);
+  }
+  .mon-pr[data-depth="second"] .mon-pt {
+    padding-left: var(--semantic-mon-phone-indent-second);
+  }
+  .mon-pr[data-depth="third"] .mon-pt {
+    padding-left: var(--semantic-mon-phone-indent-third);
+  }
+  .mon-pt-name {
+    overflow: hidden;
+    text-overflow: var(--semantic-mon-ellipsis);
+    display: flex;
+    gap: var(--semantic-mon-gap-xs);
+    align-items: center;
+  }
+  .mon-pt-val {
+    color: var(--semantic-mon-muted);
+    font-weight: var(--semantic-mon-weight-medium);
+  }
+  .mon-pl {
+    position: relative;
+    height: var(--semantic-mon-phone-lane-height);
+    margin-top: var(--semantic-mon-gap-xs);
+  }
+  .mon-pl .mon-b.line {
+    top: var(--semantic-mon-gap-xxs);
+  }
+  .mon-sheet {
+    z-index: var(--semantic-mon-layer-sheet);
+    margin-top: var(--semantic-mon-auto);
+    background: var(--semantic-mon-panel-bg);
+    border-top: var(--semantic-mon-border-line);
+    border-radius: var(--semantic-mon-radius-sheet);
+    padding: var(--semantic-mon-sheet-pad);
+    box-shadow: var(--semantic-mon-shadow-sheet);
+  }
+  .mon-grip {
+    display: flex;
+    justify-content: center;
+    padding: var(--semantic-mon-grip-pad);
+  }
+  .mon-grip-bar {
+    width: var(--semantic-mon-phone-grip-width);
+    height: var(--semantic-mon-phone-grip-height);
+    border-radius: var(--semantic-mon-radius-tight);
+    background: var(--semantic-mon-line-color);
+  }
+  .mon-sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mon-sheet-title {
+    font-family: var(--semantic-mon-font-ui);
+    font-size: var(--semantic-mon-size-kpi);
+    font-weight: var(--semantic-mon-weight-bold);
+  }
+  .mon-hs {
+    display: grid;
+    grid-template-columns: var(--semantic-mon-grid-quad-cols);
+    gap: var(--semantic-mon-gap-sm);
+    margin: var(--semantic-mon-hs-margin);
+  }
+  .mon-hs-btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: var(--semantic-mon-control-height);
+    padding: var(--semantic-mon-zero);
+    border-radius: var(--semantic-mon-radius-control);
+    background: var(--semantic-mon-page-bg);
+    border: var(--semantic-mon-border-line);
+    color: var(--semantic-mon-muted);
+    cursor: var(--semantic-mon-cursor-pointer);
+  }
+  .mon-hs-svg {
+    width: var(--semantic-mon-icon-chip);
+    height: var(--semantic-mon-icon-chip);
+  }
+  .mon-hs-btn.on {
+    background: var(--semantic-mon-accent);
+    border-color: var(--semantic-mon-accent);
+    color: var(--semantic-mon-accent-ink);
+  }
+  .mon-hs-btn.on .mon-hs-svg {
+    color: var(--semantic-mon-accent-ink);
+  }
+  .mon-sheet .mon-cw {
+    height: var(--semantic-mon-phone-chart-height);
+  }
+  .mon-tiles {
+    display: grid;
+    grid-template-columns: var(--semantic-mon-grid-triple-cols);
+    gap: var(--semantic-mon-gap-sm);
+    margin-top: var(--semantic-mon-gap-sm);
+  }
+  .mon-tile {
+    background: var(--semantic-mon-raised-bg);
+    border-radius: var(--semantic-mon-radius-control);
+    padding: var(--semantic-mon-tile-pad);
+    color: var(--semantic-mon-muted);
+    font-size: var(--semantic-mon-size-small);
+  }
+  .mon-tile-val {
+    display: block;
+    color: var(--semantic-mon-text);
+    font-size: var(--semantic-mon-size-group);
+    font-weight: var(--semantic-mon-weight-bold);
+  }
+  .mon-term.mini {
+    margin-top: var(--semantic-mon-gap-md);
+  }
+  .mon-term.mini .mon-term-body {
+    font-size: var(--semantic-mon-size-phone-term);
+    line-height: var(--semantic-mon-line-phone-term);
+    padding: var(--semantic-mon-phone-term-pad);
+  }
+  .mon-tabs {
+    display: grid;
+    height: var(--semantic-mon-tabs-height);
+    border-top: var(--semantic-mon-border-line);
+    grid-template-columns: var(--semantic-mon-grid-quint-cols);
+    align-items: center;
+    text-align: var(--semantic-mon-align-center);
+    background: var(--semantic-mon-panel-bg);
+    font-family: var(--semantic-mon-font-ui);
+    font-size: var(--semantic-mon-size-small);
+    font-weight: var(--semantic-mon-weight-bold);
+    color: var(--semantic-mon-muted);
+    position: sticky;
+    bottom: var(--semantic-mon-zero);
+    z-index: var(--semantic-mon-layer-menu);
+  }
+  .mon-tab-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--semantic-mon-gap-xxs);
+    align-items: center;
+  }
+  .mon-tab-svg {
+    width: var(--semantic-mon-icon-nav);
+    height: var(--semantic-mon-icon-nav);
+    color: var(--semantic-mon-faint);
+  }
+  .mon-tab-item.on {
+    color: var(--semantic-mon-text);
+  }
+  .mon-tab-item.on .mon-tab-svg {
+    color: var(--semantic-mon-accent);
+  }
+}

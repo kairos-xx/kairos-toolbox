@@ -13,10 +13,7 @@ import pytest
 from district import cli as cli_module
 from district import settings, update
 from district.cli import Cli
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.installer import Layout, write_manifest
 from district.product import Product, state_directory
 from district.update import UpdateState
@@ -114,9 +111,7 @@ def make_cli(*, home: Path) -> Cli:
         The CLI.
 
     """
-    return Cli(
-        service=District(repository=SessionRepository(home=home)),
-    )
+    return Cli(service=District(repository=SessionRepository(home=home)))
 
 
 def test_settings_without_install(home: Path) -> None:
@@ -253,10 +248,7 @@ def test_cli_version(home: Path, term: tuple[StringIO, FakeStderr]) -> None:
         actual=make_cli(home=home).run(arguments=("--version",)),
         expected=0,
     )
-    expect(
-        actual=out.getvalue(),
-        expected=f"district {Product.version}\n",
-    )
+    expect(actual=out.getvalue(), expected=f"district {Product.version}\n")
 
 
 def test_cli_settings_prints_pure_json(

@@ -14,6 +14,13 @@ from .envelope import EnvelopeSigner, SignedEnvelope
 from .helper import HelperGrant, HelperGrantSigner
 from .identity import ExecutablePolicy, PeerIdentityProvider
 from .keys import KeyRing, KeyStatus, SigningKey
+from .link import (
+    LinkEndpoint,
+    LinkKind,
+    LinkPresentation,
+    SignedLink,
+    SignedLinkManager,
+)
 from .models import (
     CallerInfo,
     SecurityContext,
@@ -71,12 +78,7 @@ from .trust import (
     Principal,
     TrustLevel,
 )
-from .uri import (
-    SignedURIManager,
-    SignedURIRequest,
-    URIValue,
-    URIValues,
-)
+from .uri import SignedURIManager, SignedURIRequest, URIValue, URIValues
 from .validity import (
     ValidityCode,
     ValidityPolicy,
@@ -113,6 +115,9 @@ __all__: tuple[str, ...] = (
     "IdempotencyStore",
     "KeyRing",
     "KeyStatus",
+    "LinkEndpoint",
+    "LinkKind",
+    "LinkPresentation",
     "ListMarker",
     "MemorySecretStore",
     "NonceStore",
@@ -138,6 +143,8 @@ __all__: tuple[str, ...] = (
     "SecurityContext",
     "SessionClaims",
     "SignedEnvelope",
+    "SignedLink",
+    "SignedLinkManager",
     "SignedSessionManager",
     "SignedURIManager",
     "SignedURIRequest",

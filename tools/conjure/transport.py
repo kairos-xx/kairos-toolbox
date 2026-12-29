@@ -66,9 +66,7 @@ class SshTransport:
             f"Guest SSH did not become ready within "
             f"{timeout_seconds:.1f} seconds."
         )
-        raise SshTimeoutError(
-            msg,
-        )
+        raise SshTimeoutError(msg)
 
     def execute(
         self,
@@ -238,10 +236,7 @@ class SshTransport:
         return (
             ()
             if self._config.known_hosts_file is None
-            else (
-                "-o",
-                f"UserKnownHostsFile={self._config.known_hosts_file}",
-            )
+            else ("-o", f"UserKnownHostsFile={self._config.known_hosts_file}")
         )
 
     def _target(self) -> str:

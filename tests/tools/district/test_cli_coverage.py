@@ -6,10 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from district.cli import Cli
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.models import SessionEntry
 
 from .helpers import check, expect
@@ -33,9 +30,7 @@ def test_cli_public_validation(
 
     """
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     cli: Cli = Cli(service=service)
     expect(
         actual=cli.run(arguments=("--unknown-coverage-option",)),
@@ -45,10 +40,7 @@ def test_cli_public_validation(
         actual=cli.run(arguments=("--web", "--port", "invalid")),
         expected=2,
     )
-    expect(
-        actual=cli.run(arguments=("--web", "--port", "65536")),
-        expected=2,
-    )
+    expect(actual=cli.run(arguments=("--web", "--port", "65536")), expected=2)
 
 
 def test_cli_public_observation_commands(
@@ -64,9 +56,7 @@ def test_cli_public_observation_commands(
 
     """
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     cli: Cli = Cli(service=service)
     invocations: tuple[tuple[tuple[str, ...], tuple[int, ...]], ...] = (
         (("--help",), (0,)),
@@ -88,9 +78,8 @@ def test_cli_public_observation_commands(
         (("--lifecycle-finish",), (2,)),
         (("--agent-state",), (2,)),
         (("--list",), (0,)),
+        (("-list",), (0,)),
         (("--list", "devin"), (0,)),
-        (("--agent",), (0, 1, 127)),
-        (("--ensure",), (0, 1, 127)),
         (("--status",), (0,)),
         (("--id",), (1,)),
         (("--exec",), (2, 127)),
@@ -101,6 +90,15 @@ def test_cli_public_observation_commands(
             condition=result in expected_values,
             reason=f"unexpected result for {arguments}: {result}",
         )
+
+
+def test_list_cell_is_single_line_and_bounded() -> None:
+    """Volatile commands cannot expand the session table indefinitely."""
+    value: str = Cli.list_cell(
+        value="uv run first.py\nuv run second.py with many arguments",
+        maximum=24,
+    )
+    expect(actual=value, expected="uv run first.py uv run…")
 
 
 def test_cli_send_dispatch(
@@ -116,9 +114,7 @@ def test_cli_send_dispatch(
 
     """
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     entry: SessionEntry = SessionEntry(
         id="abc123",
         command="shell",
@@ -135,12 +131,7 @@ def test_cli_send_dispatch(
         """
         return (entry,)
 
-    def _send(
-        *,
-        session_id: str,
-        text: str,
-        keys: tuple[str, ...],
-    ) -> None:
+    def _send(*, session_id: str, text: str, keys: tuple[str, ...]) -> None:
         """Record send calls or raise deterministic failures.
 
         Args:
@@ -160,11 +151,7 @@ def test_cli_send_dispatch(
             raise ValueError(msg)
         sent.append((session_id, text, keys))
 
-    monkeypatch.setattr(
-        target=service,
-        name="list_entries",
-        value=_entries,
-    )
+    monkeypatch.setattr(target=service, name="list_entries", value=_entries)
     monkeypatch.setattr(target=service, name="send", value=_send)
     cli: Cli = Cli(service=service)
     expect(
@@ -211,9 +198,7 @@ def test_cli_kill_all(
 
     """
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     live: list[SessionEntry] = []
     killed: list[str] = []
 
@@ -240,11 +225,7 @@ def test_cli_kill_all(
             raise KeyError(session_id)
         killed.append(session_id)
 
-    monkeypatch.setattr(
-        target=service,
-        name="list_entries",
-        value=_entries,
-    )
+    monkeypatch.setattr(target=service, name="list_entries", value=_entries)
     monkeypatch.setattr(target=service, name="kill", value=_kill)
     cli: Cli = Cli(service=service)
     expect(actual=cli.run(arguments=("--kill-all",)), expected=0)
@@ -277,9 +258,7 @@ def test_cli_integration_and_explain_commands(
 
     """
     monkeypatch.setenv(name="HOME", value=str(object=tmp_path))
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     cli: Cli = Cli(service=service)
     invocations: tuple[tuple[tuple[str, ...], tuple[int, ...]], ...] = (
         (("test", "integration"), (2,)),

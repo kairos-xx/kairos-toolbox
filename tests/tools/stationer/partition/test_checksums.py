@@ -34,10 +34,7 @@ def test_write_and_parse_round_trip(tmp_path: Path) -> None:
     entries: Mapping[str, str] = parse_sums(
         text=manifest.read_text(encoding="ascii"),
     )
-    expect(
-        actual=entries["a.bin"],
-        expected=sha256(data=b"alpha").hexdigest(),
-    )
+    expect(actual=entries["a.bin"], expected=sha256(data=b"alpha").hexdigest())
     check(
         condition=manifest.name == "SHA256SUMS.txt",
         reason="Manifest name drifted.",

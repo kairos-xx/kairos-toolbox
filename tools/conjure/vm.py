@@ -7,10 +7,7 @@ from subprocess import TimeoutExpired
 from typing import TYPE_CHECKING, Self
 
 from tools.conjure.config import GuestConfig, QemuConfig, SshConfig
-from tools.conjure.network import (
-    LoopbackPortAllocator,
-    QemuNetworkArguments,
-)
+from tools.conjure.network import LoopbackPortAllocator, QemuNetworkArguments
 from tools.conjure.process import QemuProcess
 from tools.conjure.qemu_snapshot import QemuSnapshotManager
 from tools.conjure.transport import SshTransport

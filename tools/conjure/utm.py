@@ -717,10 +717,7 @@ class UtmQemuExtractor:
             return None
         cpus: str = (
             cls._field(value=value, name="cpus")
-            or value.split(
-                sep=",",
-                maxsplit=1,
-            )[0]
+            or value.split(sep=",", maxsplit=1)[0]
         )
         return int(cpus) if cpus.isdigit() else None
 

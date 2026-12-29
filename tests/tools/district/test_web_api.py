@@ -4,13 +4,10 @@
 from __future__ import annotations
 
 from asyncio import run
-from typing import TYPE_CHECKING, Final, Protocol, cast, final
+from typing import TYPE_CHECKING, Final, cast, final
 
 import pytest
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.district_commands import DistrictCommands
 from district.pairing import PairingAuth
 from district.web import WebDashboard
@@ -18,46 +15,12 @@ from district.web_api import ApiRoutes
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from .helpers import check, expect, section
+from .helpers import Response, check, expect, section
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
 
     from district.uri_registry import UriRegistry
-
-
-class Response(Protocol):
-    """Describe the response surface consumed by these tests."""
-
-    @property
-    def status_code(self) -> int:
-        """Return the HTTP status code.
-
-        Returns:
-            Numeric HTTP status code.
-
-        """
-        ...
-
-    @property
-    def headers(self) -> Mapping[str, str]:
-        """Return response headers.
-
-        Returns:
-            Response headers keyed by header name.
-
-        """
-        ...
-
-    def json(self) -> dict[str, object]:
-        """Return the decoded JSON object.
-
-        Returns:
-            Decoded JSON mapping.
-
-        """
-        ...
 
 
 @final
@@ -233,10 +196,7 @@ def test_a_malformed_body_is_a_400(tmp_path: Path) -> None:
         {"values": {}, "confirmed": "yes"},
     )
     for body in bodies:
-        answer: Response = client.post(
-            url="/api/commands/storage",
-            json=body,
-        )
+        answer: Response = client.post(url="/api/commands/storage", json=body)
         expect(actual=answer.status_code, expected=Constants.bad_request)
 
 
@@ -252,11 +212,7 @@ def test_a_uri_can_be_issued_listed_revoked_and_then_refused(
     client: TestClient = _client(home=tmp_path)
     created: Response = client.post(
         url="/api/uris",
-        json={
-            "command": "health",
-            "values": {},
-            "ttlSeconds": Constants.ttl,
-        },
+        json={"command": "health", "values": {}, "ttlSeconds": Constants.ttl},
     )
     expect(actual=created.status_code, expected=Constants.ok)
     issued: dict[str, object] = created.json()
@@ -272,6 +228,11 @@ def test_a_uri_can_be_issued_listed_revoked_and_then_refused(
         actual=[section(value=item)["id"] for item in listed],
         expected=[issued["id"]],
     )
+    qr: Response = client.get(url=f"/api/uris/{issued['id']}/qr")
+    expect(actual=qr.status_code, expected=Constants.ok)
+    expect(actual=qr.json()["uri"], expected=issued["uri"])
+    matrix: list[object] = cast(typ="list[object]", val=qr.json()["modules"])
+    expect(actual=len(matrix), expected=qr.json()["size"])
     revoked: Response = client.post(url=f"/api/uris/{issued['id']}/revoke")
     expect(actual=revoked.status_code, expected=Constants.ok)
     expect(actual=revoked.json()["state"], expected="revoked")
@@ -322,7 +283,12 @@ def test_every_new_endpoint_requires_a_paired_device(tmp_path: Path) -> None:
     dashboard: WebDashboard = _dashboard(home=tmp_path)
     dashboard.auth = PairingAuth(key=Constants.key)
     client: TestClient = TestClient(app=dashboard.application())
-    gets: tuple[str, ...] = ("/api/host", "/api/commands", "/api/uris")
+    gets: tuple[str, ...] = (
+        "/api/host",
+        "/api/commands",
+        "/api/uris",
+        "/api/uris/unknown/qr",
+    )
     posts: tuple[str, ...] = (
         "/api/commands/storage",
         "/api/commands/kill-all",
@@ -364,9 +330,7 @@ def test_the_console_still_works_when_uri_support_is_not_installed(
         tmp_path: Scratch home directory.
 
     """
-    service: District = District(
-        repository=SessionRepository(home=tmp_path),
-    )
+    service: District = District(repository=SessionRepository(home=tmp_path))
     routes: ApiRoutes = ApiRoutes(
         commands=DistrictCommands(service=service, home=tmp_path),
         uri_factory=_without_bowman,

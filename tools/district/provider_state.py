@@ -7,11 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
-from .events import (
-    DistrictEvent,
-    EventDetails,
-    EventTypes,
-)
+from .events import DistrictEvent, EventDetails, EventTypes
 from .recorder import EventRecorder
 from .storage import DistrictDatabase
 

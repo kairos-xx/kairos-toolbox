@@ -78,3 +78,13 @@ class SessionEntry:
     process_started_token: str = ""
     current_command_id: str = ""
     agent_state: str = "IDLE"
+
+    @property
+    def address(self) -> str:
+        """Return the canonical address shown in QR codes and session lists.
+
+        Returns:
+            Stable public District identifier without a backend prefix.
+
+        """
+        return self.id

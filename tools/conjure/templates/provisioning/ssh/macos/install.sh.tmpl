@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+user=@@USER@@
+key=@@KEY@@
+if [ -z "$user" ] || ! id "$user" >/dev/null 2>&1; then
+  user=$(id -un)
+fi
+home=$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')
+test -n "$home"
+@@PREFIX@@install -d -m 700 -o "$user" -g staff "$home/.ssh"
+@@PREFIX@@touch "$home/.ssh/authorized_keys"
+@@PREFIX@@grep -qxF "$key" "$home/.ssh/authorized_keys" || printf '%s\n' "$key" | @@PREFIX@@tee -a "$home/.ssh/authorized_keys" >/dev/null
+@@PREFIX@@chown "$user:staff" "$home/.ssh/authorized_keys"
+@@PREFIX@@chmod 600 "$home/.ssh/authorized_keys"
+@@PREFIX@@systemsetup -setremotelogin on >/dev/null
+echo 'CONJURE_SSH_READY'

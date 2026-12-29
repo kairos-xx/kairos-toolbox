@@ -30,11 +30,7 @@ def checksum_directory(*, directory: Path, name: str = "SHA256SUMS") -> Path:
             if path.is_file() and path != output
         ),
     )
-    return write_sums(
-        directory=directory,
-        names=files,
-        output_name=name,
-    )
+    return write_sums(directory=directory, names=files, output_name=name)
 
 
 def main(*, arguments: tuple[str, ...] | None = None) -> int:

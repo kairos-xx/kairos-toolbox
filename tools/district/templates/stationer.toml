@@ -27,8 +27,17 @@ pyinstaller_args = [
     "--collect-data", "district",
 ]
 pip_args = []
-# District imports bowman; install the sibling project before District itself.
-local_dependencies = ["../bowman"]
+# District imports bowman, local_access and qrpen; install the sibling projects before
+# District itself.
+local_dependencies = [
+  "../mcp_shipyard",
+  "../hook_shipyard",
+  "../bowman",
+  "../charter",
+  "../local_access",
+  "../maire",
+  "../qrpen",
+]
 
 [pyz]
 # Asset prefix the updater looks for: <name>-<version>-<platform>.pyz

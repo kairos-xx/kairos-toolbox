@@ -166,11 +166,7 @@ def test_request_returns_the_response_body(
         _ = name
         return _Urllib(body=b"ok", seen=seen)
 
-    monkeypatch.setattr(
-        target=http,
-        name="import_module",
-        value=fake_import,
-    )
+    monkeypatch.setattr(target=http, name="import_module", value=fake_import)
     expect(
         actual=http_request(url="https://example.com/x", timeout=1),
         expected=b"ok",

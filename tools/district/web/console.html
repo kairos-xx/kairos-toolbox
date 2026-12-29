@@ -15,36 +15,31 @@
       content="black-translucent"
     />
     <title>District Console</title>
+    <link
+      rel="preload"
+      href="/assets/fonts/manrope-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/assets/css/console.css" />
     <script type="module" src="/assets/js/console.js"></script>
   </head>
   <body>
     <div class="console" id="console">
       <header class="bar">
-        <a class="back" href="/" aria-label="Back to the dashboard">‹</a>
-        <div
-          class="tabs"
-          id="tabs"
-          role="tablist"
-          aria-label="Open shells"
-        ></div>
-        <button
-          class="add"
-          id="add"
-          type="button"
-          aria-label="Open another shell"
-        >
-          +
-        </button>
-        <button
-          class="zoom"
-          id="zoom"
-          type="button"
-          aria-pressed="true"
-          aria-label="Fit the whole line to the screen"
-        >
-          Fit
-        </button>
+        <a class="back" href="/">District</a>
+        <div class="session-heading">
+          <strong class="active-label" id="active-label">Shell</strong>
+          <span class="active-context" id="active-context">Choose a shell</span>
+        </div>
         <span class="link" id="link" role="status">
           <span class="link-dot" aria-hidden="true"></span>
           <span id="link-label">Connecting</span>
@@ -63,7 +58,67 @@
           No shell open. Tap + to choose one.
         </p>
       </main>
-      <footer class="dock">
+      <nav class="session-strip" aria-label="Open shells">
+        <div
+          class="kill-confirm"
+          id="kill-confirm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="kill-message"
+          hidden
+        >
+          <span id="kill-message"></span>
+          <button
+            aria-label="Yes, kill shell"
+            class="kill-yes"
+            id="kill-yes"
+            type="button"
+          >
+            Y
+          </button>
+          <button
+            aria-label="No, keep shell"
+            class="kill-no"
+            id="kill-no"
+            type="button"
+          >
+            N
+          </button>
+        </div>
+        <a class="strip-back" href="/" aria-label="Back to shells">‹</a>
+        <div
+          class="tabs"
+          id="tabs"
+          role="tablist"
+          aria-label="Open shells"
+        ></div>
+        <a
+          class="uri-shortcut"
+          id="console-uri"
+          href="/#/shares"
+          aria-label="Create or open an Arrow"
+          title="Share this shell"
+          ><span aria-hidden="true">➶</span></a
+        >
+        <button
+          class="add"
+          id="add"
+          type="button"
+          aria-label="Open or create a shell"
+        >
+          +
+        </button>
+        <button
+          class="keys-toggle"
+          id="keys-toggle"
+          type="button"
+          aria-controls="keypad"
+          aria-expanded="false"
+        >
+          Keys
+        </button>
+      </nav>
+      <footer class="dock" id="dock">
         <div class="keys" id="keys" role="group" aria-label="Special keys">
           <button type="button" data-key="Escape">Esc</button>
           <button type="button" data-key="Tab">Tab</button>
@@ -91,7 +146,36 @@
             ⌫
           </button>
         </div>
+        <div
+          class="keypad"
+          id="keypad"
+          role="group"
+          aria-label="More terminal keys"
+          hidden
+        >
+          <button type="button" data-key="C-a">^A</button>
+          <button type="button" data-key="C-e">^E</button>
+          <button type="button" data-key="C-l">^L</button>
+          <button type="button" data-key="C-z">^Z</button>
+          <button type="button" data-key="Home">Home</button>
+          <button type="button" data-key="End">End</button>
+          <button type="button" data-key="PageUp">PgUp</button>
+          <button type="button" data-key="PageDown">PgDn</button>
+          <button type="button" data-key="DC">Del</button>
+          <button type="button" data-key="IC">Ins</button>
+          <button type="button" data-key="BTab">⇤</button>
+          <button
+            class="zoom"
+            id="zoom"
+            type="button"
+            aria-pressed="true"
+            aria-label="Fit the whole line to the screen"
+          >
+            Fit
+          </button>
+        </div>
         <form class="line" id="line">
+          <span class="prompt" aria-hidden="true">$</span>
           <input
             id="text"
             type="text"
@@ -100,7 +184,7 @@
             autocorrect="off"
             spellcheck="false"
             enterkeyhint="send"
-            placeholder="Type, then Send"
+            placeholder="Type a command"
             aria-label="Text to send to the shell"
           />
           <button type="submit" class="send">Send</button>
@@ -108,11 +192,20 @@
         <p class="notice" id="notice" role="status" aria-live="polite"></p>
       </footer>
       <dialog class="picker" id="picker" aria-labelledby="picker-title">
-        <h2 id="picker-title">Open a shell</h2>
+        <div class="picker-head">
+          <div>
+            <h2 id="picker-title">Shells</h2>
+            <p>Create one or switch between active shells.</p>
+          </div>
+          <a class="picker-create" href="/?create=shell">New shell</a>
+        </div>
         <ul class="picker-list" id="picker-list"></ul>
-        <button type="button" class="picker-close" id="picker-close">
-          Close
-        </button>
+        <div class="picker-actions">
+          <a class="picker-uris" href="/#/shares">Manage shares</a>
+          <button type="button" class="picker-close" id="picker-close">
+            Close
+          </button>
+        </div>
       </dialog>
     </div>
   </body>

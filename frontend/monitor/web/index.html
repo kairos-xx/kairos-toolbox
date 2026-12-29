@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <title>District Monitor</title>
+    <link rel="icon" href="data:," />
+    <link
+      rel="preload"
+      href="fonts/manrope-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="fonts/jetbrains-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/monitor.css" />
+    <script type="module" src="js/monitor.js"></script>
+  </head>
+  <body class="mon-body">
+    <div class="mon" id="mon-root">
+      <nav class="mon-nav ui" id="mon-nav" aria-label="Sections"></nav>
+      <nav class="mon-rail" id="mon-rail" aria-label="Sections (compact)"></nav>
+      <main class="mon-main">
+        <div class="mon-desk" id="mon-desk">
+          <header class="mon-title">
+            <h1>Activity</h1>
+            <span class="mon-bd"
+              ><i class="mon-bd-lbl">Processes</i
+              ><b class="mon-bd-val" id="mon-count-procs">14</b></span
+            >
+            <span class="mon-bd"
+              ><i class="mon-bd-lbl">Shells</i
+              ><b class="mon-bd-val" id="mon-count-shells">3</b></span
+            >
+            <span class="mon-bd"
+              ><i class="mon-bd-lbl">Running</i
+              ><b class="mon-bd-val" id="mon-count-run">6</b></span
+            >
+            <div
+              class="mon-seg"
+              role="group"
+              aria-label="State filter"
+              id="mon-state"
+            >
+              <button type="button" class="on" data-state="all">All</button>
+              <button type="button" data-state="run">Running</button>
+              <button type="button" data-state="exit">Exited</button>
+            </div>
+            <span class="mon-live ui"
+              ><i class="mon-live-dot"></i>Live · sampling 2s</span
+            >
+          </header>
+          <div class="mon-tools ui">
+            <div class="mon-seg mon-menu-wrap">
+              <button type="button" class="mon-dd-btn" id="mon-shell-filter">
+                All shells ▾
+              </button>
+              <div class="mon-menu" id="mon-shell-menu" hidden></div>
+            </div>
+            <input
+              class="mon-search"
+              id="mon-search"
+              type="search"
+              placeholder="Search shells, processes, ports…"
+              aria-label="Search processes"
+            />
+            <div
+              class="mon-seg"
+              role="group"
+              aria-label="Time range"
+              id="mon-range"
+            >
+              <button type="button" data-range="live">Live</button>
+              <button type="button" data-range="15m">15m</button>
+              <button type="button" class="on" data-range="1h">1h</button>
+              <button type="button" data-range="24h">24h</button>
+              <button type="button" data-range="7d">7d</button>
+            </div>
+            <div
+              class="mon-seg mon-zoom-seg"
+              role="group"
+              aria-label="Timeline zoom"
+              id="mon-zoom"
+            >
+              <button
+                type="button"
+                data-zoom="out"
+                aria-label="Zoom out timeline"
+                title="Zoom out"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                id="mon-zoom-label"
+                data-zoom="reset"
+                aria-label="Reset timeline zoom"
+                title="Reset zoom"
+              >
+                1×
+              </button>
+              <button
+                type="button"
+                data-zoom="in"
+                aria-label="Zoom in timeline"
+                title="Zoom in"
+              >
+                +
+              </button>
+            </div>
+            <div
+              class="mon-seg"
+              role="group"
+              aria-label="Detail view"
+              id="mon-view"
+            >
+              <button type="button" class="on" data-view="panels">
+                Panels
+              </button>
+              <button type="button" data-view="overlay">Overlay</button>
+            </div>
+          </div>
+          <section
+            class="mon-card"
+            id="mon-card"
+            aria-label="Process tree and activity"
+          >
+            <div class="mon-gt" id="mon-gt">
+              <div class="mon-treebg"></div>
+              <svg
+                class="mon-gov"
+                id="mon-gov"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              ></svg>
+              <div
+                class="mon-rows"
+                id="mon-rows"
+                role="treegrid"
+                aria-label="Process tree"
+              ></div>
+              <div class="mon-gtov" id="mon-gtov"></div>
+            </div>
+          </section>
+          <section
+            class="mon-detail"
+            id="mon-detail"
+            aria-label="Selected process"
+          ></section>
+          <section class="mon-term" aria-label="Shell input and output">
+            <div class="mon-term-head ui">
+              <b class="mon-term-title">Shell I/O</b>
+              <span class="mon-bd"
+                ><i class="mon-bd-lbl">Shell</i
+                ><b class="mon-bd-val" id="mon-term-shell"
+                  >district-2a6187</b
+                ></span
+              >
+              <span class="mon-bd"
+                ><i class="mon-bd-lbl" id="mon-term-at-lbl">At</i
+                ><b class="mon-bd-val" id="mon-term-at">16:21:48</b></span
+              >
+              <span class="mon-bd"
+                ><i class="mon-bd-lbl" id="mon-term-line-lbl">Line</i
+                ><b class="mon-bd-val" id="mon-term-line">7 / 11</b></span
+              >
+              <div class="mon-term-tabs" role="tablist" id="mon-term-tabs">
+                <button type="button" class="on" role="tab" data-tab="io">
+                  I/O
+                </button>
+                <button type="button" role="tab" data-tab="files">Files</button>
+                <button type="button" role="tab" data-tab="conn">
+                  Connections
+                </button>
+                <button type="button" role="tab" data-tab="env">
+                  Environment
+                </button>
+              </div>
+            </div>
+            <div class="mon-term-body" id="mon-term-body"></div>
+          </section>
+          <footer
+            class="mon-host"
+            id="mon-host"
+            aria-label="Host usage"
+          ></footer>
+        </div>
+        <div class="mon-phone" id="mon-phone" aria-label="Activity mobile view">
+          <div class="mon-ptop">
+            <div>
+              <b class="mon-ptop-title">Activity</b>
+              <small class="mon-ptop-sub" id="mon-phone-sub"
+                >3 shells · 14 processes</small
+              >
+            </div>
+            <div class="mon-ibs">
+              <button
+                type="button"
+                class="mon-ib-btn"
+                id="mon-phone-search-btn"
+                aria-label="Search processes"
+              >
+                <svg
+                  class="mon-ib-svg"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="7" cy="7" r="4.5" />
+                  <path d="M10.5 10.5L14 14" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="mon-ib-btn"
+                id="mon-phone-filter-btn"
+                aria-label="Filter processes"
+              >
+                <svg
+                  class="mon-ib-svg"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                >
+                  <path d="M2 3h12l-4.5 5.5V13l-3-1.5V8.5Z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="mon-pscr">
+            <div
+              class="mon-pseg"
+              id="mon-phone-range"
+              role="group"
+              aria-label="Time range (mobile)"
+            >
+              <button type="button" data-range="15m">15m</button>
+              <button type="button" class="on" data-range="1h">1h</button>
+              <button type="button" data-range="24h">24h</button>
+              <button type="button" data-range="7d">7d</button>
+            </div>
+            <div class="mon-plist" id="mon-phone-list"></div>
+          </div>
+          <div class="mon-sheet" id="mon-phone-sheet"></div>
+        </div>
+      </main>
+    </div>
+    <nav class="mon-tabs ui" id="mon-tabs" aria-label="Sections (mobile)"></nav>
+  </body>
+</html>

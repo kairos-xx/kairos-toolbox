@@ -8,18 +8,17 @@ from io import StringIO
 from ipaddress import IPv4Network
 from os import terminal_size
 from re import Match, search
-from typing import TYPE_CHECKING, Final, Protocol, final
+from typing import TYPE_CHECKING, Final, cast, final
 from urllib.parse import SplitResult, urlsplit
 
 import pytest
 from district import cli as cli_module
 from district import web as web_module
 from district.cli import Cli
-from district.core import (
-    District,
-    SessionRepository,
-)
+from district.core import District, SessionRepository
 from district.exposure import PublicEndpoint
+from district.lan_access import vouched
+from district.models import SessionEntry
 from district.pairing import (
     LanAddress,
     LanNetwork,
@@ -28,15 +27,16 @@ from district.pairing import (
     PairingKind,
     PairingUnavailableError,
 )
-from district.web import WebDashboard
+from district.web import WebDashboard, WebPairing
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from .helpers import check, expect, present
+from .helpers import Response, check, expect, present
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
+
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
 
 @final
@@ -75,40 +75,6 @@ class Constants:
     forbidden: Final[int] = 403
     policy: Final[int] = 1008
     port: Final[int] = 9000
-
-
-class Reply(Protocol):
-    """The parts of an HTTP response the tests read."""
-
-    @property
-    def status_code(self) -> int:
-        """Return the HTTP status.
-
-        Returns:
-            The status code.
-
-        """
-        ...
-
-    @property
-    def text(self) -> str:
-        """Return the body as text.
-
-        Returns:
-            The body.
-
-        """
-        ...
-
-    @property
-    def headers(self) -> Mapping[str, str]:
-        """Return the response headers.
-
-        Returns:
-            Header names (lower case) mapped to values.
-
-        """
-        ...
 
 
 @final
@@ -193,22 +159,67 @@ def _dashboard(*, home: Path, clock: Clock | None = None) -> WebDashboard:
     return dashboard
 
 
-def _client(*, dashboard: WebDashboard, peer: str) -> TestClient:
+class _AtListener:
+    """ASGI wrapper that reports the server address like a real server."""
+
+    def __init__(self, *, app: ASGIApp, address: str) -> None:
+        """Wrap an application.
+
+        Args:
+            app: Application receiving the adjusted scope.
+            address: Address of the socket the request arrived on.
+
+        """
+        self.application: ASGIApp = app
+        self.address: str = address
+
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        """Set the server address and delegate.
+
+        Args:
+            scope: ASGI scope.
+            receive: ASGI receive callable.
+            send: ASGI send callable.
+
+        """
+        if scope["type"] == "http":
+            scope["server"] = (self.address, Constants.port)
+        await self.application(scope, receive, send)
+
+
+def _client(
+    *,
+    dashboard: WebDashboard,
+    peer: str,
+    listener: str | None = None,
+) -> TestClient:
     """Create a client whose connections come from ``peer``.
+
+    After ``run`` the dashboard expects LAN requests to arrive on its LAN
+    listener, so the app is then served the way ``run`` serves it.
 
     Args:
         dashboard: Dashboard to talk to.
         peer: Source address the server will see.
+        listener: Local address the connection arrives on; the LAN address
+            when the dashboard is serving the LAN, loopback otherwise.
 
     Returns:
         A client that does not follow redirects.
 
     """
-    return TestClient(
-        app=dashboard.application(),
-        client=(peer, 50000),
-        follow_redirects=False,
-    )
+    app: ASGIApp = dashboard.application()
+    if dashboard.lan_policy is not None:
+        app = _AtListener(
+            app=vouched(app=app, address=_home_addresses()[0]),
+            address=listener or Constants.lan_ip,
+        )
+    return TestClient(app=app, client=(peer, 50000), follow_redirects=False)
 
 
 def _link(*, dashboard: WebDashboard, kind: PairingKind) -> str:
@@ -224,23 +235,6 @@ def _link(*, dashboard: WebDashboard, kind: PairingKind) -> str:
     """
     token: str = present(value=dashboard.auth).mint(kind=kind)
     return f"/pair?t={token}"
-
-
-def _token_of(*, location: str) -> str:
-    """Extract the ``t`` token from a link.
-
-    Args:
-        location: A URL or path carrying ``t=<token>``.
-
-    Returns:
-        The token.
-
-    """
-    found: Match[str] | None = search(
-        pattern=r"[?&]t=([^&\s]+)",
-        string=location,
-    )
-    return present(value=found).group(1)
 
 
 def _path_of(*, url: str) -> str:
@@ -268,10 +262,10 @@ def test_an_unpaired_device_gets_nothing_but_a_pairing_hint(
     """
     dashboard: WebDashboard = _dashboard(home=tmp_path)
     with _client(dashboard=dashboard, peer=Constants.phone) as client:
-        index: Reply = client.get(url="/")
+        index: Response = client.get(url="/")
         expect(actual=index.status_code, expected=Constants.unauthorized)
         check(condition="district --web --qr" in index.text, reason=index.text)
-        posted: Reply = client.post(url=Constants.probe)
+        posted: Response = client.post(url=Constants.probe)
         expect(actual=posted.status_code, expected=Constants.unauthorized)
         expect(actual=client.get(url="/health").status_code, expected=200)
         expect(
@@ -297,7 +291,7 @@ def test_a_local_link_signs_in_the_host_browser(tmp_path: Path) -> None:
     dashboard: WebDashboard = _dashboard(home=tmp_path)
     link: str = _link(dashboard=dashboard, kind=PairingKind.local)
     with _client(dashboard=dashboard, peer="127.0.0.1") as client:
-        paired: Reply = client.get(url=link)
+        paired: Response = client.get(url=link)
         expect(actual=paired.status_code, expected=Constants.redirect)
         expect(actual=paired.headers["location"], expected="/")
         cookie: str = paired.headers["set-cookie"]
@@ -315,9 +309,9 @@ def test_a_local_link_signs_in_the_host_browser(tmp_path: Path) -> None:
             actual=client.post(url=Constants.probe).status_code,
             expected=404,
         )
-        reused: Reply = client.get(url=link)
-        expect(actual=reused.status_code, expected=Constants.refused)
-        check(condition="cannot be used" in reused.text, reason=reused.text)
+        reused: Response = client.get(url=link)
+        expect(actual=reused.status_code, expected=Constants.redirect)
+        expect(actual=reused.headers["location"], expected="/")
 
 
 def test_the_cookie_is_secure_behind_an_https_charter(tmp_path: Path) -> None:
@@ -330,7 +324,7 @@ def test_the_cookie_is_secure_behind_an_https_charter(tmp_path: Path) -> None:
     dashboard: WebDashboard = _dashboard(home=tmp_path)
     link: str = _link(dashboard=dashboard, kind=PairingKind.local)
     with _client(dashboard=dashboard, peer="127.0.0.1") as client:
-        paired: Reply = client.get(
+        paired: Response = client.get(
             url=link,
             headers={"x-forwarded-proto": "https"},
         )
@@ -354,16 +348,20 @@ def test_a_lan_link_works_only_from_the_same_network(
     _on_home_network(monkeypatch=monkeypatch)
     dashboard: WebDashboard = _dashboard(home=tmp_path)
     link: str = _link(dashboard=dashboard, kind=PairingKind.lan)
-    for peer in ("127.0.0.1", Constants.stranger, "192.168.2.5", "testclient"):
+    with _client(dashboard=dashboard, peer="127.0.0.1") as host:
+        opened: Response = host.get(url=link)
+        expect(actual=opened.status_code, expected=Constants.redirect)
+        expect(actual=opened.headers["location"], expected="/")
+    for peer in (Constants.stranger, "192.168.2.5", "testclient"):
         with _client(dashboard=dashboard, peer=peer) as client:
-            refused: Reply = client.get(url=link)
+            refused: Response = client.get(url=link)
             expect(actual=refused.status_code, expected=Constants.refused)
             check(
                 condition="set-cookie" not in refused.headers,
                 reason=f"{peer} must not receive a session",
             )
     with _client(dashboard=dashboard, peer=Constants.phone) as phone:
-        paired: Reply = phone.get(url=link)
+        paired: Response = phone.get(url=link)
         expect(actual=paired.status_code, expected=Constants.redirect)
         expect(actual=paired.headers["location"], expected="/")
         expect(actual=phone.get(url="/").status_code, expected=200)
@@ -390,11 +388,11 @@ def test_a_local_link_is_refused_from_the_network(
         )
 
 
-def test_a_lan_device_is_handed_on_to_the_public_origin(
+def test_a_lan_device_stays_on_the_local_address(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """With a charter, proving proximity moves the phone to the public URL.
+    """Even with a charter, a phone that proves it is nearby stays local.
 
     Args:
         monkeypatch: Pytest monkeypatch fixture.
@@ -406,30 +404,14 @@ def test_a_lan_device_is_handed_on_to_the_public_origin(
     dashboard.public_url = Constants.public
     link: str = _link(dashboard=dashboard, kind=PairingKind.lan)
     with _client(dashboard=dashboard, peer=Constants.phone) as phone:
-        moved: Reply = phone.get(url=link)
-        expect(actual=moved.status_code, expected=Constants.redirect)
-        location: str = moved.headers["location"]
+        paired: Response = phone.get(url=link)
+        expect(actual=paired.status_code, expected=Constants.redirect)
+        expect(actual=paired.headers["location"], expected="/")
         check(
-            condition=location.startswith(f"{Constants.public}/pair?t="),
-            reason=location,
+            condition=PairingConstants.cookie in paired.headers["set-cookie"],
+            reason="the local address signs the phone in itself",
         )
-        check(
-            condition="set-cookie" not in moved.headers,
-            reason="the LAN origin keeps no session after handing on",
-        )
-        handoff: str = _token_of(location=location)
-    # The charter agent forwards the phone's request from the loopback side.
-    with _client(dashboard=dashboard, peer="127.0.0.1") as charter:
-        arrived: Reply = charter.get(url=f"/pair?t={handoff}")
-        expect(actual=arrived.status_code, expected=Constants.redirect)
-        expect(actual=arrived.headers["location"], expected="/")
-        check(
-            condition=PairingConstants.cookie in arrived.headers["set-cookie"],
-            reason="the public origin signs the phone in",
-        )
-        expect(actual=charter.get(url="/").status_code, expected=200)
-        replay: Reply = charter.get(url=f"/pair?t={handoff}")
-        expect(actual=replay.status_code, expected=Constants.refused)
+        expect(actual=phone.get(url="/").status_code, expected=200)
 
 
 def test_tampered_and_expired_sessions_are_rejected(tmp_path: Path) -> None:
@@ -443,13 +425,9 @@ def test_tampered_and_expired_sessions_are_rejected(tmp_path: Path) -> None:
     dashboard: WebDashboard = _dashboard(home=tmp_path, clock=clock)
     link: str = _link(dashboard=dashboard, kind=PairingKind.local)
     with _client(dashboard=dashboard, peer="127.0.0.1") as client:
-        paired: Reply = client.get(url=link)
+        paired: Response = client.get(url=link)
         name, _, session = (
-            paired.headers["set-cookie"]
-            .split(sep=";")[0]
-            .partition(
-                "=",
-            )
+            paired.headers["set-cookie"].split(sep=";")[0].partition("=")
         )
         client.cookies.clear()
         client.cookies.set(name=name, value=session + "x")
@@ -480,12 +458,12 @@ def test_cross_site_requests_are_refused_even_with_a_session(
     link: str = _link(dashboard=dashboard, kind=PairingKind.local)
     with _client(dashboard=dashboard, peer="127.0.0.1") as client:
         _ = client.get(url=link)
-        foreign: Reply = client.post(
+        foreign: Response = client.post(
             url=Constants.probe,
             headers={"origin": Constants.evil},
         )
         expect(actual=foreign.status_code, expected=Constants.forbidden)
-        own: Reply = client.post(
+        own: Response = client.post(
             url=Constants.probe,
             headers={"origin": "http://testserver"},
         )
@@ -536,13 +514,15 @@ def test_without_pairing_the_dashboard_stays_open(tmp_path: Path) -> None:
             actual=client.post(url=Constants.probe).status_code,
             expected=404,
         )
-        bounced: Reply = client.get(url="/pair?t=anything")
+        bounced: Response = client.get(url="/pair?t=anything")
         expect(actual=bounced.status_code, expected=Constants.redirect)
         expect(actual=bounced.headers["location"], expected="/")
 
 
-def test_a_pair_link_without_a_valid_token_is_refused(tmp_path: Path) -> None:
-    """``/pair`` with nothing to redeem explains itself.
+def test_a_local_pair_link_does_not_show_a_pairing_error(
+    tmp_path: Path,
+) -> None:
+    """The host browser opens even when its one-time token was repeated.
 
     Args:
         tmp_path: Pytest temporary directory used as the home.
@@ -550,14 +530,79 @@ def test_a_pair_link_without_a_valid_token_is_refused(tmp_path: Path) -> None:
     """
     dashboard: WebDashboard = _dashboard(home=tmp_path)
     with _client(dashboard=dashboard, peer="127.0.0.1") as client:
+        for link in ("/pair", "/pair?t=garbage"):
+            opened: Response = client.get(url=link)
+            expect(actual=opened.status_code, expected=Constants.redirect)
+            expect(actual=opened.headers["location"], expected="/")
+        historical: Response = client.get(
+            url="/pair?t=expired&session=ended99",
+        )
+        expect(actual=historical.status_code, expected=Constants.redirect)
         expect(
-            actual=client.get(url="/pair").status_code,
-            expected=Constants.refused,
+            actual=historical.headers["location"],
+            expected="/console?session=ended99",
+        )
+        presented: Response = client.get(url="/b/v1/expired?session=ended99")
+        expect(actual=presented.status_code, expected=Constants.redirect)
+        expect(
+            actual=presented.headers["location"],
+            expected="/console?session=ended99",
+        )
+
+
+def test_a_local_uri_opens_the_requested_shell_as_owner(
+    tmp_path: Path,
+) -> None:
+    """A host-opened URI focuses its shell without a pairing error.
+
+    Args:
+        tmp_path: Pytest temporary directory used as the home.
+
+    """
+    dashboard: WebDashboard = _dashboard(home=tmp_path)
+    dashboard.service.repository.add(
+        entry=SessionEntry(
+            id="e53cf5",
+            command="district e53cf5",
+            session="district-e53cf5",
+            backend="hook",
+        ),
+    )
+    with _client(dashboard=dashboard, peer="127.0.0.1") as client:
+        opened: Response = client.get(
+            url="/pair?t=already-used&session=e53cf5",
+        )
+        expect(actual=opened.status_code, expected=Constants.redirect)
+        expect(
+            actual=opened.headers["location"],
+            expected="/console?session=e53cf5",
+        )
+        check(
+            condition="readonly" not in opened.headers["location"],
+            reason="the host browser keeps owner shell access",
         )
         expect(
-            actual=client.get(url="/pair?t=garbage").status_code,
-            expected=Constants.refused,
+            actual=client.get(url="/console?session=e53cf5").status_code,
+            expected=200,
         )
+
+
+def test_a_remote_pair_link_without_a_valid_token_is_refused(
+    tmp_path: Path,
+) -> None:
+    """A non-host device still needs a valid one-time pairing token.
+
+    Args:
+        tmp_path: Pytest temporary directory used as the home.
+
+    """
+    dashboard: WebDashboard = _dashboard(home=tmp_path)
+    with _client(dashboard=dashboard, peer=Constants.phone) as client:
+        for link in ("/pair", "/pair?t=garbage", "/b/v1/garbage"):
+            expect(
+                actual=client.get(url=link).status_code,
+                expected=Constants.refused,
+            )
 
 
 @final
@@ -849,7 +894,7 @@ def test_run_prints_a_qr_link_that_pairs_a_phone(
         host="127.0.0.1",
         port=0,
         browser=False,
-        lan=True,
+        pairing=WebPairing(lan=True),
     )
     expect(actual=status, expected=0)
     expect(actual=harness.opened, expected=[])
@@ -872,21 +917,21 @@ def test_run_prints_a_qr_link_that_pairs_a_phone(
     link: str = _printed_link(harness=harness)
     check(
         condition=link.startswith(
-            f"http://{Constants.lan_ip}:{Constants.port}/pair?t=n.",
+            f"http://{Constants.lan_ip}:{Constants.port}/b/v1/",
         ),
         reason=link,
     )
     with _client(dashboard=dashboard, peer=Constants.phone) as phone:
-        paired: Reply = phone.get(url=_path_of(url=link))
+        paired: Response = phone.get(url=_path_of(url=link))
         expect(actual=paired.status_code, expected=Constants.redirect)
         expect(actual=phone.get(url="/").status_code, expected=200)
 
 
-def test_run_with_a_charter_continues_the_phone_on_the_public_url(
+def test_run_with_a_charter_pairs_the_phone_locally(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The banner names the public URL and the handshake ends there.
+    """The banner names the public URL for away use; scanning stays local.
 
     Args:
         monkeypatch: Pytest monkeypatch fixture.
@@ -904,7 +949,7 @@ def test_run_with_a_charter_continues_the_phone_on_the_public_url(
             host="127.0.0.1",
             port=0,
             browser=False,
-            lan=True,
+            pairing=WebPairing(lan=True),
         ),
         expected=0,
     )
@@ -914,7 +959,7 @@ def test_run_with_a_charter_continues_the_phone_on_the_public_url(
         reason=output,
     )
     check(
-        condition=f"Then continues at {Constants.public}" in output,
+        condition=f"Away from this network, use {Constants.public}" in output,
         reason=output,
     )
     check(
@@ -924,16 +969,12 @@ def test_run_with_a_charter_continues_the_phone_on_the_public_url(
     expect(actual=dashboard.public_url, expected=Constants.public)
     link: str = _printed_link(harness=harness)
     with _client(dashboard=dashboard, peer=Constants.phone) as phone:
-        moved: Reply = phone.get(url=_path_of(url=link))
-        location: str = moved.headers["location"]
+        paired: Response = phone.get(url=_path_of(url=link))
+        expect(actual=paired.headers["location"], expected="/")
         check(
-            condition=location.startswith(f"{Constants.public}/pair?t=h."),
-            reason=location,
+            condition=PairingConstants.cookie in paired.headers["set-cookie"],
+            reason="the phone signs in on the local address",
         )
-    with _client(dashboard=dashboard, peer="127.0.0.1") as charter:
-        arrived: Reply = charter.get(url=_path_of(url=location))
-        expect(actual=arrived.headers["location"], expected="/")
-        expect(actual=charter.get(url="/").status_code, expected=200)
 
 
 def test_run_opens_the_host_browser_with_a_local_link(
@@ -961,9 +1002,7 @@ def test_run_opens_the_host_browser_with_a_local_link(
     expect(actual=len(harness.opened), expected=1)
     url: str = harness.opened[0]
     check(
-        condition=url.startswith(
-            f"http://127.0.0.1:{Constants.port}/pair?t=l.",
-        ),
+        condition=url.startswith(f"http://127.0.0.1:{Constants.port}/b/v1/"),
         reason=url,
     )
     with _client(dashboard=dashboard, peer="127.0.0.1") as client:
@@ -1003,7 +1042,12 @@ def test_run_refuses_lan_mode_without_a_private_network(
         expected_exception=PairingUnavailableError,
         match="private network",
     ):
-        _ = dashboard.run(host="127.0.0.1", port=0, browser=False, lan=True)
+        _ = dashboard.run(
+            host="127.0.0.1",
+            port=0,
+            browser=False,
+            pairing=WebPairing(lan=True),
+        )
     expect(actual=harness.charter, expected=None)
     expect(actual=FakeServer.runs, expected=[])
 
@@ -1089,7 +1133,7 @@ def test_a_running_loopback_server_cannot_serve_a_qr_code(
             host="127.0.0.1",
             port=0,
             browser=False,
-            lan=True,
+            pairing=WebPairing(lan=True),
         )
         expect(actual=status, expected=1)
     check(
@@ -1130,13 +1174,13 @@ def test_a_running_lan_server_gets_a_fresh_qr_code(
         host="127.0.0.1",
         port=0,
         browser=False,
-        lan=True,
+        pairing=WebPairing(lan=True),
     )
     expect(actual=status, expected=0)
     link: str = _printed_link(harness=harness)
     check(
         condition=link.startswith(
-            f"http://{Constants.lan_ip}:{Constants.port}/pair?t=n.",
+            f"http://{Constants.lan_ip}:{Constants.port}/b/v1/",
         ),
         reason=link,
     )
@@ -1170,10 +1214,7 @@ def test_a_running_server_is_reopened_with_a_local_link(
         expected=0,
     )
     expect(actual=len(harness.opened), expected=1)
-    check(
-        condition="/pair?t=l." in harness.opened[0],
-        reason=harness.opened[0],
-    )
+    check(condition="/b/v1/" in harness.opened[0], reason=harness.opened[0])
 
 
 @final
@@ -1287,7 +1328,11 @@ def test_the_cli_turns_qr_into_lan_pairing(
         dashboard=dashboard,
     )
     expect(actual=cli.run(arguments=arguments), expected=0)
-    expect(actual=dashboard.kwargs["lan"], expected=lan)
+    pairing: WebPairing = cast(
+        typ="WebPairing",
+        val=dashboard.kwargs["pairing"],
+    )
+    expect(actual=pairing.lan, expected=lan)
     expect(actual=dashboard.kwargs["browser"], expected=browser)
 
 
@@ -1314,3 +1359,73 @@ def test_the_cli_reports_a_host_without_a_network(
         condition="not on a private network" in err.getvalue(),
         reason=err.getvalue(),
     )
+
+
+def test_a_lan_token_is_refused_off_the_lan_listener(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """A LAN-looking peer that did not arrive on the LAN socket is refused.
+
+    Args:
+        monkeypatch: Pytest monkeypatch fixture.
+        tmp_path: Pytest temporary directory used as the home.
+
+    """
+    _on_home_network(monkeypatch=monkeypatch)
+    _ = _harness(monkeypatch=monkeypatch)
+    dashboard: WebDashboard = WebDashboard(
+        service=District(repository=SessionRepository(home=tmp_path)),
+        home=tmp_path,
+    )
+    _ = dashboard.run(
+        host="127.0.0.1",
+        port=0,
+        browser=False,
+        pairing=WebPairing(lan=True),
+    )
+    link: str = _link(dashboard=dashboard, kind=PairingKind.lan)
+    with _client(
+        dashboard=dashboard,
+        peer=Constants.phone,
+        listener="127.0.0.1",
+    ) as phone:
+        expect(actual=phone.get(url=link).status_code, expected=403)
+    with _client(dashboard=dashboard, peer=Constants.phone) as phone:
+        expect(
+            actual=phone.get(url=link).status_code,
+            expected=Constants.redirect,
+        )
+
+
+def test_shared_monitor_keeps_owner_authorization(tmp_path: Path) -> None:
+    """Serve shared monitor assets while protecting retained call history.
+
+    Args:
+        tmp_path: Isolated dashboard state directory.
+
+    """
+    dashboard: WebDashboard = _dashboard(home=tmp_path)
+    with _client(dashboard=dashboard, peer="127.0.0.1") as client:
+        expect(
+            actual=client.get(url="/mcp/dashboard").status_code,
+            expected=Constants.unauthorized,
+        )
+        expect(
+            actual=client.get(
+                url="/monitor-assets/js/metadata.js",
+            ).status_code,
+            expected=200,
+        )
+        link: str = _link(dashboard=dashboard, kind=PairingKind.local)
+        _ = client.get(url=link)
+        page: Response = client.get(url="/mcp/dashboard")
+        expect(actual=page.status_code, expected=200)
+        check(
+            condition="/monitor-assets/js/mcp/mcp.js" in page.text,
+            reason="MCP uses the canonical shared monitor adapter",
+        )
+        check(
+            condition="mcp-inspector" in page.text,
+            reason="Retained call metadata has a persistent inspector",
+        )

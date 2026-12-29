@@ -215,12 +215,7 @@ class ProgressTracker:
     every method takes a lock.
     """
 
-    def __init__(
-        self,
-        *,
-        weights: Sequence[int],
-        sink: ProgressSink,
-    ) -> None:
+    def __init__(self, *, weights: Sequence[int], sink: ProgressSink) -> None:
         """Initialize the tracker.
 
         Args:

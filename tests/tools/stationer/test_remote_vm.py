@@ -15,14 +15,12 @@ from tools.conjure import (
     CommandResult,
     QemuRunnerError,
     Settings,
+    UtmConfig,
     UtmRunner,
 )
 from tools.stationer import remote_builder
 from tools.stationer.builder import BuildError, BuildResult
-from tools.stationer.remote_builder import (
-    RemoteBuilder,
-    RemoteSettings,
-)
+from tools.stationer.remote_builder import RemoteBuilder, RemoteSettings
 
 from .helpers import check, expect, present
 from .test_remote_builder import (
@@ -58,10 +56,7 @@ def _posix_command(*, command: str) -> str:
     url: str = (
         present(value=found)
         .group(0)
-        .replace(
-            "install.ps1",
-            "install-linux.sh",
-        )
+        .replace("install.ps1", "install-linux.sh")
     )
     return f"curl -fsSL {url} | bash"
 
@@ -313,10 +308,7 @@ def test_the_worker_runs_inside_the_vm_and_the_vm_is_closed(
     expect(actual=vm.events, expected=["start", "run", "run", "close"])
     expect(actual=vm.outcome.get("status"), expected=0)
     expect(actual=result.executable.read_bytes(), expected=b"from-the-vm")
-    expect(
-        actual=vm.commands[0][:4],
-        expected=("cmd.exe", "/d", "/s", "/c"),
-    )
+    expect(actual=vm.commands[0][:4], expected=("cmd.exe", "/d", "/s", "/c"))
     check(
         condition=vm.commands[0][-1].startswith(
             "(curl.exe -fsSL -o C:\\Windows\\Temp\\stationer-",
@@ -559,12 +551,7 @@ def test_a_utm_guest_is_given_the_host_address_on_its_own_network(
     """
     recorder: UtmctlRecorder = UtmctlRecorder()
 
-    def open_utm(
-        *,
-        vm: str,
-        attach: bool,
-        settings: Settings,
-    ) -> JobSession:
+    def open_utm(*, vm: str, attach: bool, settings: Settings) -> JobSession:
         """Create the guest-agent session of the UTM guest.
 
         Args:
@@ -578,10 +565,12 @@ def test_a_utm_guest_is_given_the_host_address_on_its_own_network(
         """
         _ = (vm, attach, settings)
         return UtmRunner(
-            name="Windows 2",
-            utmctl=Path("/opt/utmctl"),
-            start_timeout_seconds=2.0,
-            poll_interval_seconds=0.01,
+            config=UtmConfig(
+                name="Windows 2",
+                utmctl=Path("/opt/utmctl"),
+                start_timeout_seconds=2.0,
+                poll_interval_seconds=0.01,
+            ),
         )
 
     with (
@@ -605,10 +594,7 @@ def test_a_utm_guest_is_given_the_host_address_on_its_own_network(
         )
     expect(actual=len(recorder.scripts) >= 1, expected=True)
     worker_script: str = recorder.scripts[0]
-    check(
-        condition="http://127.0.0.1:" in worker_script,
-        reason=worker_script,
-    )
+    check(condition="http://127.0.0.1:" in worker_script, reason=worker_script)
     check(condition="10.0.2.2" not in worker_script, reason=worker_script)
 
 

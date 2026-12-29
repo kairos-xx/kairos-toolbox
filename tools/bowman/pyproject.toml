@@ -17,4 +17,7 @@ package-dir = {"bowman" = "."}
 packages = ["bowman"]
 
 [tool.distutils.bdist_wheel]
-bdist-dir = "../../.build-cache/bowman/bdist"
+bdist-dir = "../../build/.work/bowman/bdist"
+
+[tool.distutils.build]
+build-base = "../../build/.work/bowman/build"

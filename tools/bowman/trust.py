@@ -123,11 +123,7 @@ class Principal:
         default_factory=lambda: MappingProxyType(mapping={}),
     )
 
-    def require_strength(
-        self,
-        *,
-        minimum: AuthenticationStrength,
-    ) -> None:
+    def require_strength(self, *, minimum: AuthenticationStrength) -> None:
         """Require a minimum authentication strength.
 
         Args:
@@ -139,6 +135,4 @@ class Principal:
         """
         if self.strength < minimum:
             msg: str = f"Authentication strength {minimum.name} is required."
-            raise AuthenticationError(
-                msg,
-            )
+            raise AuthenticationError(msg)

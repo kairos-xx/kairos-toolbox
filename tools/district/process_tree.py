@@ -122,15 +122,9 @@ class ProcessInspector:
         )
         try:
             result: CompletedProcess[str] = run(
-                args=(
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-Command",
-                    script,
-                ),
+                args=("powershell.exe", "-NoProfile", "-Command", script),
                 check=False,
                 capture_output=True,
-                text=True,
             )
         except OSError:
             return ()
@@ -146,23 +140,13 @@ class ProcessInspector:
         )
         nodes: list[ProcessNode] = []
         for row in rows:
-            pid: int = cls.integer(
-                value=row.get("ProcessId"),
-            )
+            pid: int = cls.integer(value=row.get("ProcessId"))
             if pid <= 0:
                 continue
-            parent_pid: int = cls.integer(
-                value=row.get("ParentProcessId"),
-            )
-            command: str = cls.text(
-                value=row.get("Name"),
-            )
+            parent_pid: int = cls.integer(value=row.get("ParentProcessId"))
+            command: str = cls.text(value=row.get("Name"))
             nodes.append(
-                ProcessNode(
-                    pid=pid,
-                    parent_pid=parent_pid,
-                    command=command,
-                ),
+                ProcessNode(pid=pid, parent_pid=parent_pid, command=command),
             )
         return tuple(nodes)
 
@@ -190,7 +174,6 @@ class ProcessInspector:
                 args=("ps", "-eo", "pid=,ppid=,lstart=,comm="),
                 check=False,
                 capture_output=True,
-                text=True,
             )
         except OSError:
             return ()

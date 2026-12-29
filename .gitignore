@@ -39,6 +39,14 @@ htmlcov/
 .exactus-cache/
 EXACTUS_RESULTS/
 
+# Local scratch (untracked and excluded from Exactus via pyproject)
+dev/
+
+# Generated project pipeline artifacts; directory contracts stay tracked.
+artifacts/tools_pipelines/conjure/sources/
+artifacts/tools_pipelines/conjure/installers/
+artifacts/tools_pipelines/conjure/keys/
+
 # Tool state
 .remember/
 .playwright-mcp/
@@ -52,3 +60,13 @@ yarn-error.log*
 
 # Project zips
 zip_project/
+
+# Example-generated output (examples mirror their own path under here)
+artifacts/examples/
+
+# Generated local downloads and private tool runtime state
+/tools/conjure/images/downloads/
+/.superpowers/brainstorm/.last-token
+/.superpowers/brainstorm/.last-port
+/.superpowers/brainstorm/*/state/
+/.stationer-journal.jsonl

@@ -66,9 +66,7 @@ def test_main_dispatches_run_to_installer(
     expect(actual=captured, expected=[("install", "--dry-run")])
 
 
-def test_main_dispatches_other_to_cli(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_main_dispatches_other_to_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     """Route non-``run`` arguments to the CLI entry point.
 
     Args:
@@ -122,20 +120,14 @@ def test_main_defaults_to_argv_and_inserts_source_root(
         captured.append(arguments)
         return Constants.status
 
-    fake_module: ModuleType = ModuleType(
-        name="district.cli",
-    )
+    fake_module: ModuleType = ModuleType(name="district.cli")
     monkeypatch.setattr(
         target=fake_module,
         name="main",
         value=fake_cli,
         raising=False,
     )
-    monkeypatch.setitem(
-        dic=modules,
-        name="district.cli",
-        value=fake_module,
-    )
+    monkeypatch.setitem(dic=modules, name="district.cli", value=fake_module)
     monkeypatch.setattr(
         target=package_main,
         name="argv",

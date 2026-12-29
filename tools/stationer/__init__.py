@@ -9,10 +9,12 @@ from typing import TYPE_CHECKING, Final, cast, final
 if TYPE_CHECKING:
     from types import ModuleType
 
+    from tools.stationer.api import Backend, BuildRequest, Stationer
     from tools.stationer.build_report import BuildReport, BuildSource
     from tools.stationer.builder import (
         BuildConfiguration,
         BuildError,
+        BuildHooks,
         BuildResult,
         Cli,
         LinuxConfig,
@@ -38,7 +40,10 @@ if TYPE_CHECKING:
 type _PublicAttribute = (
     type[
         BuildConfiguration
+        | Backend
         | BuildError
+        | BuildHooks
+        | BuildRequest
         | BuildReport
         | BuildResult
         | BuildSource
@@ -64,15 +69,19 @@ type _PublicAttribute = (
         | ReleasePublisher
         | RemoteBuilder
         | RemoteSettings
+        | Stationer
         | WindowsConfig
         | WindowsQemuBuilder
     ]
     | FunctionType
 )
 __all__: tuple[str, ...] = (
+    "Backend",
     "BuildConfiguration",
     "BuildError",
+    "BuildHooks",
     "BuildReport",
+    "BuildRequest",
     "BuildResult",
     "BuildSource",
     "Bump",
@@ -97,6 +106,7 @@ __all__: tuple[str, ...] = (
     "ReleasePublisher",
     "RemoteBuilder",
     "RemoteSettings",
+    "Stationer",
     "WindowsConfig",
     "WindowsQemuBuilder",
     "load_config",
@@ -114,7 +124,10 @@ class Constants:
 
     sources: Final[dict[str, str]] = {
         "BuildConfiguration": "tools.stationer.builder",
+        "Backend": "tools.stationer.api",
         "BuildError": "tools.stationer.builder",
+        "BuildHooks": "tools.stationer.builder",
+        "BuildRequest": "tools.stationer.api",
         "BuildReport": "tools.stationer.build_report",
         "BuildResult": "tools.stationer.builder",
         "BuildSource": "tools.stationer.build_report",
@@ -140,6 +153,7 @@ class Constants:
         "ReleasePublisher": "tools.stationer.publisher",
         "RemoteBuilder": "tools.stationer.remote_builder",
         "RemoteSettings": "tools.stationer.remote_builder",
+        "Stationer": "tools.stationer.api",
         "WindowsConfig": "tools.stationer.builder",
         "WindowsQemuBuilder": "tools.stationer.builder",
         "load_config": "tools.stationer.config",

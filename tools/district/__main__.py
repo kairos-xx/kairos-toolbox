@@ -33,10 +33,16 @@ def main(*, arguments: tuple[str, ...] | None = None) -> int:
             path.insert(0, root_text)
         package = "district"
     args: tuple[str, ...] = tuple(argv[1:]) if arguments is None else arguments
+    if "--demo" in args:
+        root: str = str(object=Path(__file__).resolve().parents[2])
+        if root not in path:
+            path.insert(0, root)
+        example: ModuleType = import_module(name="examples.tools")
+        demo: int | None = example.run_demo(tool="district", arguments=args)
+        if demo is not None:
+            return demo
     if args[:1] == ("run",):
-        installer: ModuleType = import_module(
-            name=f"{package}.installer",
-        )
+        installer: ModuleType = import_module(name=f"{package}.installer")
         install_entry: Callable[..., int] = cast(
             typ="Callable[..., int]",
             val=installer.main,

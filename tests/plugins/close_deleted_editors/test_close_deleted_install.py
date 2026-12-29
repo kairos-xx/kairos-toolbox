@@ -9,6 +9,7 @@ from importlib.util import module_from_spec, spec_from_loader
 from runpy import run_path
 from sys import modules
 from typing import TYPE_CHECKING, Final
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -229,6 +230,11 @@ def test_discover_and_main_paths(
     """
     module: ModuleType = _installer_module()
     monkeypatch.setattr(
+        target=module,
+        name="run",
+        value=MagicMock(return_value=Namespace(returncode=0)),
+    )
+    monkeypatch.setattr(
         target=module.Path,
         name="home",
         value=lambda: tmp_path,
@@ -237,7 +243,13 @@ def test_discover_and_main_paths(
     editors: tuple[Editor, ...] = module.Installer.discover()
     check(condition=bool(editors), reason="no editors discovered")
     expect(actual=editors[0].identifier, expected="code")
-    arguments: Namespace = Namespace(list=True, editor=[], uninstall=False)
+    arguments: Namespace = Namespace(
+        list=True,
+        editor=[],
+        uninstall=False,
+        package_only=False,
+        package=None,
+    )
     monkeypatch.setattr(
         target=module,
         name="_arguments",
@@ -263,6 +275,11 @@ def test_main_argument_and_entrypoint_branches(
 
     """
     module: ModuleType = _installer_module()
+    monkeypatch.setattr(
+        target=module,
+        name="run",
+        value=MagicMock(return_value=Namespace(returncode=0)),
+    )
     monkeypatch.setattr(
         target=module.Path,
         name="home",
@@ -318,7 +335,4 @@ def test_main_argument_and_entrypoint_branches(
         value=["install.py", "--list"],
     )
     with pytest.raises(expected_exception=SystemExit):
-        run_path(
-            path_name=str(object=paths.installer),
-            run_name="__main__",
-        )
+        run_path(path_name=str(object=paths.installer), run_name="__main__")

@@ -1,0 +1,473 @@
+{
+  "schema": "lorybird-tool-source/v2",
+  "status": "NATIVE_CORE_VERIFIED",
+  "tool_version": "0.1.0a5",
+  "published_version": "0.1.0a1",
+  "candidate_manifest_sha256": "65c3b77da77e6bb2e361807eb690c60f84d68568741d669ca45fda1f2af110ed",
+  "files": [
+    {
+      "path": "docs/tools/lorybird/DOCS.md",
+      "sha256": "e3fb9431a43693dd39c9182ace19f244eafa7d1e210d1e75c9adf5548af10ed7",
+      "bytes": 16322
+    },
+    {
+      "path": "docs/tools/lorybird/README.md",
+      "sha256": "54fe035c4b147bb4a2f1eefb188f4666adef450e7d24c02b5791e85d14148a55",
+      "bytes": 1323
+    },
+    {
+      "path": "examples/tools/lorybird/README.md",
+      "sha256": "d648a38d7bd614654aec4b7d39c24cf0b8b8a1e5e622b32022cfd0958569804e",
+      "bytes": 1329
+    },
+    {
+      "path": "examples/tools/lorybird/__init__.py",
+      "sha256": "719c8aab55efef2b2ee481eaf5fe7f6485e9ee537766a083df15f9dd5540049f",
+      "bytes": 50
+    },
+    {
+      "path": "examples/tools/lorybird/__main__.py",
+      "sha256": "4163627c6a7a12835e2373af66417cfd72d72fb4e95ddc0ceef176ae4e82eae5",
+      "bytes": 165
+    },
+    {
+      "path": "examples/tools/lorybird/run.py",
+      "sha256": "a47e45ed3d8e2cfdaa1c94da99d3e72ccd8478c14c0c891b463ffe011cd7c325",
+      "bytes": 340
+    },
+    {
+      "path": "tests/tools/lorybird/README.md",
+      "sha256": "698b6f490dff8115ae33ce0d855252b9a13e642e15a9f9f8e633fcd08bca8a28",
+      "bytes": 1457
+    },
+    {
+      "path": "tests/tools/lorybird/__init__.py",
+      "sha256": "c75609b7dbfe7d272d9e3ce1b3b7deb9050b176d28fad85bb2865d07d3dc4551",
+      "bytes": 58
+    },
+    {
+      "path": "tests/tools/lorybird/test_cli_boundaries.py",
+      "sha256": "b72a7f16a5e69af233a52e63ea08c8e0fcb53e85adcc8c2cac1f225fad8edf8c",
+      "bytes": 15019
+    },
+    {
+      "path": "tests/tools/lorybird/test_cli_operations.py",
+      "sha256": "5f568202dda2f212b0a33835833508cb46dc3600d7dbfcc2848b6ab5e4702b95",
+      "bytes": 10444
+    },
+    {
+      "path": "tests/tools/lorybird/test_cli_sessions.py",
+      "sha256": "be9a88d59047499844529c91d12e5501fdb68ee0bd8fc4911e386272aeca515e",
+      "bytes": 15004
+    },
+    {
+      "path": "tests/tools/lorybird/test_client.py",
+      "sha256": "9843238d717b81b70a1db0ee07ad4af370882e88a29dd258d9ef0b1b55ae23d2",
+      "bytes": 3551
+    },
+    {
+      "path": "tests/tools/lorybird/test_demo.py",
+      "sha256": "32f4d50a0236b1f5a03b97ba132cf67671acf4449ea7ffa29140a313ecc8b051",
+      "bytes": 7576
+    },
+    {
+      "path": "tests/tools/lorybird/test_provision.py",
+      "sha256": "cf7aa27aa20301a7d194d9c77056d79c588f223346755edd551df8d382b574f9",
+      "bytes": 13457
+    },
+    {
+      "path": "tests/tools/lorybird/test_provision_execution.py",
+      "sha256": "0373d50a398da2a8a33de23b41ce6715b9706a45e7b540e08e09d4b0c40f991f",
+      "bytes": 19999
+    },
+    {
+      "path": "tests/tools/lorybird/test_successor_contract.py",
+      "sha256": "90e2f0c8a4b3249359e61ee42eeb0b0697b3d4e0bf4aebfde496f3815457faed",
+      "bytes": 5523
+    },
+    {
+      "path": "tests/tools/lorybird/test_verify_vm1.py",
+      "sha256": "c70263e721a026b4ed7691afed2eac45ada91fe46b511e372abbc3712227384d",
+      "bytes": 16137
+    },
+    {
+      "path": "tools/lorybird/LICENSE",
+      "sha256": "452a2d596e0af11a594b89b5dd7ffab10f0658ca2ddc580e16fcd7ef12744ef0",
+      "bytes": 1067
+    },
+    {
+      "path": "tools/lorybird/MANIFEST.in",
+      "sha256": "17b0b87daeb065ddca5f4f94ce40b99c1b0b598d482f50ab42e6a5791b63f66b",
+      "bytes": 410
+    },
+    {
+      "path": "tools/lorybird/README.md",
+      "sha256": "ab8976358b20710d6b1d6de2350aab18ad56eac22d94a0786ed41366b2b392fc",
+      "bytes": 38524
+    },
+    {
+      "path": "tools/lorybird/VALIDATION.md",
+      "sha256": "e0402fd330d822bd06acf05bf9c0dbb427ca19a68e5027d1f08d201afc06fced",
+      "bytes": 3477
+    },
+    {
+      "path": "tools/lorybird/__init__.py",
+      "sha256": "f769bf4d9f0db038867169c22c53eba662ee51ab6816c8354d6e61517e7f1334",
+      "bytes": 88
+    },
+    {
+      "path": "tools/lorybird/__main__.py",
+      "sha256": "7f189d5a4f6884d0257e2cb0442c96db792d0b5e3c7801026b1eacf04273d6f6",
+      "bytes": 1311
+    },
+    {
+      "path": "tools/lorybird/cli.py",
+      "sha256": "fd992e2169ef45241b1b096e2a90fd73a4e38ff2e0f16b4b6fe16008569a28ff",
+      "bytes": 61100
+    },
+    {
+      "path": "tools/lorybird/native/.gitignore",
+      "sha256": "3432ea8088a2823bc33015da15ee632aeabc5c316efb662172af76deded5d6f3",
+      "bytes": 43
+    },
+    {
+      "path": "tools/lorybird/native/CLIPBOARD-DESIGN.md",
+      "sha256": "d8f7990591cacb9d9e012b07b8aea70c4a38405d73346b3a7ba1ff9e1991448d",
+      "bytes": 14556
+    },
+    {
+      "path": "tools/lorybird/native/GUEST-HANDOFF-DESIGN.md",
+      "sha256": "5c8d90ed8b95fb6ae806633b9d618dd17177a498318ed50079ea33c8a068cdad",
+      "bytes": 11081
+    },
+    {
+      "path": "tools/lorybird/native/HANDOFF-DEADLINE-DESIGN.md",
+      "sha256": "eee121e426b0b24a325600fc1deb178ca447b9a97b099f9c03291d05f07fcd4d",
+      "bytes": 6684
+    },
+    {
+      "path": "tools/lorybird/native/Lorybird.entitlements",
+      "sha256": "915e2b39357ecf8d211dc7fac43195c9cdcf55a0a1ecdbf931c116a4eac421f3",
+      "bytes": 236
+    },
+    {
+      "path": "tools/lorybird/native/PERSISTENT-OWNER-DESIGN.md",
+      "sha256": "d5277b7212d24ade4723afec44149d4f4d43b7bc362629ede0ec4bea9f2d9341",
+      "bytes": 4593
+    },
+    {
+      "path": "tools/lorybird/native/Package.swift",
+      "sha256": "7c9ef901cdf22bd50b35067d0b8b9be11d90e3f933ada9701484c9f08dbb2618",
+      "bytes": 737
+    },
+    {
+      "path": "tools/lorybird/native/README.md",
+      "sha256": "62c399a0cae525a8cfd83df90c08fefaac3e7ce39b2b6a97d6a12e0bda1e5a80",
+      "bytes": 5404
+    },
+    {
+      "path": "tools/lorybird/native/Resources/AgentInstructions.md",
+      "sha256": "464ad06050b99cdb461e4a6093c8043834bb3eda471566b8d73a6ce2ed3099d8",
+      "bytes": 6047
+    },
+    {
+      "path": "tools/lorybird/native/Resources/Lorybird.icns",
+      "sha256": "08fb954328b9fb394e3b7bd6be9038a9edb013a71a972b2b0fecd4cea0682f0c",
+      "bytes": 1207508
+    },
+    {
+      "path": "tools/lorybird/native/Resources/LorybirdMenu.png",
+      "sha256": "495bc93c9c52bf2f3d96159d8abb6bcb966c3562d02a09bf05a5756504c79b62",
+      "bytes": 593
+    },
+    {
+      "path": "tools/lorybird/native/Resources/README.md",
+      "sha256": "371fd2256d227cdf09ca8245bc8bc511a89d8de12ca03593c11e18a2152c5e69",
+      "bytes": 907
+    },
+    {
+      "path": "tools/lorybird/native/SHARED-CONTROL-DESIGN.md",
+      "sha256": "5c2c494e94a243a79b80818443b3a17a0c806b46961be51686fe7a5f63d5de2f",
+      "bytes": 1684
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/AgentSession.swift",
+      "sha256": "d44c3dd6311e8b641e9d2a14b84cf7c7b37ddeea101841feb92d89ff5f067b42",
+      "bytes": 21488
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/App.swift",
+      "sha256": "0847d60fde291bec98f695154a85e35921baa9aa52c5d9818edb45ca087b7d62",
+      "bytes": 57846
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/ClipboardSession.swift",
+      "sha256": "73a482c014825933526e216387efe77276ebe2011c821ec22d7775245d2ec23f",
+      "bytes": 2314
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/LocalRoutes.swift",
+      "sha256": "b80efdcae7000416d1a661b6e5143c3e99beee703f13ac91247af4b1103a21b8",
+      "bytes": 11926
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/ManagementReceipt.swift",
+      "sha256": "78074867999c4774b5ca2f49245864ffe6a3c2b4d90c5f913ca0f490e1a7e13d",
+      "bytes": 928
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/README.md",
+      "sha256": "1c9e21388a8af6ed0dc22ebd8b92a1f8d8a2753326ff828fe6f5836a2ddfb6a2",
+      "bytes": 1656
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/RememberedOwnerStore.swift",
+      "sha256": "0bb38a20193be7e8c853d1d7f4b9e133922c9bfcad90237cbb6235f78c5bb636",
+      "bytes": 3327
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/SnapshotStore.swift",
+      "sha256": "dfa447767132b3255c5ea487d3d8e6c574dd8e24258e72d083999b3905d9f8b2",
+      "bytes": 8792
+    },
+    {
+      "path": "tools/lorybird/native/Sources/Lorybird/VM.swift",
+      "sha256": "5638e7baf7059abb3c1bf82af3048ba028c70516db98bd3dfac872c4b26649de",
+      "bytes": 68025
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/ClipboardGuest.swift",
+      "sha256": "c0005470e856272e81babf1940d2887f3357903d6ed179e061edc47a491875af",
+      "bytes": 3013
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/Guest.swift",
+      "sha256": "7d2768a1ab36f9c960926b9db4fcbbf77816c9ce769390a2c64076e442ef216c",
+      "bytes": 23017
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/GuestCopy.swift",
+      "sha256": "848f7130b27643c6664462a3a8e9f8ca72ddeab2f3debdcdeed5192a8c0adec8",
+      "bytes": 13963
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/GuestLogs.swift",
+      "sha256": "043c15a0f9ff702999a497c443570b03ec38030edfcb7b22907986f093682275",
+      "bytes": 2761
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/GuestProcess.swift",
+      "sha256": "7c91bb487780a9b49eca789558d9441f2c702f7626ec722728c0513bcb63dd0d",
+      "bytes": 8757
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/GuestSSH.swift",
+      "sha256": "e4cfb072b0bfa4f3c49cfab28cc51073113b571fe900a0ae64b6293c482b4855",
+      "bytes": 3644
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/GuestTelemetry.swift",
+      "sha256": "74bca1f81c370e19c654eea6223088e16cd17df611e3edff79eabe9d0f324d8b",
+      "bytes": 3660
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/README.md",
+      "sha256": "6c27aede21801633892aacb532b0e8733876e0711398d9e5542c6b00c1c663d8",
+      "bytes": 1554
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdGuest/VerifiedShutdown.swift",
+      "sha256": "0ff92400393c2f625773b2124f54cddc3fbb1c8d5885f17cc7f77d6ce6408ae7",
+      "bytes": 9907
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/ClipboardPeer.swift",
+      "sha256": "c0e22c9bf3f5a27e76fda5283305f7bdec22680855c3757532c28964680364db",
+      "bytes": 15582
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/ClipboardSharing.swift",
+      "sha256": "98cc6656dd0089550bf58fb3ff4e43723cf47b4467dad499aa4843384429e1f3",
+      "bytes": 3558
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/GuestEnrollment.swift",
+      "sha256": "117062b08727a7ac4db96263b9d83262a140735b0a3cac506c400f50a796c74a",
+      "bytes": 9468
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/LocalDNS.swift",
+      "sha256": "355ed46a1df2ea32810d53b29d89b72483e9b9d0c941ef719b63395411eeba8c",
+      "bytes": 2242
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/MenuVMState.swift",
+      "sha256": "02ee85ba5069a2429b0333735fb4cec03b9dcf28042923c17233b39251b371e7",
+      "bytes": 1873
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/README.md",
+      "sha256": "91debcce1b00968d87f225386533eed7bd6ecd66e443fc06d562d2900496c1c6",
+      "bytes": 1443
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/RememberedOwnerPolicy.swift",
+      "sha256": "b3d4dc236c1e5fc3f0798a3e05560758c39329815c5701089e06f71637bf7278",
+      "bytes": 2032
+    },
+    {
+      "path": "tools/lorybird/native/Sources/LorybirdProtocol/Wire.swift",
+      "sha256": "737bf01e2184bfd595741443e8c40b18e90efd5ca8cd2a5622dac00441758bc1",
+      "bytes": 30549
+    },
+    {
+      "path": "tools/lorybird/native/Sources/README.md",
+      "sha256": "caa19385cdbb2de4d6bc8e0e02304e86d6c3e4cb247dc78ed34046f8e6eae3f8",
+      "bytes": 792
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/ClipboardSharingTests.swift",
+      "sha256": "c767fe91b6619bfa454bc88ca36ff8af392187333fca5f4bc624b4c1fa31df6c",
+      "bytes": 23094
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/GuestEnrollmentTests.swift",
+      "sha256": "87fdae025bb589cb863b44549e5eb27743eb22d2c65fdd4aac303eefea965d5d",
+      "bytes": 6596
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/LocalDNSTests.swift",
+      "sha256": "465deb1abf5e4d5ef6b393cbe6bf1804bb94dac964ef67ec1d6d430cecac344e",
+      "bytes": 1448
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/MenuVMStateTests.swift",
+      "sha256": "1bd3cc2e2d224fb302dddef784f449bb7ccba423fb72974c196a81ad708b8fb1",
+      "bytes": 2077
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/README.md",
+      "sha256": "0bbec86233b439520e45a9bf4530ec7bfff7c7025b3391d738e53a38ad86435b",
+      "bytes": 1443
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/RememberedOwnerPolicyTests.swift",
+      "sha256": "eb05a4cd28773f21ca582cd5a6fab282e0bdc168f671c8ab5692ebd537b72116",
+      "bytes": 1955
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdProtocolTests/WireTests.swift",
+      "sha256": "b8bdaf6545a2da1d3b43818820130589f0e83951020aee82475c5cee0bda1055",
+      "bytes": 4520
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdSnapshotTests/DetachedFinalizerTests.swift",
+      "sha256": "5875deb4d5b5256d2ebfa8879dd9b37a6a61c5edc12d5e86ac72048c122abeb6",
+      "bytes": 1900
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdSnapshotTests/GuestHandoffTests.swift",
+      "sha256": "6271ceba53ab19a43786900a517af6b16cc78d2b56aaeacbe2a440e279b4b740",
+      "bytes": 12236
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdSnapshotTests/README.md",
+      "sha256": "602b0aaa83deaf9e106a7ead5aa9729e442dd775948e0b1aaeddda7656dccd5f",
+      "bytes": 848
+    },
+    {
+      "path": "tools/lorybird/native/Tests/LorybirdSnapshotTests/SnapshotTests.swift",
+      "sha256": "4a43e6a1fa019b8470eabec3f62ff1e97a0f4f9438042cb8c47c4f9ffd9d9ba6",
+      "bytes": 3083
+    },
+    {
+      "path": "tools/lorybird/native/Tests/README.md",
+      "sha256": "c7363ebba9b9a16285bb2a51654ac94ea4a4effc99e7baa75b84fff5f823b9df",
+      "bytes": 646
+    },
+    {
+      "path": "tools/lorybird/native/__init__.py",
+      "sha256": "f7a836cc38b4240fa59763ba4dae0f9bba9a347117abe1d3652ba337c2882d18",
+      "bytes": 75
+    },
+    {
+      "path": "tools/lorybird/native/provision/README.md",
+      "sha256": "a71bc915b756824793246b76064838e1ea5ffdb893423d27354e3f899d9115f8",
+      "bytes": 9989
+    },
+    {
+      "path": "tools/lorybird/native/provision/__init__.py",
+      "sha256": "4ed8e04ebf317e89c5a3e2ce9b09e0dd1ee8ed1714d51867bbcc4d5483a02335",
+      "bytes": 63
+    },
+    {
+      "path": "tools/lorybird/native/provision/manifest.example.json",
+      "sha256": "570664bceb6eb8124e257b7ad68cf6fd7993b2a1f4996bd1d53be775b0da3463",
+      "bytes": 576
+    },
+    {
+      "path": "tools/lorybird/native/provision/provision.py",
+      "sha256": "250eef648a694ad033103110eb5d501b245c479411655f0cebcf47bf47115f87",
+      "bytes": 37804
+    },
+    {
+      "path": "tools/lorybird/native/provision/verify_vm1.py",
+      "sha256": "1165b2fe746f32dae29a901b68003bbd491d1d508133fe9c58865a2f3e6e50d9",
+      "bytes": 13835
+    },
+    {
+      "path": "tools/lorybird/native/provision/vm1-manifest.plan.json",
+      "sha256": "2254d53ff7af3c908e8955af989a08423c30faa8a99462564c2113c4be7f20cc",
+      "bytes": 3765
+    },
+    {
+      "path": "tools/lorybird/native/scripts/README.md",
+      "sha256": "59073f6db9fc6a271d7a2c2dab652f623d6975bbbe220ae957fd027d1dad177d",
+      "bytes": 515
+    },
+    {
+      "path": "tools/lorybird/native/scripts/build-app.sh",
+      "sha256": "d4dffd03549444050f7cb2153e17987bf5cac96af361ce0a41404e2dbe630e7c",
+      "bytes": 2218
+    },
+    {
+      "path": "tools/lorybird/native/scripts/render-icon.swift",
+      "sha256": "7a201813a34c81083e38ced79e86bf571e2443bd7f106263ce8c784103d70cba",
+      "bytes": 4632
+    },
+    {
+      "path": "tools/lorybird/pyproject.toml",
+      "sha256": "aae27da87528f7fdec74c42db85744a74d8822c18f3cac6819bb75a34976c377",
+      "bytes": 1103
+    },
+    {
+      "path": "tools/lorybird/skills/README.md",
+      "sha256": "e62e69706dd2f348843e315b267abf0afc5472f91351fcfa9f9ea126b0a54569",
+      "bytes": 789
+    },
+    {
+      "path": "tools/lorybird/skills/lorybird/README.md",
+      "sha256": "c3fa322c3b8d2d1bdc1b5c252736d8ec69c081743cd6c4e57a8154937e0c0a58",
+      "bytes": 762
+    },
+    {
+      "path": "tools/lorybird/skills/lorybird/SKILL.md",
+      "sha256": "1b4b536f502d7f41f003076a1fd8b490515ca9b880754431d357b92ded5f51a7",
+      "bytes": 13979
+    }
+  ],
+  "checks": {
+    "native_runtime_core": "PASS",
+    "native_swift_focused_tests": 32,
+    "developer_verifier_python_focused_tests": 11,
+    "native_signed_app": "locally_verified_ad_hoc_not_notarized",
+    "clipboard_bidirectional_no_echo_off": "PASS",
+    "golden_base_and_cold_clone": "PASS",
+    "limitations": [
+      "clone boot and credential rotation",
+      "SSH/SFTP and web routes",
+      "interactive Shared Control",
+      "final full canonical gate and publication verified separately"
+    ]
+  }
+}

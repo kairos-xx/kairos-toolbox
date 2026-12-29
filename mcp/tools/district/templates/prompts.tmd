@@ -1,0 +1,29 @@
+[
+  {
+    "name": "district_triage",
+    "description": "Inspect a District session and report what it is doing and whether it needs attention.",
+    "arguments": [
+      {
+        "name": "session_id",
+        "description": "Session to inspect.",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "district_run_checked",
+    "description": "Run a command in a District session and report its real exit status.",
+    "arguments": [
+      {
+        "name": "command",
+        "description": "Shell command to run.",
+        "required": true
+      },
+      {
+        "name": "session_id",
+        "description": "Session to run it in.",
+        "required": false
+      }
+    ]
+  }
+]

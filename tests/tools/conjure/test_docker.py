@@ -31,10 +31,7 @@ def _runner() -> DockerRunner:
 
     """
     return DockerRunner(
-        config=DockerConfig(
-            image="python:3.13",
-            working_directory="/work",
-        ),
+        config=DockerConfig(image="python:3.13", working_directory="/work"),
     )
 
 
@@ -46,10 +43,7 @@ def _attached() -> DockerRunner:
 
     """
     return DockerRunner(
-        config=DockerConfig(
-            image="python:3.13",
-            working_directory="/work",
-        ),
+        config=DockerConfig(image="python:3.13", working_directory="/work"),
         container_id="abc",
     )
 
@@ -60,18 +54,8 @@ def test_start_create_and_start_container() -> None:
     with patch(
         target="tools.conjure.docker.run",
         side_effect=(
-            CompletedProcess(
-                args=(),
-                returncode=0,
-                stdout="abc\n",
-                stderr="",
-            ),
-            CompletedProcess(
-                args=(),
-                returncode=0,
-                stdout="abc\n",
-                stderr="",
-            ),
+            CompletedProcess(args=(), returncode=0, stdout="abc\n", stderr=""),
+            CompletedProcess(args=(), returncode=0, stdout="abc\n", stderr=""),
         ),
     ) as docker:
         runner.start()
@@ -190,10 +174,7 @@ def test_upload_and_download_use_docker_cp() -> None:
         ),
     ) as docker:
         runner.upload(source=source, destination="/work/input")
-        runner.download(
-            source="/work/output",
-            destination=Path("output"),
-        )
+        runner.download(source="/work/output", destination=Path("output"))
     expect(actual=docker.call_count, expected=2)
 
 
@@ -210,15 +191,9 @@ def test_copy_failure_is_transfer_error() -> None:
                 stderr="missing",
             ),
         ),
-        pytest.raises(
-            expected_exception=TransferError,
-            match="missing",
-        ),
+        pytest.raises(expected_exception=TransferError, match="missing"),
     ):
-        runner.download(
-            source="/missing",
-            destination=Path("output"),
-        )
+        runner.download(source="/missing", destination=Path("output"))
 
 
 def test_close_stops_and_removes_container() -> None:
@@ -239,6 +214,25 @@ def test_close_stops_and_removes_container() -> None:
         reason="container should detach after close",
     )
     expect(actual=docker.call_count, expected=2)
+
+
+def test_failed_removal_retains_the_cleanup_handle() -> None:
+    """Never report a disposable worker as gone when Docker refused cleanup."""
+    runner: DockerRunner = _attached()
+    with (
+        patch(
+            target="tools.conjure.docker.run",
+            return_value=CompletedProcess(
+                args=(),
+                returncode=1,
+                stdout="",
+                stderr="daemon unavailable",
+            ),
+        ),
+        pytest.raises(expected_exception=QemuRunnerError, match="removal"),
+    ):
+        runner.close()
+    check(condition=runner.is_running, reason="failed cleanup handle lost")
 
 
 def test_operations_require_started_container() -> None:

@@ -2,7 +2,7 @@
 
 Execution log for `2026-10-24-maire-evocator-partition.md`.
 Branch: `feat/maire-evocator-partition` (worktree
-`/Users/joaolopes/kairos-toolbox-maire`; the owner's main checkout stayed
+`~/kairos-toolbox-maire`; the owner's main checkout stayed
 dirty, per R12).
 
 ## Tool invocations (verified on this machine, 2026-10-24)
@@ -44,8 +44,8 @@ blocker for Tasks 24/33; each build provisions its own.
   instead — honest attribution. Flag for owner if the Claude trailer is
   required verbatim.
 - Worktree: main checkout had uncommitted owner edits; all work happens in
-  `/Users/joaolopes/kairos-toolbox-maire` on `feat/maire-evocator-partition`.
-- Exactus source of truth is `/Users/joaolopes/Exactus/exactus/` (repo);
+  `~/kairos-toolbox-maire` on `feat/maire-evocator-partition`.
+- Exactus source of truth is `~/Exactus/exactus/` (repo);
   `package_bundle.zip` supplies only the six `bin/zstd_portable/*.zip`
   archives. Read-only in both cases.
 
@@ -61,7 +61,7 @@ blocker for Tasks 24/33; each build provisions its own.
 ### Task 1 — zstd_portable port
 
 - Module: `tools/stationer/partition/zstd_portable/__init__.py` (~700 lines)
-  ported from `/Users/joaolopes/Exactus/exactus/packages/zstd_portable/`.
+  ported from `~/Exactus/exactus/packages/zstd_portable/`.
 - Dropped: `export_package` / `directory_inventory` dependency (per plan;
   installer staging now belongs to maire).
 - Dropped: `Path.parents[3]` fallback payload lookup — payloads only resolve
@@ -215,3 +215,144 @@ blocker for Tasks 24/33; each build provisions its own.
 - Stationer suite: 393 passed, 1 known environmental failure.
 - Partition CLI round trip: 5 test_cli cases + architecture guard green.
 - Tag: checkpoint/phase-1 on ae35eb0.
+
+## 2026-10-25 — coverage fixes and build-piece cache (Claude session)
+
+Coverage violations reported by `exactus --coverage_tests`:
+
+| File | Reported | Measured on a clean run | Action |
+|---|---|---|---|
+| `tools/stationer/remote_builder.py` | 48.58% | 86% (the report came from an aborted run: top-level imports showed as uncovered) | none needed |
+| `tools/stationer/__main__.py` | 0% | 0% → **100%** | `tests/tools/stationer/test_main.py` (16 tests) |
+| `tools/stationer/partition/launcher.py` | 66.82% | 67% → **89%** | `tests/tools/stationer/partition/test_launcher_edges.py` (23 tests) |
+
+Two `Runtime` branches in `launcher.py` ("Unsupported tool kind", "Duplicate
+tool name") cannot be reached through a validated catalog; they remain
+defensive and uncovered on purpose.
+
+Task 22C (build-piece cache) added to the plan at the owner's request;
+Slice A (keys and planning) implemented: `tools/stationer/build_cache/`,
+23 tests, 100% coverage. Slices B–F open.
+
+Not yet confirmed: the full `exactus --coverage_tests` gate (run started in
+the background; result to be recorded here). The earlier baseline had one
+environmental failure (`test_windows_pipeline_via_qemu_worker`, needs the
+Windows QEMU worker) which can make the gate report "run did not complete".
+
+### Gate result after the fixes (2026-10-25, `exactus --coverage_tests`)
+
+- Findings 4 → 1. Resolved: `tools/stationer/__main__.py` (untested), `remote_builder.py` and `partition/launcher.py` (per-file minimum).
+- 1398 tests ran and passed, 0 failed; Python coverage 94.0% (min 90), JavaScript 95.1%.
+- Remaining finding: `coverage-evidence`. Pytest shard 0 exits with status -15 (SIGTERM) after the tests complete, so the evidence check reports "run did not complete". **Owner is handling this**; not investigated further from this side. Do not weaken the gate.
+
+### Plan additions requested on 2026-10-25
+
+- Task 22C Slice G: prepared pieces (unpacked, organized, pruned, smoke-tested).
+- Task 22D: parallel runs, grouped payload, global + step progress.
+- Task 22 now builds from one grouped payload per guest.
+
+### Task 6 — maire scaffold (2026-10-25, Claude session)
+
+- Files: `tools/maire/{__init__,__main__,cli,product,maire_entry}.py`, `pyproject.toml`, `templates/stationer.toml`, `README.md`; docs in `docs/tools/maire/`; tests in `tests/tools/maire/` (cli, main, product/manifest).
+- Gates: ruff 0, `ruff format --check` clean, basedpyright 0 errors, 13 tests passed, coverage 98% (`maire_entry.py` 80%: the `if __name__ == "__main__"` false branch is unreachable when the script is run).
+- Packaging proof: `uv build --wheel tools/maire` → `maire-0.1.0-py3-none-any.whl`; installed into a scratch venv, `maire --version`, `python -m maire --version`, `import maire`, and `maire/maire_entry.py` all work. No repo litter.
+- Deviations from the plan text: relative imports inside `tools/maire` (so the code runs as `tools.maire` and as `maire`, like district); `--version` and `--help` are real, no placeholder subcommands.
+- Findings recorded as R25 (L0 foundation is not a distribution, so a frozen/PyPI maire cannot import the partition engine) and R26 (generic pyz bootstrap should live once in stationer).
+- Test helper duplication noted for Task 32C: `tests/tools/{stationer,conjure}/helpers.py` carry their own `expect/check`; maire's tests import stationer's for now.
+- Not run: the full `exactus --coverage_tests` gate after adding maire; the owner is handling the unrelated -15 pytest-shard exit.
+
+### Plan revision — updates live in maire (2026-10-25, owner request)
+
+> Superseded the same day: `evocator` was merged into `maire` (see the entry "evocator merged into maire" below). The `tools/evocator` thin tool described here no longer exists in the plan.
+
+- Update checking and management is now `maire.updates` with a public, easy-to-use `Updater` API (`check`, `plan`, `apply`); see Task 28A in the plan and the revision note in the spec's evocator section.
+- `tools/evocator` becomes the thin tool (command, scheduler wiring, self-update, installer). `district` imports `maire.updates` directly. No evocator code has been written yet, so nothing needed to be undone.
+- This was the owner's "maybe"; recommendation recorded as a design call. Revert path: move `tools/maire/updates/` back under `tools/evocator/` before Task 28.
+
+### Plan addition — the skin wraps the whole app (2026-10-25, owner idea)
+
+- Owner idea: the same thin shell that creates the pre-installer can wrap the finished application as a version-aware, download-on-demand launcher.
+- Recorded as spec section "The skin: one thin shell, three modes" and plan Task 24A (`maire.shell`). No new binary: the skin is the small `maire` flavor in install / launch / update mode, composed from `partition/launcher`, `EnsurePython` and `maire.updates`.
+- Task 28A gains `Updater.stage` and `Updater.ensure` for the skin. Ownership map gains the launcher row; `district/pyz_main.py` is retired in 32B. Effort for Phase 4 raised to 2.5–3 sessions.
+- New risks R27–R31 (startup cost of onefile binaries, Windows has no exec, update during launch, trust of the download path, one skin for many apps). Trust and signing remain an open decision, not claimed solved.
+- Nothing built; Task 24A starts with a throwaway startup-cost spike. Marked proposed until the owner confirms the open calls.
+
+### Plan revision — evocator merged into maire (2026-10-25, owner decision)
+
+- `tools/evocator` no longer exists in the plan. Updates are `maire.updates` and the `maire update` command; launching is the skin `maire.shell`. Projects are now 6 tools and 4 plugins (10, not 11); the layer table has one layer fewer (stationer and district are L3).
+- Task 28 to 32 now live entirely under `tools/maire/updates/`; the scheduler runs `maire update --all --apply`; kill switch is `MAIRE_UPDATES_DISABLE=1`; update state lives under `~/.maire/updates/<project>/`.
+- Task 28A gains the trust seam (`trust.check_root`, `ChecksumTrust` default) and a Step 1b to check whether Bowman can sign before any new crypto code. The partition catalog's `root_sha256` is the single value a later signature covers.
+- Kept: the plan file name and the branch name still contain `evocator` (history and links). Code touched: only `tests/tools/stationer/test_architecture.py` (removed the dead sibling name).
+
+### Owner priority: build layout first (2026-10-25)
+
+- Owner direction: builds belong inside `build/`; existing content goes under `build/bin/...`; `build/lib/tools/<name>/` holds the frozen snapshots; installers and `lib` must exist for **all** plugins and packages (10 projects).
+- Done: Task 20 (`layout.py`, routing, PyPI builder, publisher, docs) and the writer of Task 25 (`snapshot.py`). Existing `build/` migrated by rename into `build/bin/{linux,macos,windows}/<arch>/<abi>/tools/district` and `build/bin/pypi/tools/{bowman,district}`; `SHA256SUMS`, `artifacts.json`, `BUILD.md` rewritten and all 24 digests re-verified. `build/lib/tools/district/1.0.1` (28 files) and `build/lib/tools/bowman/0.1.0` (4 files) created and verified with `shasum -c`.
+- Config: `maire`, `bowman`, `district` `pyproject.toml` wheel scratch moved from `.build-cache/` to `build/.work/<name>/`; stray `tools/maire/{build,maire.egg-info}` and `.build-cache` removed (they came from my direct `uv build`, contrary to my earlier "no repo litter" note).
+- Task 6A in progress: `tests/tools/hermetic.py`, `tests/tools/conftest.py`, root-conftest hooks and `test_hermetic.py` (37 tests) pass; the dogfood step over the whole suite is the next check. Exception named `RealMachineAccessError` (the rules require the `Error` suffix).
+- **Not yet true:** installers and `lib` for the other 4 tools (`charter`, `conjure`, `stationer`, `maire`) and the 4 plugins. That needs Task 21 (manifests and kinds for all 10) and real builds on Docker/VMs through `conjure`; nothing has been built for them yet.
+- Not mine: `tests/tools/stationer/partition/test_launcher_runtime.py` appeared untracked with 26 ruff line-length errors.
+
+### Tasks 7–9 — Maire model and declarative wizards (2026-10-25)
+
+- Task 7: frozen typed answers, install requests, dependency specs, ordered
+  effects and atomic versioned receipts. Schema 0 upgrades to schema 1;
+  newer schemas fail with upgrade guidance.
+- Task 8: portable expression AST (`Eq`, `In`, `HasValue`, `Not`, `And`,
+  `Or`) with deterministic evaluation and validated JSON round trips.
+- Task 9: renderer-independent fields, pages, transitions and the tool,
+  extension and uninstall wizards. Validation covers required controls,
+  control value types, progressive disclosure and file/directory paths.
+- Integration: the wizard's automatic, browse, download and detected-Python
+  choices now map directly into `InstallRequest`; `maire.model` and
+  `maire.tree` are included in the wheel.
+- Focused gates: 61 Maire tests passed before the integration cases were
+  added; Ruff and BasedPyright were clean. Final gate results follow below.
+
+### Task 10 — Injected discovery (2026-10-25)
+
+- Added immutable `Environment` snapshots so discovery does not read ambient
+  home, PATH or environment variables.
+- Interpreter discovery covers PATH, uv, pyenv, conda and conventional
+  system layouts; results are deduplicated, filtered to Python 3.13+ and
+  sorted newest first with deterministic source/path tie-breaks.
+- The existing six-product VS Code-compatible editor table now has one owner
+  in Maire and detects editors by injected PATH or product directory. The
+  four old installer copies remain until Task 27, as planned.
+- Focused gate: 73 Maire tests passed; Ruff and BasedPyright reported zero
+  diagnostics. Packaging verification and broader gates follow below.
+- Better Design review found that the planned `Page` model left primary
+  action labels to each renderer, which would produce ambiguous “Continue”
+  controls and cross-platform drift. `Page.action` now carries an explicit
+  outcome label for every interactive step; progress pages intentionally
+  have no primary action.
+
+---
+
+## 2026-10-26 — District `tmux` shell promotion, Bowman status frame, hooks, and fresh audit
+
+### Completed in this session
+
+1. **Hook-to-`tmux` promotion with durable history (`tools/district/core.py`, `tools/district/cli.py`, `tools/district/hook_session.py`):**
+   - `District.attach` and `HookSessions.ensure_tmux` promote hook-backed agent sessions (`codex`, `devin`, `claude-code`) into persistent `tmux` sessions (`district-<id>`) while preserving `id`, `uuid`, `agent`, `agent_session`, `surface`, `editor`, `cwd`, `workspace`, and `agent_state`.
+   - `District._prepare_history` materializes SQLite `command_transcript` records into `~/.district/history/<id>/transcript.ansi` (replayed into `tmux` pane scrollback with `history-limit 50000`) and seeds `~/.district/history/<id>/.zsh_history` / `.bash_history` via `HISTFILE`.
+2. **Bowman `tmux` layout, mouse scroll, persistent selection, and right-click menu (`tools/district/core.py`):**
+   - `District.configure_tmux` applies `bowman.tmux.TmuxStatusManager` (`status-position bottom`, `status-interval 60`, `DISTRICT │ <id> │ <agent>` on the left, `<state> │ attached: <n> │ <cmd> │ Ctrl+K stop · Ctrl+B d detach │ %H:%M` on the right).
+   - Enabled `mouse on` for terminal I/O scrollback (`copy-mode -e`), bound `MouseDragEnd1Pane` to `copy-pipe-no-clear pbcopy \; send-keys -X stop-selection` and `MouseDown1Pane` to `clear-selection`, and bound `MouseDown3Pane` / `MouseDown3StatusLeft` to `display-menu -O`.
+3. **Devin hook parity & native PNG QR (`tools/district/devin.py`, `tools/district/hook_prompt.py`, `pyproject.toml`):**
+   - `DevinHooks` registers and handles `SessionStart`, `UserPromptSubmit`, `PreToolUse` (`exec`), `PostToolUse` (`exec`), `PostToolUseFailure` (`exec`), `Stop`, `StopFailure`, and `SessionEnd`.
+   - `DevinHooks.run_hook` injects `DEVIN_SESSION_ID`, `DISTRICT_AGENT=devin`, `DISTRICT_AGENT_SESSION`, `DISTRICT_SESSION_ID`, and `DISTRICT_SESSION_UUID` via `PreToolUse` `updatedInput` and tees live stdout/stderr into the session's `tmux` pane TTY (`#{pane_tty}`).
+   - Calibrated `devin.{agent,vscode,desktop,plugin}` in `pyproject.toml` to use `presentation = "image"` (`ratio = 3.4`).
+4. **`WatchTui` viewport bounding & change-only redraws (`tools/district/tui.py`):**
+   - Bounded `WatchTui.render` to terminal `(columns, lines)` with a pinned bottom status bar and suppressed 1-second redraws when only `age_seconds` changes.
+
+### Fresh Exactus Audit Summary (2026-10-26 12:02 UTC)
+
+| Gate | Status | Details |
+| --- | --- | --- |
+| `docs` | **PASS** | 0 findings across 574 targets |
+| `kwargs_typehints` | **PASS** | 0 findings across 468 Python files (100% signature hint coverage) |
+| `readme` | **PASS** | 0 findings across 115 targets |
+| `performance` | **PASS** | 0 findings |
+| `lints` | **FAIL** | 150 findings across 17 files (2 Python `PY007`, 3 test `bad-assignment`, 3 `HTML002`, 142 JS/TS in `web/js/activity/*.js`, `passkeys.js`, `ansi.js`, and 2 JS test files) — cataloged in `TODO.md` §2 and `2026-10-26-district-frontend-roadmap.md` §22 |
+| `coverage_tests` | **FAIL** | 1773 passed, 0 failed, 7 skipped (`--real-machine` VM/Docker tests in `test_real_pipelines.py` and `test_portable_installer_qemu.py`) |

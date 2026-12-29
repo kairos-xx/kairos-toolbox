@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from textwrap import dedent
 from typing import TYPE_CHECKING
 
 import pytest
@@ -19,7 +20,22 @@ def test_load_config() -> None:
     with TemporaryDirectory() as directory:
         path: Path = Path(directory) / "release.toml"
         path.write_text(
-            data='[repository]\nowner="o"\nname="r"\n[projects.a]\npath="a"\nversion="1.0.0"\n[projects.b]\npath="b"\nversion="2.0.0"\ndepends_on=["a"]\n',
+            data=(
+                dedent(
+                    text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.a]
+    path="a"
+    version="1.0.0"
+    [projects.b]
+    path="b"
+    version="2.0.0"
+    depends_on=["a"]
+    """,
+                )
+            ),
             encoding="utf-8",
         )
         config: Config = load_config(path=path)
@@ -41,9 +57,16 @@ def test_version_is_read_from_the_first_version_file() -> None:
         path: Path = root / "release.toml"
         path.write_text(
             data=(
-                '[repository]\nowner="o"\nname="r"\n'
-                '[projects.a]\npath="p"\n'
-                'version_files=["p/product.py"]\n'
+                dedent(
+                    text="""\
+    [repository]
+    owner="o"
+    name="r"
+    [projects.a]
+    path="p"
+    version_files=["p/product.py"]
+    """,
+                )
             ),
             encoding="utf-8",
         )
