@@ -13,6 +13,7 @@ No direct files besides this README.
 
 - [`arach/`](arach/README.md) — `tools/arach/core.py` is a dependency-free Python 3.13 HTTP downloader designed for concurrent batch transfers, range-based multi-connection downloads, terminal dashboards, machine-readable live activity, and final reports.
 - [`bowman/`](bowman/README.md) — Bowman is the reusable URI security/trust layer under `tools/bowman`. District Terminal consumes Bowman through its own `bowman_api.py` adapter.
+- [`agentbridge/`](agentbridge/README.md) — Review and readiness documentation for the owner-mediated local message bridge.
 - [`charter/`](charter/README.md) — `tools.charter` exposes a local TCP port through a managed public endpoint — `ngrok`, `pinggy`, `tunnl`, `runlocal` or `direct` — with one layered settings system (`\[tool.charter\]`), a keep-alive/TTL lifecycle model and anonymous URL shortening. District Terminal and the stationer's remote workers consume it.
 - [`conjure/`](conjure/README.md) — `conjure` is a host/guest-agnostic job execution layer for local hosts, QEMU virtual machines, and Docker containers.
 - [`district/`](district/README.md) — Complete architecture, configuration and Python API reference for the District Terminal control plane.
