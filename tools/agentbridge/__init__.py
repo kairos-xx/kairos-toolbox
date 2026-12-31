@@ -1,7 +1,7 @@
 # Copyright (c) 2026
 """Project-independent local message bridge; no automatic provider access."""
 
-from .mailbox import (
+from tools.agentbridge.mailbox import (
     Dispatch,
     Enrollment,
     Mailbox,

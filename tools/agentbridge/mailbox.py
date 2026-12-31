@@ -376,53 +376,6 @@ class Mailbox:
                 routine_requests=dict(self._routine_requests),
             )
 
-    def _authorize_owner(self, *, owner: str) -> None:
-        """Require exact owner capability.
-
-        Args:
-            owner: Presented local capability.
-
-        Raises:
-            PermissionError: If authority does not match.
-
-        """
-        if not compare_digest(self._owner, _digest(token=owner)):
-            msg: str = "Owner authority required"
-            raise PermissionError(msg)
-
-    def _authorized(
-        self,
-        *,
-        session_id: str,
-        token: str,
-        adapter: bool,
-    ) -> Session:
-        """Find one active session with the appropriate capability.
-
-        Args:
-            session_id: Enrollment identity.
-            token: Scoped capability.
-            adapter: Whether adapter authority is required.
-
-        Returns:
-            Matching active session.
-
-        Raises:
-            PermissionError: If the enrollment or capability does not match.
-
-        """
-        session: Session | None = self._sessions.get(session_id)
-        grant: tuple[bytes, bytes] | None = self._grants.get(session_id)
-        if (
-            session is None
-            or not session.active
-            or grant is None
-            or not compare_digest(grant[int(adapter)], _digest(token=token))
-        ):
-            msg: str = "Scoped enrollment required"
-            raise PermissionError(msg)
-        return session
-
     def enroll(
         self,
         *,
@@ -566,22 +519,6 @@ class Mailbox:
         self._authorize_owner(owner=owner)
         with self._lock:
             return tuple(self._routines.values())
-
-    def _routine_allowed(self, *, request_id: str) -> bool:
-        """Check routine deadline and revocation immediately before delivery.
-
-        Args:
-            request_id: Candidate receipt identity.
-
-        Returns:
-            Whether the routine is valid or the request was reviewed.
-
-        """
-        identifier: str | None = self._routine_requests.get(request_id)
-        if identifier is None:
-            return True
-        grant: RoutineGrant = self._routines[identifier]
-        return grant.active and grant.expires_at > datetime.now(tz=UTC)
 
     def submit_routine(
         self,
@@ -814,7 +751,8 @@ class Mailbox:
                 else Dispatch(
                     session=session,
                     receipt=self._transition(
-                        receipt=pending, state=State.RUNNING,
+                        receipt=pending,
+                        state=State.RUNNING,
                     ),
                 )
             )
@@ -1021,6 +959,69 @@ class Mailbox:
             for receipt in tuple(self._receipts.values()):
                 if receipt.session_id == session_id:
                     self._retire(receipt=receipt)
+
+    def _authorize_owner(self, *, owner: str) -> None:
+        """Require exact owner capability.
+
+        Args:
+            owner: Presented local capability.
+
+        Raises:
+            PermissionError: If authority does not match.
+
+        """
+        if not compare_digest(self._owner, _digest(token=owner)):
+            msg: str = "Owner authority required"
+            raise PermissionError(msg)
+
+    def _authorized(
+        self,
+        *,
+        session_id: str,
+        token: str,
+        adapter: bool,
+    ) -> Session:
+        """Find one active session with the appropriate capability.
+
+        Args:
+            session_id: Enrollment identity.
+            token: Scoped capability.
+            adapter: Whether adapter authority is required.
+
+        Returns:
+            Matching active session.
+
+        Raises:
+            PermissionError: If the enrollment or capability does not match.
+
+        """
+        session: Session | None = self._sessions.get(session_id)
+        grant: tuple[bytes, bytes] | None = self._grants.get(session_id)
+        if (
+            session is None
+            or not session.active
+            or grant is None
+            or not compare_digest(grant[int(adapter)], _digest(token=token))
+        ):
+            msg: str = "Scoped enrollment required"
+            raise PermissionError(msg)
+        return session
+
+    def _routine_allowed(self, *, request_id: str) -> bool:
+        """Check routine deadline and revocation immediately before delivery.
+
+        Args:
+            request_id: Candidate receipt identity.
+
+        Returns:
+            Whether the routine is valid or the request was reviewed.
+
+        """
+        identifier: str | None = self._routine_requests.get(request_id)
+        if identifier is None:
+            return True
+        grant: RoutineGrant = self._routines[identifier]
+        return grant.active and grant.expires_at > datetime.now(tz=UTC)
 
     def _retire(self, *, receipt: Receipt) -> None:
         """Retire uncompleted receipt while owner holds the lock.

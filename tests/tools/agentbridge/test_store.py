@@ -144,7 +144,9 @@ def test_durable_exchange_and_reopen(tmp_path: Path) -> None:
                     "result": "Fixture complete",
                 },
             )
-            + "\n",
+            + """\
+
+""",
         ),
         writer=output,
     )
@@ -225,14 +227,16 @@ def test_attempt_survives_write_failure(tmp_path: Path) -> None:
         raise OSError(msg)
 
     with pytest.raises(
-        expected_exception=OSError, match="Synthetic native failure",
+        expected_exception=OSError,
+        match="Synthetic native failure",
     ):
         store.emit(dispatch=dispatch, adapter=enrollment.adapter, write=fail)
     reopened: PersistentMailbox = PersistentMailbox(
         directory=tmp_path / "mailbox",
     )
     with pytest.raises(
-        expected_exception=ValueError, match="Delivery already attempted",
+        expected_exception=ValueError,
+        match="Delivery already attempted",
     ):
         reopened.emit(
             dispatch=dispatch,
@@ -249,7 +253,8 @@ def test_attempt_survives_write_failure(tmp_path: Path) -> None:
     reopened.revoke(owner=owner, session_id=enrollment.identifier)
     _expect(condition=store.history(owner=owner)[0].state == State.UNCERTAIN)
     with pytest.raises(
-        expected_exception=PermissionError, match="Scoped enrollment required",
+        expected_exception=PermissionError,
+        match="Scoped enrollment required",
     ):
         reopened.verify_active(dispatch=dispatch, adapter=enrollment.adapter)
 
@@ -272,7 +277,8 @@ def test_refuse_permissions_and_corruption(tmp_path: Path) -> None:
     state.chmod(mode=0o600)
     _ = state.write_text(data='{"schema":999}', encoding="utf-8")
     with pytest.raises(
-        expected_exception=ValueError, match="Unsupported mailbox schema",
+        expected_exception=ValueError,
+        match="Unsupported mailbox schema",
     ):
         _ = store.sessions(owner=owner)
     alias: Path = tmp_path / "alias"
@@ -404,7 +410,8 @@ def test_invalid_routine(*, tmp_path: Path) -> None:
         (1, datetime.now(tz=UTC) - timedelta(seconds=1)),
     ):
         with pytest.raises(
-            expected_exception=ValueError, match="Invalid finite",
+            expected_exception=ValueError,
+            match="Invalid finite",
         ):
             _ = store.grant_routine(
                 owner=owner,
@@ -417,7 +424,8 @@ def test_invalid_routine(*, tmp_path: Path) -> None:
                 ),
             )
     with pytest.raises(
-        expected_exception=TypeError, match="fixed routine action",
+        expected_exception=TypeError,
+        match="fixed routine action",
     ):
         _ = store.grant_routine(
             owner=owner,
@@ -485,7 +493,8 @@ def test_wrong_routine_scope(tmp_path: Path) -> None:
         policy=policy,
     )
     with pytest.raises(
-        expected_exception=PermissionError, match="outside enrollment",
+        expected_exception=PermissionError,
+        match="outside enrollment",
     ):
         _ = store.submit_routine(
             session_id=other.identifier,
@@ -505,7 +514,8 @@ def test_wrong_routine_scope(tmp_path: Path) -> None:
         policy=policy,
     )
     with pytest.raises(
-        expected_exception=ValueError, match="Conflicting routine",
+        expected_exception=ValueError,
+        match="Conflicting routine",
     ):
         _ = store.submit_routine(
             session_id=session.identifier,

@@ -34,7 +34,7 @@ from time import monotonic, sleep
 from typing import Final, cast, final
 from uuid import uuid4
 
-from .mailbox import (
+from tools.agentbridge.mailbox import (
     Dispatch,
     Enrollment,
     HostState,
@@ -559,138 +559,6 @@ class PersistentMailbox:
                 raise FileExistsError(msg)
         return store
 
-    @contextmanager
-    def _locked(self) -> Generator[int]:
-        """Acquire a bounded exclusive lock on a verified private directory.
-
-        Yields:
-            Open directory descriptor, owned by this transaction.
-
-        Raises:
-            TimeoutError: If another operation holds the lock too long.
-
-        """
-        descriptor: int = open_descriptor(
-            path=self._directory,
-            flags=O_RDONLY | O_DIRECTORY | StoreLimits.safe_flags,
-        )
-        try:
-            _check_descriptor(descriptor=descriptor, directory=True)
-            lock: int = open_descriptor(
-                path=StoreLimits.lock_name,
-                flags=O_RDWR | O_CREAT | StoreLimits.safe_flags,
-                mode=StoreLimits.file_mode,
-                dir_fd=descriptor,
-            )
-            try:
-                _check_descriptor(descriptor=lock, directory=False)
-                deadline: float = monotonic() + StoreLimits.lock_seconds
-                while True:
-                    try:
-                        flock(lock, LOCK_EX | LOCK_NB)
-                        break
-                    except BlockingIOError:
-                        if monotonic() >= deadline:
-                            msg: str = "Mailbox lock is busy"
-                            raise TimeoutError(msg) from None
-                        sleep(StoreLimits.tick_seconds)
-                yield descriptor
-            finally:
-                close(fd=lock)
-        finally:
-            close(fd=descriptor)
-
-    @staticmethod
-    def _load(*, descriptor: int) -> Mailbox:
-        """Restore an exact bounded private snapshot.
-
-        Args:
-            descriptor: Locked directory descriptor.
-
-        Returns:
-            Trusted in-process mailbox reconstructed from durable state.
-
-        Raises:
-            ValueError: If snapshot exceeds the storage budget.
-
-        """
-        opened: int = open_descriptor(
-            path=StoreLimits.state_name,
-            flags=O_RDONLY | StoreLimits.safe_flags,
-            dir_fd=descriptor,
-        )
-        try:
-            _check_descriptor(descriptor=opened, directory=False)
-            size: int = fstat(fd=opened).st_size
-            if size > StoreLimits.bytes:
-                msg: str = "Mailbox storage budget exceeded"
-                raise ValueError(msg)
-            with fdopen(fd=opened, mode="rb", closefd=False) as reader:
-                raw: bytes = reader.read(size + 1)
-            if len(raw) != size:
-                msg = "Mailbox state changed while reading"
-                raise ValueError(msg)
-            return Mailbox.restore_for_host(state=_deserialize(raw=raw))
-        finally:
-            close(fd=opened)
-
-    @staticmethod
-    def _save(*, descriptor: int, mailbox: Mailbox) -> None:
-        """Write a new private state file and atomically replace the old one.
-
-        Args:
-            descriptor: Locked directory descriptor.
-            mailbox: Current trusted in-process state.
-
-        """
-        raw: bytes = _serialize(state=mailbox.state_for_host())
-        temporary: str = ".state-" + uuid4().hex
-        opened: int = open_descriptor(
-            path=temporary,
-            flags=O_WRONLY | O_CREAT | O_EXCL | StoreLimits.safe_flags,
-            mode=StoreLimits.file_mode,
-            dir_fd=descriptor,
-        )
-        try:
-            with fdopen(fd=opened, mode="wb", closefd=False) as writer:
-                _ = writer.write(raw)
-                writer.flush()
-                fsync(fd=opened)
-            replace(
-                src=temporary,
-                dst=StoreLimits.state_name,
-                src_dir_fd=descriptor,
-                dst_dir_fd=descriptor,
-            )
-            fsync(fd=descriptor)
-        finally:
-            close(fd=opened)
-            with suppress(FileNotFoundError):
-                unlink(path=temporary, dir_fd=descriptor)
-
-    def _apply[T](
-        self,
-        *,
-        operation: Callable[[Mailbox], T],
-        persist: bool,
-    ) -> T:
-        """Execute a fixed operation under a fresh durable transaction.
-
-        Args:
-            operation: Trusted implementation callback, never wire input.
-            persist: Whether operation modifies state.
-
-        Returns:
-            Exact operation result.
-
-        """
-        with self._locked() as descriptor:
-            mailbox: Mailbox = self._load(descriptor=descriptor)
-            result: T = operation(mailbox)
-            if persist:
-                self._save(descriptor=descriptor, mailbox=mailbox)
-            return result
-
     def enroll(
         self,
         *,
@@ -1041,3 +909,135 @@ class PersistentMailbox:
             ),
             persist=True,
         )
+
+    @staticmethod
+    def _load(*, descriptor: int) -> Mailbox:
+        """Restore an exact bounded private snapshot.
+
+        Args:
+            descriptor: Locked directory descriptor.
+
+        Returns:
+            Trusted in-process mailbox reconstructed from durable state.
+
+        Raises:
+            ValueError: If snapshot exceeds the storage budget.
+
+        """
+        opened: int = open_descriptor(
+            path=StoreLimits.state_name,
+            flags=O_RDONLY | StoreLimits.safe_flags,
+            dir_fd=descriptor,
+        )
+        try:
+            _check_descriptor(descriptor=opened, directory=False)
+            size: int = fstat(fd=opened).st_size
+            if size > StoreLimits.bytes:
+                msg: str = "Mailbox storage budget exceeded"
+                raise ValueError(msg)
+            with fdopen(fd=opened, mode="rb", closefd=False) as reader:
+                raw: bytes = reader.read(size + 1)
+            if len(raw) != size:
+                msg = "Mailbox state changed while reading"
+                raise ValueError(msg)
+            return Mailbox.restore_for_host(state=_deserialize(raw=raw))
+        finally:
+            close(fd=opened)
+
+    @staticmethod
+    def _save(*, descriptor: int, mailbox: Mailbox) -> None:
+        """Write a new private state file and atomically replace the old one.
+
+        Args:
+            descriptor: Locked directory descriptor.
+            mailbox: Current trusted in-process state.
+
+        """
+        raw: bytes = _serialize(state=mailbox.state_for_host())
+        temporary: str = ".state-" + uuid4().hex
+        opened: int = open_descriptor(
+            path=temporary,
+            flags=O_WRONLY | O_CREAT | O_EXCL | StoreLimits.safe_flags,
+            mode=StoreLimits.file_mode,
+            dir_fd=descriptor,
+        )
+        try:
+            with fdopen(fd=opened, mode="wb", closefd=False) as writer:
+                _ = writer.write(raw)
+                writer.flush()
+                fsync(fd=opened)
+            replace(
+                src=temporary,
+                dst=StoreLimits.state_name,
+                src_dir_fd=descriptor,
+                dst_dir_fd=descriptor,
+            )
+            fsync(fd=descriptor)
+        finally:
+            close(fd=opened)
+            with suppress(FileNotFoundError):
+                unlink(path=temporary, dir_fd=descriptor)
+
+    @contextmanager
+    def _locked(self) -> Generator[int]:
+        """Acquire a bounded exclusive lock on a verified private directory.
+
+        Yields:
+            Open directory descriptor, owned by this transaction.
+
+        Raises:
+            TimeoutError: If another operation holds the lock too long.
+
+        """
+        descriptor: int = open_descriptor(
+            path=self._directory,
+            flags=O_RDONLY | O_DIRECTORY | StoreLimits.safe_flags,
+        )
+        try:
+            _check_descriptor(descriptor=descriptor, directory=True)
+            lock: int = open_descriptor(
+                path=StoreLimits.lock_name,
+                flags=O_RDWR | O_CREAT | StoreLimits.safe_flags,
+                mode=StoreLimits.file_mode,
+                dir_fd=descriptor,
+            )
+            try:
+                _check_descriptor(descriptor=lock, directory=False)
+                deadline: float = monotonic() + StoreLimits.lock_seconds
+                while True:
+                    try:
+                        flock(lock, LOCK_EX | LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if monotonic() >= deadline:
+                            msg: str = "Mailbox lock is busy"
+                            raise TimeoutError(msg) from None
+                        sleep(StoreLimits.tick_seconds)
+                yield descriptor
+            finally:
+                close(fd=lock)
+        finally:
+            close(fd=descriptor)
+
+    def _apply[T](
+        self,
+        *,
+        operation: Callable[[Mailbox], T],
+        persist: bool,
+    ) -> T:
+        """Execute a fixed operation under a fresh durable transaction.
+
+        Args:
+            operation: Trusted implementation callback, never wire input.
+            persist: Whether operation modifies state.
+
+        Returns:
+            Exact operation result.
+
+        """
+        with self._locked() as descriptor:
+            mailbox: Mailbox = self._load(descriptor=descriptor)
+            result: T = operation(mailbox)
+            if persist:
+                self._save(descriptor=descriptor, mailbox=mailbox)
+            return result

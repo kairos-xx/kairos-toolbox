@@ -59,7 +59,7 @@ def _call(
         source=StringIO(initial_value=dumps(obj=data)),
         output=output,
     )
-    return result, output.getvalue()
+    return (result, output.getvalue())
 
 
 def test_sender_and_owner(tmp_path: Path) -> None:
@@ -96,18 +96,13 @@ def test_sender_and_owner(tmp_path: Path) -> None:
     code, _ = _call(
         path=path,
         command="approve",
-        data={
-            **decision,
-            "capability": enrolled.sender,
-        },
+        data={**decision, "capability": enrolled.sender},
     )
     _check(condition=code == 1)
     code, output = _call(
         path=path,
         command="review",
-        data={
-            "capability": owner,
-        },
+        data={"capability": owner},
     )
     _check(condition=code == 0 and "Fixture only" in output)
     code, output = _call(path=path, command="approve", data=decision)
@@ -119,10 +114,7 @@ def test_sender_and_owner(tmp_path: Path) -> None:
     code, _ = _call(
         path=path,
         command="revoke",
-        data={
-            "capability": owner,
-            "session": enrolled.identifier,
-        },
+        data={"capability": owner, "session": enrolled.identifier},
     )
     _check(condition=code == 0)
     code, _ = _call(path=path, command="read", data=sender)
@@ -139,7 +131,8 @@ def test_cli_routine_and_reject(tmp_path: Path) -> None:
     owner: str = token_urlsafe(nbytes=32)
     path: Path = tmp_path / "bridge"
     store: PersistentMailbox = PersistentMailbox.create(
-        directory=path, owner=owner,
+        directory=path,
+        owner=owner,
     )
     enrolled: Enrollment = store.enroll(
         owner=owner,
@@ -164,29 +157,19 @@ def test_cli_routine_and_reject(tmp_path: Path) -> None:
     code, _ = _call(
         path=path,
         command="send",
-        data={
-            **sender,
-            "message": "Fixture only",
-        },
+        data={**sender, "message": "Fixture only"},
     )
     _check(condition=code == 0)
     code, output = _call(
         path=path,
         command="reject",
-        data={
-            "capability": owner,
-            "request": "fixture",
-        },
+        data={"capability": owner, "request": "fixture"},
     )
     _check(condition=code == 0 and "rejected" in output)
     code, output = _call(
         path=path,
         command="routine",
-        data={
-            **sender,
-            "request": "status",
-            "grant": grant.identifier,
-        },
+        data={**sender, "request": "status", "grant": grant.identifier},
     )
     _check(condition=code == 0 and "queued" in output)
     code, _ = _call(path=path, command="review", data={"unwanted": "fixture"})
@@ -208,7 +191,7 @@ def test_cli_input_refusals(
     for raw, command in (
         ("[]", "read"),
         ("{}", "unknown"),
-        ("a" * (cli.MAX_INPUT + 1), "read"),
+        ("a" * (cli.Constants.max_input + 1), "read"),
     ):
         result: int = cli.run(
             directory=tmp_path,
@@ -227,6 +210,8 @@ def test_cli_input_refusals(
         value=["fixture", str(object=tmp_path), "unknown"],
     )
     monkeypatch.setattr(
-        target=cli, name="stdin", value=StringIO(initial_value="{}"),
+        target=cli,
+        name="stdin",
+        value=StringIO(initial_value="{}"),
     )
     _check(condition=cli.main() == 1)

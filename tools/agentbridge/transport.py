@@ -7,7 +7,7 @@ from enum import StrEnum
 from json import dumps, loads
 from typing import Final, Protocol, TextIO, cast, final
 
-from .mailbox import (
+from tools.agentbridge.mailbox import (
     Dispatch,
     Limits,
     Provider,
@@ -111,7 +111,9 @@ def parse(*, line: str) -> dict[str, JSON]:
 
     """
     if (
-        not line.endswith("\n")
+        not line.endswith("""\
+
+""")
         or len(line.encode(encoding="utf-8")) > WireLimits.bytes
     ):
         msg: str = "Incomplete or oversized frame"
@@ -191,7 +193,9 @@ def codex_resume_frame(*, native_id: str, request_id: str) -> str:
             },
             separators=(",", ":"),
         )
-        + "\n"
+        + """\
+
+"""
     )
 
 
@@ -240,7 +244,10 @@ def _encode(*, dispatch: Dispatch) -> str:
         msg = "Provider has no wire transport"
         raise ValueError(msg)
     line: str = (
-        dumps(obj=frame, ensure_ascii=False, separators=(",", ":")) + "\n"
+        dumps(obj=frame, ensure_ascii=False, separators=(",", ":"))
+        + """\
+
+"""
     )
     if len(line.encode(encoding="utf-8")) > WireLimits.bytes:
         msg = "Encoded frame exceeds limit"
@@ -467,7 +474,9 @@ class AttachedStream:
             and message.get("role") == "assistant"
             and isinstance(content, list)
         ):
-            text = "\n".join(
+            text = """\
+
+""".join(
                 _string(value=block.get("text"))
                 for block in content
                 if isinstance(block, dict) and block.get("type") == "text"
@@ -497,7 +506,9 @@ class AttachedStream:
         identifier: str = checked_id(identifier=_string(value=row.get("id")))
         raw_phase: JSON = row.get("phase")
         if raw_phase is not None and raw_phase not in (
-            "commentary", "partial_answer", "final_answer",
+            "commentary",
+            "partial_answer",
+            "final_answer",
         ):
             msg = "Invalid completed assistant phase"
             raise ValueError(msg)
@@ -518,7 +529,8 @@ class AttachedStream:
                 len(value[1].encode(encoding="utf-8"))
                 for value in self._completed.values()
             )
-            + len(text.encode(encoding="utf-8")) > Limits.payload_bytes
+            + len(text.encode(encoding="utf-8"))
+            > Limits.payload_bytes
         ):
             msg = "Completed assistant items exceed budget"
             raise ValueError(msg)
@@ -614,7 +626,11 @@ class AttachedStream:
         return Event(kind=EventKind.ACK)
 
     def _codex_item(
-        self, *, method: JSON, params: dict[str, JSON], request: bool,
+        self,
+        *,
+        method: JSON,
+        params: dict[str, JSON],
+        request: bool,
     ) -> Event:
         """Interpret only already-correlated native item notifications.
 
@@ -684,7 +700,9 @@ class AttachedStream:
                 return self._terminal_codex(turn=turn)
         return (
             self._codex_item(
-                method=method, params=params, request="id" in frame,
+                method=method,
+                params=params,
+                request="id" in frame,
             )
             if params.get("turnId") == self._native_turn
             else Event(kind=EventKind.IGNORED)

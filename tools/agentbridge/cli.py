@@ -4,13 +4,24 @@
 from json import dumps, loads
 from pathlib import Path
 from sys import argv, stdin, stdout
-from typing import Final, TextIO, cast
+from typing import Final, TextIO, cast, final
 
-from .mailbox import Receipt, checked_text
-from .store import JSON, PersistentMailbox
+from tools.agentbridge.mailbox import Receipt, checked_text
+from tools.agentbridge.store import JSON, PersistentMailbox
 
-MAX_INPUT: Final[int] = 128 * 1024
-ARG_COUNT: Final[int] = 3
+
+@final
+class Constants:
+    """Group module-level constants.
+
+    Attributes:
+        max_input: Grouped module constant.
+        arg_count: Grouped module constant.
+
+    """
+
+    max_input: Final[int] = 128 * 1024
+    arg_count: Final[int] = 3
 
 
 def _text(*, row: dict[str, JSON], key: str) -> str:
@@ -147,12 +158,7 @@ def _owner(
     )
 
 
-def _dispatch(
-    *,
-    directory: Path,
-    command: str,
-    source: TextIO,
-) -> JSON:
+def _dispatch(*, directory: Path, command: str, source: TextIO) -> JSON:
     """Parse and scope a single local request.
 
     Args:
@@ -168,8 +174,8 @@ def _dispatch(
         TypeError: If request is not an object.
 
     """
-    raw: str = source.read(MAX_INPUT + 1)
-    if len(raw.encode(encoding="utf-8")) > MAX_INPUT:
+    raw: str = source.read(Constants.max_input + 1)
+    if len(raw.encode(encoding="utf-8")) > Constants.max_input:
         msg: str = "Input too large"
         raise ValueError(msg)
     parsed: JSON = cast(typ="JSON", val=loads(s=raw))
@@ -211,9 +217,16 @@ def run(
             source=source,
         )
     except (OSError, KeyError, TypeError, ValueError):
-        _ = output.write('{"ok":false,"error":"Request refused"}\n')
+        _ = output.write("""\
+{"ok":false,"error":"Request refused"}
+""")
         return 1
-    _ = output.write(dumps(obj={"ok": True, "result": result}) + "\n")
+    _ = output.write(
+        dumps(obj={"ok": True, "result": result})
+        + """\
+
+""",
+    )
     return 0
 
 
@@ -224,8 +237,10 @@ def main() -> int:
         Process status.
 
     """
-    if len(argv) != ARG_COUNT:
-        _ = stdout.write("Usage: agentbridge.cli MAILBOX OPERATION\n")
+    if len(argv) != Constants.arg_count:
+        _ = stdout.write("""\
+Usage: agentbridge.cli MAILBOX OPERATION
+""")
         return 2
     return run(
         directory=Path(argv[1]),

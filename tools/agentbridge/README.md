@@ -252,6 +252,7 @@ full provider SDK replacement or a general control-protocol dispatcher.
 
 ### Subdirectories
 
+- [`native/`](native/README.md) — macOS review of one message before it could be sent. **It works with synthetic data only.** It is not an authorization system: it opens no Touch ID prompt, reads no mailbox, contacts no agent and sends nothing.
 - [`skills/`](skills/README.md) — No direct files besides this README.
 
 <!-- exactus:inventory:end -->

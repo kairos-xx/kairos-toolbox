@@ -19,7 +19,7 @@ from tools.agentbridge import (
     State,
     cli,
 )
-from tools.agentbridge.relay import MAX_EVENTS, NativeBinding, Relay
+from tools.agentbridge.relay import Constants, NativeBinding, Relay
 from tools.agentbridge.store import PersistentMailbox
 from tools.agentbridge.transport import JSON, parse
 
@@ -115,7 +115,13 @@ def _wire(*frames: dict[str, JSON]) -> StringIO:
 
     """
     return StringIO(
-        initial_value="".join(dumps(obj=frame) + "\n" for frame in frames),
+        initial_value="".join(
+            dumps(obj=frame)
+            + """\
+
+"""
+            for frame in frames
+        ),
     )
 
 
@@ -146,7 +152,7 @@ def _enroll(
         for item in store.sessions(owner=owner)
         if item.identifier == enrollment.identifier
     )
-    return enrollment, session
+    return (enrollment, session)
 
 
 def _frames(*, provider: Provider) -> StringIO:
@@ -202,13 +208,10 @@ def test_independent_cli_relay(tmp_path: Path, provider: Provider) -> None:
     owner: str = token_urlsafe(nbytes=32)
     path: Path = tmp_path / "bridge"
     store: PersistentMailbox = PersistentMailbox.create(
-        directory=path, owner=owner,
-    )
-    enrollment, session = _enroll(
-        store=store,
+        directory=path,
         owner=owner,
-        provider=provider,
     )
+    enrollment, session = _enroll(store=store, owner=owner, provider=provider)
     data: dict[str, str] = {
         "capability": enrollment.sender,
         "session": session.identifier,
@@ -235,18 +238,13 @@ def test_independent_cli_relay(tmp_path: Path, provider: Provider) -> None:
         ),
     )
     _check(condition=relay.advance(owner=owner) is None)
-    _ = store.decide(
-        owner=owner,
-        request_id=data["request"],
-        approve=True,
-    )
+    _ = store.decide(owner=owner, request_id=data["request"], approve=True)
     receipt: Receipt | None = relay.advance(owner=owner)
     if provider == Provider.CLAUDE:
         _check(condition=receipt is not None and receipt.state == State.ASK)
         _check(
-            condition=(
-                receipt is not None and "private" not in receipt.response
-            ),
+            condition=receipt is not None
+            and "private" not in receipt.response,
         )
         receipt = relay.advance(owner=owner)
     _check(condition=receipt is not None and receipt.state == State.FINISHED)
@@ -306,7 +304,8 @@ def test_relay_retirement(tmp_path: Path) -> None:
         _ = relay.advance(owner=owner)
     store.revoke(owner=owner, session_id=session.identifier)
     with pytest.raises(
-        expected_exception=PermissionError, match="active owner enrollment",
+        expected_exception=PermissionError,
+        match="active owner enrollment",
     ):
         _ = relay.advance(owner=owner)
     _check(condition=store.history(owner=owner)[0].state == State.UNCERTAIN)
@@ -330,7 +329,7 @@ def test_finite_event_batch(tmp_path: Path) -> None:
         provider=Provider.CLAUDE,
     )
     frame: dict[str, JSON] = {"type": "other"}
-    reader: StringIO = _wire(*(frame for _ in range(MAX_EVENTS)))
+    reader: StringIO = _wire(*(frame for _ in range(Constants.max_events)))
     relay: Relay = Relay(
         store=store,
         owner=owner,
@@ -355,7 +354,10 @@ def test_finite_event_batch(tmp_path: Path) -> None:
 
 
 def _codex_completed_fixture(
-    *, text: JSON, item_id: str = "answer", phase: JSON = "final_answer",
+    *,
+    text: JSON,
+    item_id: str = "answer",
+    phase: JSON = "final_answer",
 ) -> dict[str, JSON]:
     """Construct an inert completed assistant item.
 
@@ -369,7 +371,10 @@ def _codex_completed_fixture(
 
     """
     return {
-        "type": "agentMessage", "id": item_id, "text": text, "phase": phase,
+        "type": "agentMessage",
+        "id": item_id,
+        "text": text,
+        "phase": phase,
     }
 
 
@@ -386,14 +391,14 @@ def _codex_frame(*, method: str, values: dict[str, JSON]) -> dict[str, JSON]:
     """
     return {
         "method": method,
-        "params": {
-            "threadId": "codex-fixture", "turnId": "turn-1", **values,
-        },
+        "params": {"threadId": "codex-fixture", "turnId": "turn-1", **values},
     }
 
 
 def _completed_relay(
-    *, tmp_path: Path, frames: tuple[dict[str, JSON], ...],
+    *,
+    tmp_path: Path,
+    frames: tuple[dict[str, JSON], ...],
 ) -> tuple[Relay, str, PersistentMailbox, Enrollment, StringIO]:
     """Create a fresh owner-approved offline relay and exact captured writer.
 
@@ -407,10 +412,13 @@ def _completed_relay(
     """
     owner: str = token_urlsafe(nbytes=32)
     store: PersistentMailbox = PersistentMailbox.create(
-        directory=tmp_path / "completed", owner=owner,
+        directory=tmp_path / "completed",
+        owner=owner,
     )
     enrollment, session = _enroll(
-        store=store, owner=owner, provider=Provider.CODEX,
+        store=store,
+        owner=owner,
+        provider=Provider.CODEX,
     )
     _ = store.submit(
         session_id=session.identifier,
@@ -424,11 +432,13 @@ def _completed_relay(
         store=store,
         owner=owner,
         binding=NativeBinding(
-            session=session, adapter=enrollment.adapter,
-            reader=_wire(*frames), writer=writer,
+            session=session,
+            adapter=enrollment.adapter,
+            reader=_wire(*frames),
+            writer=writer,
         ),
     )
-    return relay, owner, store, enrollment, writer
+    return (relay, owner, store, enrollment, writer)
 
 
 def _codex_ack(*, turn_id: str = "turn-1") -> dict[str, JSON]:
@@ -446,7 +456,9 @@ def _codex_ack(*, turn_id: str = "turn-1") -> dict[str, JSON]:
 
 @pytest.mark.parametrize("notifications", [True, False])
 def test_codex_authoritative_completion_recovers_early_delta(
-    tmp_path: Path, *, notifications: bool,
+    tmp_path: Path,
+    *,
+    notifications: bool,
 ) -> None:
     """Prefer the complete scoped answer over a pre-acknowledgement fragment.
 
@@ -458,7 +470,8 @@ def test_codex_authoritative_completion_recovers_early_delta(
     completed: dict[str, JSON] = _codex_completed_fixture(text="BRIDGE-B-71")
     stale: dict[str, JSON] = _codex_completed_fixture(text="UNRELATED")
     early: dict[str, JSON] = _codex_frame(
-        method="item/agentMessage/delta", values={"delta": "BRIDGE-"},
+        method="item/agentMessage/delta",
+        values={"delta": "BRIDGE-"},
     )
     frames: list[dict[str, JSON]] = [
         early,
@@ -472,30 +485,39 @@ def test_codex_authoritative_completion_recovers_early_delta(
             values={"turnId": "other-turn", "item": stale},
         ),
         _codex_frame(
-            method="item/agentMessage/delta", values={"delta": "B-71"},
+            method="item/agentMessage/delta",
+            values={"delta": "B-71"},
         ),
     ]
     if notifications:
-        frames.append(_codex_frame(
-            method="item/completed", values={"item": completed},
-        ))
-        frames.append(_codex_frame(
-            method="item/completed", values={"item": completed},
-        ))
-    frames.append(_codex_frame(
-        method="turn/completed",
-        values={"turn": {
-            "id": "turn-1", "status": "completed", "items": [completed],
-        }},
-    ))
+        frames.append(
+            _codex_frame(method="item/completed", values={"item": completed}),
+        )
+        frames.append(
+            _codex_frame(method="item/completed", values={"item": completed}),
+        )
+    frames.append(
+        _codex_frame(
+            method="turn/completed",
+            values={
+                "turn": {
+                    "id": "turn-1",
+                    "status": "completed",
+                    "items": [completed],
+                },
+            },
+        ),
+    )
     relay, owner, store, enrollment, writer = _completed_relay(
-        tmp_path=tmp_path, frames=tuple(frames),
+        tmp_path=tmp_path,
+        frames=tuple(frames),
     )
     result: Receipt | None = relay.advance(owner=owner)
     _check(condition=result is not None and result.state == State.FINISHED)
     _check(condition=result is not None and result.response == "BRIDGE-B-71")
     stored: Receipt = store.read(
-        session_id=enrollment.identifier, sender=enrollment.sender,
+        session_id=enrollment.identifier,
+        sender=enrollment.sender,
         request_id="request-codex",
     )
     _check(condition=stored.response == "BRIDGE-B-71")
@@ -505,7 +527,9 @@ def test_codex_authoritative_completion_recovers_early_delta(
 
 @pytest.mark.parametrize("complete", [True, False])
 def test_codex_truncated_or_streaming_only_is_not_reconstructed(
-    tmp_path: Path, *, complete: bool,
+    tmp_path: Path,
+    *,
+    complete: bool,
 ) -> None:
     """A genuine shorter answer stays shorter; streaming-only is qualified.
 
@@ -522,21 +546,29 @@ def test_codex_truncated_or_streaming_only_is_not_reconstructed(
         frames=(
             _codex_ack(),
             _codex_frame(
-                method="item/agentMessage/delta", values={"delta": "B-71"},
+                method="item/agentMessage/delta",
+                values={"delta": "B-71"},
             ),
             _codex_frame(
                 method="turn/completed",
-                values={"turn": {
-                    "id": "turn-1", "status": "completed", "items": items,
-                }},
+                values={
+                    "turn": {
+                        "id": "turn-1",
+                        "status": "completed",
+                        "items": items,
+                    },
+                },
             ),
         ),
     )
     result: Receipt | None = relay.advance(owner=owner)
     _check(condition=result is not None)
     expected: str = (
-        "B-71" if complete
-        else "Streaming-only; completed assistant text unavailable.\nB-71"
+        "B-71"
+        if complete
+        else """\
+Streaming-only; completed assistant text unavailable.
+B-71"""
     )
     _check(condition=result is not None and result.response == expected)
 
@@ -548,13 +580,16 @@ def test_codex_truncated_or_streaming_only_is_not_reconstructed(
         _codex_completed_fixture(text=14, item_id="other"),
         _codex_completed_fixture(text="x" * 16385, item_id="other"),
         _codex_completed_fixture(
-            text="valid", phase="invented", item_id="other",
+            text="valid",
+            phase="invented",
+            item_id="other",
         ),
         _codex_completed_fixture(text="valid", item_id="other"),
     ],
 )
 def test_codex_conflicting_or_malformed_completion_fails_closed(
-    tmp_path: Path, bad_item: dict[str, JSON],
+    tmp_path: Path,
+    bad_item: dict[str, JSON],
 ) -> None:
     """Refuse conflicting completions, malformed text, phase and oversize.
 
@@ -570,19 +605,24 @@ def test_codex_conflicting_or_malformed_completion_fails_closed(
             _codex_ack(),
             _codex_frame(method="item/completed", values={"item": first}),
             _codex_frame(
-                method="turn/completed", values={"turn": {
-                    "id": "turn-1", "status": "completed",
-                    "items": [first, bad_item],
-                }},
+                method="turn/completed",
+                values={
+                    "turn": {
+                        "id": "turn-1",
+                        "status": "completed",
+                        "items": [first, bad_item],
+                    },
+                },
             ),
         ),
     )
     with pytest.raises(expected_exception=(TypeError, ValueError)):
         _ = relay.advance(owner=owner)
-    with pytest.raises(expected_exception=ValueError, match=r"."):
+    with pytest.raises(expected_exception=ValueError, match="Relay retired"):
         _ = relay.advance(owner=owner)
     current: Receipt = store.read(
-        session_id=enrollment.identifier, sender=enrollment.sender,
+        session_id=enrollment.identifier,
+        sender=enrollment.sender,
         request_id="request-codex",
     )
     _check(condition=current.state != State.FINISHED)
@@ -598,9 +638,13 @@ def test_codex_conflicting_acknowledgement_refuses_turn(
 
     """
     relay, owner, _, _, _ = _completed_relay(
-        tmp_path=tmp_path, frames=(_codex_ack(), _codex_ack(turn_id="other")),
+        tmp_path=tmp_path,
+        frames=(_codex_ack(), _codex_ack(turn_id="other")),
     )
-    with pytest.raises(expected_exception=ValueError, match=r"."):
+    with pytest.raises(
+        expected_exception=ValueError,
+        match="Conflicting native turn",
+    ):
         _ = relay.advance(owner=owner)
 
 
@@ -611,26 +655,46 @@ def test_codex_conflicting_acknowledgement_refuses_turn(
         ("item/completed", {"item": {"id": "missing-type"}}),
         ("item/agentMessage/delta", {"delta": 5}),
         ("item/agentMessage/delta", {"delta": "x" * 16385}),
-        ("turn/completed", {"turn": {
-            "id": "turn-1", "status": "completed", "items": None,
-        }}),
-        ("turn/completed", {"turn": {
-            "id": "turn-1", "status": "completed", "items": [0],
-        }}),
-        ("turn/completed", {"turn": {
-            "id": "turn-1", "status": "completed",
-            "items": [{"type": "reasoning"}] * 129,
-        }}),
-        ("turn/completed", {"turn": {
-            "id": "turn-1", "status": "completed", "items": [
-                _codex_completed_fixture(text="x" * 9000),
-                _codex_completed_fixture(text="x" * 9000, item_id="other"),
-            ],
-        }}),
+        (
+            "turn/completed",
+            {"turn": {"id": "turn-1", "status": "completed", "items": None}},
+        ),
+        (
+            "turn/completed",
+            {"turn": {"id": "turn-1", "status": "completed", "items": [0]}},
+        ),
+        (
+            "turn/completed",
+            {
+                "turn": {
+                    "id": "turn-1",
+                    "status": "completed",
+                    "items": [{"type": "reasoning"}] * 129,
+                },
+            },
+        ),
+        (
+            "turn/completed",
+            {
+                "turn": {
+                    "id": "turn-1",
+                    "status": "completed",
+                    "items": [
+                        _codex_completed_fixture(text="x" * 9000),
+                        _codex_completed_fixture(
+                            text="x" * 9000,
+                            item_id="other",
+                        ),
+                    ],
+                },
+            },
+        ),
     ],
 )
 def test_codex_native_event_bounds(
-    tmp_path: Path, method: str, values: dict[str, JSON],
+    tmp_path: Path,
+    method: str,
+    values: dict[str, JSON],
 ) -> None:
     """Reject malformed or oversized correlated native observations.
 
@@ -656,26 +720,39 @@ def test_codex_legacy_final_and_ignored_nonassistant(tmp_path: Path) -> None:
 
     """
     old: dict[str, JSON] = _codex_completed_fixture(
-        text="Old", phase=None, item_id="old",
+        text="Old",
+        phase=None,
+        item_id="old",
     )
     final: dict[str, JSON] = _codex_completed_fixture(
-        text="Answer", phase=None,
+        text="Answer",
+        phase=None,
     )
     comment: dict[str, JSON] = _codex_completed_fixture(
-        text="Progress", phase="commentary", item_id="comment",
+        text="Progress",
+        phase="commentary",
+        item_id="comment",
     )
     relay, owner, _, _, _ = _completed_relay(
         tmp_path=tmp_path,
         frames=(
-            _codex_ack(), _codex_ack(),
+            _codex_ack(),
+            _codex_ack(),
             _codex_frame(
-                method="item/agentMessage/delta", values={"delta": ""},
+                method="item/agentMessage/delta",
+                values={"delta": ""},
             ),
             _codex_frame(method="item/completed", values={"item": old}),
-            _codex_frame(method="turn/completed", values={"turn": {
-                "id": "turn-1", "status": "completed",
-                "items": [{"type": "reasoning"}, old, final, comment],
-            }}),
+            _codex_frame(
+                method="turn/completed",
+                values={
+                    "turn": {
+                        "id": "turn-1",
+                        "status": "completed",
+                        "items": [{"type": "reasoning"}, old, final, comment],
+                    },
+                },
+            ),
         ),
     )
     result: Receipt | None = relay.advance(owner=owner)
@@ -691,9 +768,10 @@ def test_codex_ack_error_conflict(tmp_path: Path) -> None:
     """
     relay, owner, _, _, _ = _completed_relay(
         tmp_path=tmp_path,
-        frames=(_codex_ack(), {
-            "id": "request-codex", "error": {"message": "Rejected"},
-        }),
+        frames=(
+            _codex_ack(),
+            {"id": "request-codex", "error": {"message": "Rejected"}},
+        ),
     )
     with pytest.raises(expected_exception=ValueError, match="Conflicting"):
         _ = relay.advance(owner=owner)
@@ -701,7 +779,8 @@ def test_codex_ack_error_conflict(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("second_delta", ["", "x" * 16384])
 def test_codex_streaming_receipt_budget(
-    tmp_path: Path, second_delta: str,
+    tmp_path: Path,
+    second_delta: str,
 ) -> None:
     """Keep both accumulated and qualified streaming receipts bounded.
 
@@ -722,9 +801,10 @@ def test_codex_streaming_receipt_budget(
                 method="item/agentMessage/delta",
                 values={"delta": second_delta},
             ),
-            _codex_frame(method="turn/completed", values={"turn": {
-                "id": "turn-1", "status": "completed",
-            }}),
+            _codex_frame(
+                method="turn/completed",
+                values={"turn": {"id": "turn-1", "status": "completed"}},
+            ),
         ),
     )
     with pytest.raises(expected_exception=ValueError, match="budget"):

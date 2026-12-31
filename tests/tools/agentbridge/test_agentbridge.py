@@ -122,7 +122,13 @@ def _wire(*frames: dict[str, JSON]) -> StringIO:
 
     """
     return StringIO(
-        initial_value="".join(dumps(obj=frame) + "\n" for frame in frames),
+        initial_value="".join(
+            dumps(obj=frame)
+            + """\
+
+"""
+            for frame in frames
+        ),
     )
 
 
@@ -130,7 +136,9 @@ def test_claude_bidirectional() -> None:
     """Verify exact Claude message and reply framing."""
     mailbox, owner, enrollment = _setup()
     dispatch: Dispatch = _claim(
-        mailbox=mailbox, owner=owner, enrollment=enrollment,
+        mailbox=mailbox,
+        owner=owner,
+        enrollment=enrollment,
     )
     wire: StringIO = _wire(
         {
@@ -244,7 +252,9 @@ def test_codex_bidirectional() -> None:
     """Verify exact Codex thread and turn framing."""
     mailbox, owner, enrollment = _setup(provider=Provider.CODEX)
     dispatch: Dispatch = _claim(
-        mailbox=mailbox, owner=owner, enrollment=enrollment,
+        mailbox=mailbox,
+        owner=owner,
+        enrollment=enrollment,
     )
     wire: StringIO = _wire(
         {"id": "other", "result": {"turn": {"id": "bad"}}},
@@ -380,7 +390,8 @@ def test_no_cross_scope_or_approval_bypass() -> None:
             request_id=receipt.request_id,
         )
     with pytest.raises(
-        expected_exception=ValueError, match="Conflicting idempotency key",
+        expected_exception=ValueError,
+        match="Conflicting idempotency key",
     ):
         _ = mailbox.submit(
             session_id=enrollment.identifier,
@@ -418,7 +429,9 @@ def test_revoked_claim_cannot_emit() -> None:
     """Retire an already claimed message before emission."""
     mailbox, owner, enrollment = _setup()
     dispatch: Dispatch = _claim(
-        mailbox=mailbox, owner=owner, enrollment=enrollment,
+        mailbox=mailbox,
+        owner=owner,
+        enrollment=enrollment,
     )
     mailbox.revoke(owner=owner, session_id=enrollment.identifier)
     output: StringIO = StringIO()
@@ -479,7 +492,8 @@ def test_claim_atomic_and_no_duplicate_emit() -> None:
         writer=StringIO(),
     )
     with pytest.raises(
-        expected_exception=ValueError, match="Delivery already attempted",
+        expected_exception=ValueError,
+        match="Delivery already attempted",
     ):
         new_stream.send(
             dispatch=dispatch,
@@ -492,7 +506,8 @@ def test_bounded_and_resume_spec() -> None:
     """Reject invalid frames and verify fixed resume specification."""
     mailbox, _, enrollment = _setup()
     with pytest.raises(
-        expected_exception=ValueError, match="Invalid bounded text",
+        expected_exception=ValueError,
+        match="Invalid bounded text",
     ):
         _ = mailbox.submit(
             session_id=enrollment.identifier,
@@ -501,17 +516,30 @@ def test_bounded_and_resume_spec() -> None:
             message="é" * 9000,
         )
     with pytest.raises(
-        expected_exception=ValueError, match="Incomplete or oversized frame",
+        expected_exception=ValueError,
+        match="Incomplete or oversized frame",
     ):
         _ = parse(line="{}")
     with pytest.raises(expected_exception=TypeError):
-        _ = parse(line="[]\n")
+        _ = parse(
+            line="""\
+[]
+""",
+        )
     with pytest.raises(
-        expected_exception=ValueError, match="Incomplete or oversized frame",
+        expected_exception=ValueError,
+        match="Incomplete or oversized frame",
     ):
-        _ = parse(line="{}" + " " * 65536 + "\n")
+        _ = parse(
+            line="{}"
+            + " " * 65536
+            + """\
+
+""",
+        )
     with pytest.raises(
-        expected_exception=ValueError, match="Invalid opaque identifier",
+        expected_exception=ValueError,
+        match="Invalid opaque identifier",
     ):
         _ = claude_arguments(native_id="../../other")
     argv: tuple[str, ...] = claude_arguments(native_id="fixture-session")
@@ -539,7 +567,8 @@ def test_codex_resume_spec() -> None:
         },
     )
     with pytest.raises(
-        expected_exception=ValueError, match="Invalid opaque identifier",
+        expected_exception=ValueError,
+        match="Invalid opaque identifier",
     ):
         _ = codex_resume_frame(native_id="../../other", request_id="resume-1")
 
@@ -548,7 +577,9 @@ def test_failed_transport_never_replayed() -> None:
     """Record a failed native provider start without replay."""
     mailbox, owner, enrollment = _setup(provider=Provider.CODEX)
     dispatch: Dispatch = _claim(
-        mailbox=mailbox, owner=owner, enrollment=enrollment,
+        mailbox=mailbox,
+        owner=owner,
+        enrollment=enrollment,
     )
     stream: AttachedStream = AttachedStream(
         session=dispatch.session,
@@ -577,7 +608,9 @@ def test_revoke_after_dispatch_denies_native_response() -> None:
     """Block native result retrieval after revocation."""
     mailbox, owner, enrollment = _setup()
     dispatch: Dispatch = _claim(
-        mailbox=mailbox, owner=owner, enrollment=enrollment,
+        mailbox=mailbox,
+        owner=owner,
+        enrollment=enrollment,
     )
     wire: StringIO = _wire(
         {
@@ -642,7 +675,8 @@ def test_all_invalid_state_controls() -> None:
     ):
         _ = mailbox.decide(owner=owner, request_id="req", approve=False)
     with pytest.raises(
-        expected_exception=ValueError, match="Receipt is not active",
+        expected_exception=ValueError,
+        match="Receipt is not active",
     ):
         _ = mailbox.report(
             session_id=enrollment.identifier,
@@ -652,7 +686,8 @@ def test_all_invalid_state_controls() -> None:
             text="forged",
         )
     with pytest.raises(
-        expected_exception=ValueError, match="Invalid report state",
+        expected_exception=ValueError,
+        match="Invalid report state",
     ):
         _ = mailbox.report(
             session_id=enrollment.identifier,
@@ -672,17 +707,24 @@ def test_malformed_stream_fail_closed() -> None:
     """Retire malformed native provider input."""
     mailbox, owner, enrollment = _setup()
     dispatch: Dispatch = _claim(
-        mailbox=mailbox, owner=owner, enrollment=enrollment,
+        mailbox=mailbox,
+        owner=owner,
+        enrollment=enrollment,
     )
     stream: AttachedStream = AttachedStream(
         session=dispatch.session,
-        reader=StringIO(initial_value="[]\n"),
+        reader=StringIO(
+            initial_value="""\
+[]
+""",
+        ),
         writer=StringIO(),
     )
     stream.send(dispatch=dispatch, mailbox=mailbox, adapter=enrollment.adapter)
     with pytest.raises(expected_exception=TypeError):
         _ = stream.read(mailbox=mailbox, adapter=enrollment.adapter)
     with pytest.raises(
-        expected_exception=ValueError, match="No active provider turn",
+        expected_exception=ValueError,
+        match="No active provider turn",
     ):
         _ = stream.read(mailbox=mailbox, adapter=enrollment.adapter)

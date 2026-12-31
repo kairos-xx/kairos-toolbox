@@ -4,11 +4,28 @@
 from dataclasses import dataclass, field
 from typing import Final, TextIO, final
 
-from .mailbox import Dispatch, Limits, Provider, Receipt, Session, State
-from .store import PersistentMailbox
-from .transport import AttachedStream, Event, EventKind
+from tools.agentbridge.mailbox import (
+    Dispatch,
+    Limits,
+    Provider,
+    Receipt,
+    Session,
+    State,
+)
+from tools.agentbridge.store import PersistentMailbox
+from tools.agentbridge.transport import AttachedStream, Event, EventKind
 
-MAX_EVENTS: Final[int] = 128
+
+@final
+class Constants:
+    """Group module-level constants.
+
+    Attributes:
+        max_events: Grouped module constant.
+
+    """
+
+    max_events: Final[int] = 128
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +80,34 @@ class Relay:
         self._text: str = ""
         self._retired: bool = False
 
+    def advance(self, *, owner: str) -> Receipt | None:
+        """Admit one turn or continue its native response for a finite batch.
+
+        Call again only after the owner has handled a native ASK separately.
+        The host must provide I/O with its own blocking read/write deadline.
+        No retry after an ambiguous error; reconcile the native state first.
+
+        Args:
+            owner: Exact owner capability for this invocation.
+
+        Returns:
+            Terminal or ASK receipt; None if idle or event batch exhausted.
+
+        Raises:
+            ValueError: If the relay has already retired or framing fails.
+            OSError: If native stream I/O fails.
+
+        """
+        self._authorize(owner=owner)
+        if self._retired:
+            msg: str = "Relay retired; reconcile native session before reuse"
+            raise ValueError(msg)
+        try:
+            return self._advance()
+        except (OSError, EOFError, TypeError, ValueError):
+            self._retired = True
+            raise
+
     def _authorize(self, *, owner: str) -> None:
         """Check exact owner-known active session.
 
@@ -111,10 +156,12 @@ class Relay:
         if (
             state == State.FINISHED
             and self._binding.session.provider == Provider.CODEX
-            and not event.authoritative
+            and (not event.authoritative)
         ):
             text = (
-                "Streaming-only; completed assistant text unavailable.\n"
+                """\
+Streaming-only; completed assistant text unavailable.
+"""
                 + text
             )
             if len(text.encode(encoding="utf-8")) > Limits.payload_bytes:
@@ -148,34 +195,6 @@ class Relay:
             raise ValueError(msg)
         self._text = combined
 
-    def advance(self, *, owner: str) -> Receipt | None:
-        """Admit one turn or continue its native response for a finite batch.
-
-        Call again only after the owner has handled a native ASK separately.
-        The host must provide I/O with its own blocking read/write deadline.
-        No retry after an ambiguous error; reconcile the native state first.
-
-        Args:
-            owner: Exact owner capability for this invocation.
-
-        Returns:
-            Terminal or ASK receipt; None if idle or event batch exhausted.
-
-        Raises:
-            ValueError: If the relay has already retired or framing fails.
-            OSError: If native stream I/O fails.
-
-        """
-        self._authorize(owner=owner)
-        if self._retired:
-            msg: str = "Relay retired; reconcile native session before reuse"
-            raise ValueError(msg)
-        try:
-            return self._advance()
-        except (OSError, EOFError, TypeError, ValueError):
-            self._retired = True
-            raise
-
     def _advance(self) -> Receipt | None:
         """Claim at most one approved message and process finite observations.
 
@@ -195,7 +214,7 @@ class Relay:
                 mailbox=self._store,
                 adapter=self._binding.adapter,
             )
-        for _ in range(MAX_EVENTS):
+        for _ in range(Constants.max_events):
             event: Event = self._stream.read(
                 mailbox=self._store,
                 adapter=self._binding.adapter,
